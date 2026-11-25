@@ -172,8 +172,8 @@ class ApbdesController extends Controller
     }
 
     /**
-     * Perbarui metadata dan/atau rincian pos anggaran pada dokumen APBDes.
-     * Menolak modifikasi pada dokumen is_terkunci = true maupun pada baris bidang_2_fisik.
+     * Perbarui metadata dan/atau rincian pos anggaran pada dokumen APBDes secara atomik.
+     * Menolak modifikasi pada dokumen is_terkunci = true.
      */
     public function update(Request $request, Apbdes $apbdes): RedirectResponse
     {
@@ -181,18 +181,24 @@ class ApbdesController extends Controller
             'nomor_perdes' => ['nullable', 'string', 'max:100'],
             'tanggal_penetapan' => ['nullable', 'date'],
             'rincian' => ['nullable', 'array'],
+        ], [
+            'nomor_perdes.max' => 'Nomor Peraturan Desa maksimal 100 karakter.',
+            'tanggal_penetapan.date' => 'Format Tanggal Penetapan Perdes tidak valid.',
         ]);
 
-        if (array_key_exists('nomor_perdes', $validated) || array_key_exists('tanggal_penetapan', $validated)) {
-            $this->apbdesService->updateMetadata($apbdes, $validated);
+        $metadata = [];
+        if (array_key_exists('nomor_perdes', $validated)) {
+            $metadata['nomor_perdes'] = $validated['nomor_perdes'];
+        }
+        if (array_key_exists('tanggal_penetapan', $validated)) {
+            $metadata['tanggal_penetapan'] = $validated['tanggal_penetapan'];
         }
 
-        if (! empty($validated['rincian']) && is_array($validated['rincian'])) {
-            $this->apbdesService->updateBatchRincian($apbdes, $validated['rincian']);
-        } else {
-            // Pastikan tetap menolak jika dokumen terkunci walau rincian kosong
-            $this->apbdesService->updateMetadata($apbdes, $validated);
-        }
+        $this->apbdesService->updateDocumentAndRincian(
+            $apbdes,
+            $metadata,
+            ! empty($validated['rincian']) && is_array($validated['rincian']) ? $validated['rincian'] : null
+        );
 
         return back()->with('notification', [
             'type' => 'success',

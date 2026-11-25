@@ -14,9 +14,9 @@ import {
     ImageIcon,
     MapPin,
     Quote,
-    User,
 } from 'lucide-vue-next';
 import BaseModal from '@/Components/BaseModal.vue';
+import SotkOrgChart from '@/Components/SotkOrgChart.vue';
 import PublicLayout from '@/Layouts/PublicLayout.vue';
 import { formatDateId, formatRupiah } from '@/Utils/formatters';
 
@@ -88,9 +88,11 @@ const props = defineProps({
                 iks: '0,8214',
                 ike: '0,7550',
                 ikl: '0,5667',
+                indeks_desa_skor: '74,20',
             },
             podeskel: {
                 tingkat_perkembangan: 'Desa Swasembada',
+                tipologi: 'Perkebunan & Irigasi',
                 fasilitas_kesehatan: 'Poskesdes & 3 Posyandu Dusun',
                 fasilitas_pendidikan: 'PAUD/TK & SD Negeri Tamarenja',
                 modal_sosial: 'Percontohan Nasional Kemendes (2015)',
@@ -110,114 +112,71 @@ const namaDesa = computed(
     () => props.profil?.nama_desa || page.props?.profil_desa?.nama_desa || 'Tamarenja',
 );
 
-const indikatorDesa = computed(() => ({
-    idm: {
-        status: props.indikator_desa?.idm?.status || 'Desa Maju',
-        skor: props.indikator_desa?.idm?.skor || '0,7143',
-        iks: props.indikator_desa?.idm?.iks || '0,8214',
-        ike: props.indikator_desa?.idm?.ike || '0,7550',
-        ikl: props.indikator_desa?.idm?.ikl || '0,5667',
-    },
-    podeskel: {
-        tingkat_perkembangan: props.indikator_desa?.podeskel?.tingkat_perkembangan || 'Desa Swasembada',
-        fasilitas_kesehatan: props.indikator_desa?.podeskel?.fasilitas_kesehatan || 'Poskesdes & 3 Posyandu Dusun',
-        fasilitas_pendidikan: props.indikator_desa?.podeskel?.fasilitas_pendidikan || 'PAUD/TK & SD Negeri Tamarenja',
-        modal_sosial: props.indikator_desa?.podeskel?.modal_sosial || 'Percontohan Nasional Kemendes (2015)',
-        komoditas_utama: props.indikator_desa?.podeskel?.komoditas_utama || 'Kebun Salak Tamarenja seluas 300–350 Ha',
-        akses_pasar: props.indikator_desa?.podeskel?.akses_pasar || 'Pemasaran lintas provinsi (Sulbar, Sulsel, Sulteng, Sulut)',
-        potensi_ekonomi: props.indikator_desa?.podeskel?.potensi_ekonomi || 'Potensi agrowisata petik buah perbukitan',
-        topografi: props.indikator_desa?.podeskel?.topografi || 'Topografi 100–300 mdpl diapit dua sungai alami',
-        sumber_air: props.indikator_desa?.podeskel?.sumber_air || 'Daerah Irigasi (D.I) Sinente & Katandona',
-        akses_wilayah: props.indikator_desa?.podeskel?.akses_wilayah || 'Akses 3 dusun: Katandona, Sinente, Irigasi',
-    },
-}));
+const defaultSdgsGoals = [
+    { nomor: 1, judul: 'Desa Tanpa Kemiskinan', skor: '72,40', badgeClass: 'bg-rose-600 text-white' },
+    { nomor: 2, judul: 'Desa Tanpa Kelaparan', skor: '76,80', badgeClass: 'bg-amber-600 text-white' },
+    { nomor: 3, judul: 'Desa Sehat dan Sejahtera', skor: '74,20', badgeClass: 'bg-emerald-600 text-white' },
+    { nomor: 4, judul: 'Pendidikan Desa Berkualitas', skor: '69,50', badgeClass: 'bg-red-700 text-white' },
+    { nomor: 5, judul: 'Keterlibatan Perempuan Desa', skor: '66,30', badgeClass: 'bg-orange-600 text-white' },
+    { nomor: 6, judul: 'Desa Layak Air Bersih dan Sanitasi', skor: '71,60', badgeClass: 'bg-sky-600 text-white' },
+    { nomor: 7, judul: 'Desa Berenergi Bersih dan Terbarukan', skor: '82,10', badgeClass: 'bg-yellow-500 text-slate-950' },
+    { nomor: 8, judul: 'Pertumbuhan Ekonomi Desa Merata', skor: '79,40', badgeClass: 'bg-rose-800 text-white' },
+    { nomor: 9, judul: 'Infrastruktur dan Inovasi Desa', skor: '68,75', badgeClass: 'bg-orange-500 text-white' },
+    { nomor: 10, judul: 'Desa Tanpa Kesenjangan', skor: '70,20', badgeClass: 'bg-pink-600 text-white' },
+    { nomor: 11, judul: 'Kawasan Permukiman Desa Aman dan Nyaman', skor: '73,15', badgeClass: 'bg-amber-500 text-slate-950' },
+    { nomor: 12, judul: 'Konsumsi dan Produksi Desa Sadar Lingkungan', skor: '65,40', badgeClass: 'bg-yellow-700 text-white' },
+    { nomor: 13, judul: 'Desa Tanggap Perubahan Iklim', skor: '61,20', badgeClass: 'bg-green-700 text-white' },
+    { nomor: 14, judul: 'Desa Peduli Lingkungan Laut', skor: '0,00', badgeClass: 'bg-blue-600 text-white' },
+    { nomor: 15, judul: 'Desa Peduli Lingkungan Darat', skor: '75,60', badgeClass: 'bg-lime-600 text-white' },
+    { nomor: 16, judul: 'Desa Damai Berkeadilan', skor: '81,30', badgeClass: 'bg-blue-800 text-white' },
+    { nomor: 17, judul: 'Kemitraan untuk Pembangunan Desa', skor: '64,90', badgeClass: 'bg-indigo-900 text-white' },
+    { nomor: 18, judul: 'Kelembagaan Desa Dinamis dan Budaya Desa Adaptif', skor: '84,50', badgeClass: 'bg-teal-700 text-white' },
+];
 
-// Pemetaan Hierarkis SOTK Permendagri No. 84/2015 ala Papan Struktur Baliho Kantor Desa
-const kades = computed(() => {
-    const list = props.sotk_pemerintah || [];
-    return (
-        list.find(
-            (p) =>
-                p.kelompok_sotk === 'pimpinan' ||
-                (p.jabatan && /kepala desa|kades/i.test(p.jabatan)),
-        ) ||
-        list[0] ||
-        null
-    );
-});
+const indikatorDesa = computed(() => {
+    const storedGoals = Array.isArray(props.indikator_desa?.sdgs?.goals)
+        ? props.indikator_desa.sdgs.goals
+        : [];
 
-const bpdLeader = computed(() => {
-    const list = props.sotk_bpd || [];
-    return (
-        list.find((p) => p.jabatan && /ketua/i.test(p.jabatan)) ||
-        list[0] ||
-        null
-    );
-});
+    const resolvedGoals = defaultSdgsGoals.map((def, idx) => {
+        const match =
+            storedGoals.find((g) => Number(g?.nomor) === def.nomor) ||
+            storedGoals[idx];
+        return {
+            nomor: def.nomor,
+            judul: def.judul,
+            skor: match?.skor ? String(match.skor) : def.skor,
+            badgeClass: def.badgeClass,
+        };
+    });
 
-const bpdAnggotaList = computed(() => {
-    const list = props.sotk_bpd || [];
-    return list.filter((p) => p.id !== bpdLeader.value?.id);
-});
-
-const sekdes = computed(() => {
-    const list = props.sotk_pemerintah || [];
-    return (
-        list.find(
-            (p) =>
-                p.id !== kades.value?.id &&
-                p.jabatan &&
-                /sekretaris desa|sekdes/i.test(p.jabatan),
-        ) || null
-    );
-});
-
-const kaurList = computed(() => {
-    const list = props.sotk_pemerintah || [];
-    return list.filter(
-        (p) =>
-            p.id !== kades.value?.id &&
-            p.id !== sekdes.value?.id &&
-            (p.kelompok_sotk === 'sekretariat' ||
-                /kaur|urusan/i.test(p.jabatan)),
-    );
-});
-
-const kasiList = computed(() => {
-    const list = props.sotk_pemerintah || [];
-    return list.filter(
-        (p) =>
-            p.id !== kades.value?.id &&
-            p.id !== sekdes.value?.id &&
-            !kaurList.value.some((k) => k.id === p.id) &&
-            (p.kelompok_sotk === 'pelaksana_teknis' ||
-                /kasi|seksi/i.test(p.jabatan)),
-    );
-});
-
-const kadusList = computed(() => {
-    const list = props.sotk_pemerintah || [];
-    return list.filter(
-        (p) =>
-            p.id !== kades.value?.id &&
-            p.id !== sekdes.value?.id &&
-            !kaurList.value.some((k) => k.id === p.id) &&
-            !kasiList.value.some((k) => k.id === p.id) &&
-            (p.kelompok_sotk === 'kewilayahan_dusun' ||
-                /kadus|dusun/i.test(p.jabatan)),
-    );
-});
-
-const stafLainList = computed(() => {
-    const list = props.sotk_pemerintah || [];
-    return list.filter(
-        (p) =>
-            p.id !== kades.value?.id &&
-            p.id !== sekdes.value?.id &&
-            !kaurList.value.some((k) => k.id === p.id) &&
-            !kasiList.value.some((k) => k.id === p.id) &&
-            !kadusList.value.some((k) => k.id === p.id),
-    );
+    return {
+        idm: {
+            status: props.indikator_desa?.idm?.status || 'Desa Maju',
+            skor: props.indikator_desa?.idm?.skor || '0,7143',
+            iks: props.indikator_desa?.idm?.iks || '0,8214',
+            ike: props.indikator_desa?.idm?.ike || '0,7550',
+            ikl: props.indikator_desa?.idm?.ikl || '0,5667',
+            indeks_desa_skor: props.indikator_desa?.idm?.indeks_desa_skor || '74,20',
+        },
+        podeskel: {
+            tingkat_perkembangan: props.indikator_desa?.podeskel?.tingkat_perkembangan || 'Desa Swasembada',
+            tipologi: props.indikator_desa?.podeskel?.tipologi || 'Perkebunan & Irigasi',
+            fasilitas_kesehatan: props.indikator_desa?.podeskel?.fasilitas_kesehatan || 'Poskesdes & 3 Posyandu Dusun',
+            fasilitas_pendidikan: props.indikator_desa?.podeskel?.fasilitas_pendidikan || 'PAUD/TK & SD Negeri Tamarenja',
+            modal_sosial: props.indikator_desa?.podeskel?.modal_sosial || 'Percontohan Nasional Kemendes (2015)',
+            komoditas_utama: props.indikator_desa?.podeskel?.komoditas_utama || 'Kebun Salak Tamarenja seluas 300–350 Ha',
+            akses_pasar: props.indikator_desa?.podeskel?.akses_pasar || 'Pemasaran lintas provinsi (Sulbar, Sulsel, Sulteng, Sulut)',
+            potensi_ekonomi: props.indikator_desa?.podeskel?.potensi_ekonomi || 'Potensi agrowisata petik buah perbukitan',
+            topografi: props.indikator_desa?.podeskel?.topografi || 'Topografi 100–300 mdpl diapit dua sungai alami',
+            sumber_air: props.indikator_desa?.podeskel?.sumber_air || 'Daerah Irigasi (D.I) Sinente & Katandona',
+            akses_wilayah: props.indikator_desa?.podeskel?.akses_wilayah || 'Akses 3 dusun: Katandona, Sinente, Irigasi',
+        },
+        sdgs: {
+            skor_total: props.indikator_desa?.sdgs?.skor_total || '64,85',
+            goals: resolvedGoals,
+        },
+    };
 });
 
 const topKegiatan = computed(() => (props.kegiatan_terbaru || []).slice(0, 3));
@@ -262,6 +221,8 @@ const sliderStages = [
 const activeModalProyek = ref(null);
 const isModalOpen = ref(false);
 const activeSlide = ref(0);
+const isIdmModalOpen = ref(false);
+const isSdgsModalOpen = ref(false);
 
 const activeStage = computed(() => sliderStages[activeSlide.value] || sliderStages[0]);
 
@@ -330,12 +291,63 @@ function handleSliderKeydown(event) {
     }
 }
 
+let revealObserver = null;
+
+function initScrollReveal() {
+    if (typeof window === 'undefined') return;
+
+    const revealElements = document.querySelectorAll('.scroll-reveal');
+    if (!('IntersectionObserver' in window)) {
+        revealElements.forEach((el) => el.classList.add('scroll-reveal-visible'));
+        return;
+    }
+
+    revealObserver = new IntersectionObserver(
+        (entries) => {
+            entries.forEach((entry) => {
+                if (entry.isIntersecting) {
+                    entry.target.classList.add('scroll-reveal-visible');
+                    revealObserver?.unobserve(entry.target);
+                }
+            });
+        },
+        {
+            rootMargin: '0px 0px -50px 0px',
+            threshold: 0.08,
+        },
+    );
+
+    revealElements.forEach((el) => revealObserver.observe(el));
+}
+
+function handleInitialHashScroll() {
+    if (typeof window === 'undefined' || !window.location.hash) return;
+    const hash = window.location.hash;
+    setTimeout(() => {
+        const el = document.querySelector(hash);
+        if (el) {
+            el.classList.add('scroll-reveal-visible');
+            el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            el.classList.add('section-scroll-highlight');
+            setTimeout(() => {
+                el.classList.remove('section-scroll-highlight');
+            }, 1600);
+        }
+    }, 120);
+}
+
 onMounted(() => {
     window.addEventListener('keydown', handleSliderKeydown);
+    initScrollReveal();
+    handleInitialHashScroll();
 });
 
 onUnmounted(() => {
     window.removeEventListener('keydown', handleSliderKeydown);
+    if (revealObserver) {
+        revealObserver.disconnect();
+        revealObserver = null;
+    }
 });
 </script>
 
@@ -409,7 +421,7 @@ onUnmounted(() => {
             <section
                 id="profil"
                 data-testid="beranda-profil-section"
-                class="scroll-mt-24 space-y-8"
+                class="scroll-mt-24 space-y-8 scroll-reveal"
             >
                 <!-- Section Header -->
                 <div class="mx-auto max-w-3xl space-y-1.5 text-center">
@@ -566,106 +578,183 @@ onUnmounted(() => {
                     </div>
                 </div>
 
-                <!-- Kartu Indikator IDM & PODESKEL (Standar, Bersih & Profesional) -->
+                <!-- Bar Kompak 5 Indikator Penilaian Desa (IDM & SDGs via Modal, Prodeskel, Indeks Desa, PODES BPS) -->
                 <div
                     data-testid="beranda-indikator-desa"
-                    class="rounded-lg border border-slate-200 bg-slate-50/70 p-5 sm:p-6"
+                    class="rounded-lg border border-slate-200 bg-slate-50/70 p-4 sm:px-6 sm:py-5"
                 >
-                    <div class="flex flex-col gap-3 border-b border-slate-200 pb-4 sm:flex-row sm:items-center sm:justify-between">
+                    <div class="flex flex-col gap-3.5 lg:flex-row lg:items-center lg:justify-between">
                         <div>
                             <h3 class="text-base font-semibold text-slate-900">
-                                Indikator Kemandirian &amp; Perkembangan Desa
+                                Indikator Kemandirian &amp; Penilaian Desa
                             </h3>
                             <p class="text-xs text-slate-500">
-                                Pengukuran resmi Indeks Desa Membangun (Kemendes PDTT) &amp; Profil Potensi Desa (Kemendagri)
+                                Rujukan resmi IDM, SDGs Desa, Indeks Desa, Prodeskel Kemendagri, dan PODES BPS
                             </p>
                         </div>
+
                         <div class="flex flex-wrap items-center gap-2">
-                            <span class="inline-flex items-center rounded-md border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-800">
-                                IDM: {{ indikatorDesa.idm.status }} ({{ indikatorDesa.idm.skor }})
-                            </span>
+                            <button
+                                type="button"
+                                data-testid="btn-open-idm-modal"
+                                class="inline-flex items-center gap-1.5 rounded-md border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-800 transition-colors hover:bg-emerald-100 focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                                @click="isIdmModalOpen = true"
+                            >
+                                <span>IDM: {{ indikatorDesa.idm.status }} ({{ indikatorDesa.idm.skor }})</span>
+                                <span class="text-[11px] font-medium text-emerald-700 underline decoration-emerald-400 underline-offset-2">(Lihat Rincian)</span>
+                            </button>
+
+                            <button
+                                type="button"
+                                data-testid="btn-open-sdgs-modal"
+                                class="inline-flex items-center gap-1.5 rounded-md border border-teal-200 bg-teal-50 px-2.5 py-1 text-xs font-semibold text-teal-800 transition-colors hover:bg-teal-100 focus:outline-none focus:ring-2 focus:ring-teal-600"
+                                @click="isSdgsModalOpen = true"
+                            >
+                                <span>SDGs Desa:</span>
+                                <span data-testid="beranda-sdgs-total-score" class="tabular-nums">{{ indikatorDesa.sdgs.skor_total }}</span>
+                                <span class="text-[11px] font-medium text-teal-700 underline decoration-teal-400 underline-offset-2">(Lihat 18 Tujuan)</span>
+                            </button>
+
                             <span class="inline-flex items-center rounded-md border border-blue-200 bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-800">
                                 Prodeskel: {{ indikatorDesa.podeskel.tingkat_perkembangan }}
                             </span>
+
+                            <span class="inline-flex items-center rounded-md border border-indigo-200 bg-indigo-50 px-2.5 py-1 text-xs font-semibold tabular-nums text-indigo-800">
+                                Indeks Desa: {{ indikatorDesa.idm.indeks_desa_skor }}
+                            </span>
+
+                            <span class="inline-flex items-center rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700">
+                                PODES BPS: {{ indikatorDesa.podeskel.tipologi }}
+                            </span>
                         </div>
                     </div>
 
-                    <div class="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                        <!-- Pilar 1: Indeks Ketahanan Sosial (IKS) -->
-                        <div class="rounded-md border border-slate-200/80 bg-white p-4">
-                            <div class="flex items-center justify-between">
-                                <span class="text-xs font-medium uppercase tracking-wider text-slate-500">Ketahanan Sosial (IKS)</span>
-                                <span class="text-xs font-semibold tabular-nums text-emerald-700">Skor {{ indikatorDesa.idm.iks }}</span>
+                    <!-- Modal Rincian 3 Pilar IDM (IKS, IKE, IKL) -->
+                    <BaseModal
+                        :show="isIdmModalOpen"
+                        :title="`Rincian Indeks Desa Membangun (IDM) Desa ${namaDesa}`"
+                        :subtitle="`Status: ${indikatorDesa.idm.status} • Skor Komposit IDM: ${indikatorDesa.idm.skor}`"
+                        max-width="2xl"
+                        @close="isIdmModalOpen = false"
+                    >
+                        <div
+                            data-testid="beranda-idm-modal"
+                            class="space-y-3.5"
+                        >
+                            <!-- Pilar 1: Indeks Ketahanan Sosial (IKS) -->
+                            <div class="rounded-md border border-slate-200 bg-slate-50/70 p-4">
+                                <div class="flex items-center justify-between">
+                                    <span class="text-xs font-semibold uppercase tracking-wider text-slate-600">Ketahanan Sosial (IKS)</span>
+                                    <span class="text-xs font-bold tabular-nums text-emerald-700">Skor {{ indikatorDesa.idm.iks }}</span>
+                                </div>
+                                <div class="mt-1 text-sm font-semibold text-slate-900">
+                                    Fasilitas Dasar &amp; Modal Sosial
+                                </div>
+                                <ul class="mt-2 space-y-1.5 text-xs text-slate-600">
+                                    <li class="flex items-start gap-1.5">
+                                        <span class="text-slate-400">&bull;</span>
+                                        <span>Layanan: {{ indikatorDesa.podeskel.fasilitas_kesehatan }}</span>
+                                    </li>
+                                    <li class="flex items-start gap-1.5">
+                                        <span class="text-slate-400">&bull;</span>
+                                        <span>Pendidikan: {{ indikatorDesa.podeskel.fasilitas_pendidikan }}</span>
+                                    </li>
+                                    <li class="flex items-start gap-1.5">
+                                        <span class="text-slate-400">&bull;</span>
+                                        <span>Prestasi: {{ indikatorDesa.podeskel.modal_sosial }}</span>
+                                    </li>
+                                </ul>
                             </div>
-                            <div class="mt-1 text-sm font-semibold text-slate-900">
-                                Fasilitas Dasar &amp; Modal Sosial
-                            </div>
-                            <ul class="mt-2 space-y-1.5 text-xs text-slate-600">
-                                <li class="flex items-start gap-1.5">
-                                    <span class="text-slate-400">&bull;</span>
-                                    <span>Layanan: {{ indikatorDesa.podeskel.fasilitas_kesehatan }}</span>
-                                </li>
-                                <li class="flex items-start gap-1.5">
-                                    <span class="text-slate-400">&bull;</span>
-                                    <span>Pendidikan: {{ indikatorDesa.podeskel.fasilitas_pendidikan }}</span>
-                                </li>
-                                <li class="flex items-start gap-1.5">
-                                    <span class="text-slate-400">&bull;</span>
-                                    <span>Prestasi: {{ indikatorDesa.podeskel.modal_sosial }}</span>
-                                </li>
-                            </ul>
-                        </div>
 
-                        <!-- Pilar 2: Indeks Ketahanan Ekonomi (IKE) -->
-                        <div class="rounded-md border border-slate-200/80 bg-white p-4">
-                            <div class="flex items-center justify-between">
-                                <span class="text-xs font-medium uppercase tracking-wider text-slate-500">Ketahanan Ekonomi (IKE)</span>
-                                <span class="text-xs font-semibold tabular-nums text-emerald-700">Skor {{ indikatorDesa.idm.ike }}</span>
+                            <!-- Pilar 2: Indeks Ketahanan Ekonomi (IKE) -->
+                            <div class="rounded-md border border-slate-200 bg-slate-50/70 p-4">
+                                <div class="flex items-center justify-between">
+                                    <span class="text-xs font-semibold uppercase tracking-wider text-slate-600">Ketahanan Ekonomi (IKE)</span>
+                                    <span class="text-xs font-bold tabular-nums text-emerald-700">Skor {{ indikatorDesa.idm.ike }}</span>
+                                </div>
+                                <div class="mt-1 text-sm font-semibold text-slate-900">
+                                    Sentra Salak &amp; Agribisnis
+                                </div>
+                                <ul class="mt-2 space-y-1.5 text-xs text-slate-600">
+                                    <li class="flex items-start gap-1.5">
+                                        <span class="text-slate-400">&bull;</span>
+                                        <span>{{ indikatorDesa.podeskel.komoditas_utama }}</span>
+                                    </li>
+                                    <li class="flex items-start gap-1.5">
+                                        <span class="text-slate-400">&bull;</span>
+                                        <span>{{ indikatorDesa.podeskel.akses_pasar }}</span>
+                                    </li>
+                                    <li class="flex items-start gap-1.5">
+                                        <span class="text-slate-400">&bull;</span>
+                                        <span>{{ indikatorDesa.podeskel.potensi_ekonomi }}</span>
+                                    </li>
+                                </ul>
                             </div>
-                            <div class="mt-1 text-sm font-semibold text-slate-900">
-                                Sentra Salak &amp; Agribisnis
-                            </div>
-                            <ul class="mt-2 space-y-1.5 text-xs text-slate-600">
-                                <li class="flex items-start gap-1.5">
-                                    <span class="text-slate-400">&bull;</span>
-                                    <span>{{ indikatorDesa.podeskel.komoditas_utama }}</span>
-                                </li>
-                                <li class="flex items-start gap-1.5">
-                                    <span class="text-slate-400">&bull;</span>
-                                    <span>{{ indikatorDesa.podeskel.akses_pasar }}</span>
-                                </li>
-                                <li class="flex items-start gap-1.5">
-                                    <span class="text-slate-400">&bull;</span>
-                                    <span>{{ indikatorDesa.podeskel.potensi_ekonomi }}</span>
-                                </li>
-                            </ul>
-                        </div>
 
-                        <!-- Pilar 3: Ketahanan Lingkungan & Sarpras (IKL) -->
-                        <div class="rounded-md border border-slate-200/80 bg-white p-4">
-                            <div class="flex items-center justify-between">
-                                <span class="text-xs font-medium uppercase tracking-wider text-slate-500">Lingkungan &amp; Sarpras (IKL)</span>
-                                <span class="text-xs font-semibold tabular-nums text-emerald-700">Skor {{ indikatorDesa.idm.ikl }}</span>
+                            <!-- Pilar 3: Ketahanan Lingkungan & Sarpras (IKL) -->
+                            <div class="rounded-md border border-slate-200 bg-slate-50/70 p-4">
+                                <div class="flex items-center justify-between">
+                                    <span class="text-xs font-semibold uppercase tracking-wider text-slate-600">Lingkungan &amp; Sarpras (IKL)</span>
+                                    <span class="text-xs font-bold tabular-nums text-emerald-700">Skor {{ indikatorDesa.idm.ikl }}</span>
+                                </div>
+                                <div class="mt-1 text-sm font-semibold text-slate-900">
+                                    Lembah Perbukitan &amp; Dua Sungai
+                                </div>
+                                <ul class="mt-2 space-y-1.5 text-xs text-slate-600">
+                                    <li class="flex items-start gap-1.5">
+                                        <span class="text-slate-400">&bull;</span>
+                                        <span>{{ indikatorDesa.podeskel.topografi }}</span>
+                                    </li>
+                                    <li class="flex items-start gap-1.5">
+                                        <span class="text-slate-400">&bull;</span>
+                                        <span>{{ indikatorDesa.podeskel.sumber_air }}</span>
+                                    </li>
+                                    <li class="flex items-start gap-1.5">
+                                        <span class="text-slate-400">&bull;</span>
+                                        <span>{{ indikatorDesa.podeskel.akses_wilayah }}</span>
+                                    </li>
+                                </ul>
                             </div>
-                            <div class="mt-1 text-sm font-semibold text-slate-900">
-                                Lembah Perbukitan &amp; Dua Sungai
-                            </div>
-                            <ul class="mt-2 space-y-1.5 text-xs text-slate-600">
-                                <li class="flex items-start gap-1.5">
-                                    <span class="text-slate-400">&bull;</span>
-                                    <span>{{ indikatorDesa.podeskel.topografi }}</span>
-                                </li>
-                                <li class="flex items-start gap-1.5">
-                                    <span class="text-slate-400">&bull;</span>
-                                    <span>{{ indikatorDesa.podeskel.sumber_air }}</span>
-                                </li>
-                                <li class="flex items-start gap-1.5">
-                                    <span class="text-slate-400">&bull;</span>
-                                    <span>{{ indikatorDesa.podeskel.akses_wilayah }}</span>
-                                </li>
-                            </ul>
                         </div>
-                    </div>
+                    </BaseModal>
+
+                    <!-- Modal Ringkas Rincian 18 Tujuan SDGs Desa -->
+                    <BaseModal
+                        :show="isSdgsModalOpen"
+                        :title="`Capaian 18 Tujuan SDGs Desa ${namaDesa}`"
+                        :subtitle="`Skor Rata-Rata SDGs Desa: ${indikatorDesa.sdgs.skor_total} / 100 (Permendesa PDTT No. 21/2020)`"
+                        max-width="2xl"
+                        @close="isSdgsModalOpen = false"
+                    >
+                        <div
+                            data-testid="beranda-sdgs-modal"
+                            class="grid grid-cols-1 gap-2 sm:grid-cols-2"
+                        >
+                            <div
+                                v-for="goal in indikatorDesa.sdgs.goals"
+                                :key="`sdgs-${goal.nomor}`"
+                                data-testid="beranda-sdgs-card"
+                                class="flex items-center justify-between gap-2.5 rounded-md border border-slate-200 bg-slate-50/70 px-3 py-2"
+                            >
+                                <div class="flex min-w-0 items-center gap-2.5">
+                                    <span
+                                        :class="[
+                                            'inline-flex h-6 w-6 shrink-0 items-center justify-center rounded text-[11px] font-bold tabular-nums',
+                                            goal.badgeClass,
+                                        ]"
+                                    >
+                                        {{ String(goal.nomor).padStart(2, '0') }}
+                                    </span>
+                                    <span class="truncate text-xs font-medium text-slate-800" :title="goal.judul">
+                                        {{ goal.judul }}
+                                    </span>
+                                </div>
+                                <span class="shrink-0 text-xs font-bold tabular-nums text-slate-900">
+                                    {{ goal.skor }}
+                                </span>
+                            </div>
+                        </div>
+                    </BaseModal>
                 </div>
             </section>
 
@@ -673,7 +762,7 @@ onUnmounted(() => {
             <section
                 id="potensi"
                 data-testid="beranda-potensi-section"
-                class="scroll-mt-24 space-y-8 border-t border-slate-200 pt-12"
+                class="scroll-mt-24 space-y-8 border-t border-slate-200 pt-12 scroll-reveal"
             >
                 <div class="mx-auto max-w-3xl space-y-1.5 text-center">
                     <p class="text-xs font-semibold uppercase tracking-wider text-blue-700">
@@ -688,66 +777,108 @@ onUnmounted(() => {
                     <!-- Kartu 1: Sentra Perkebunan Salak -->
                     <article
                         data-testid="beranda-potensi-card"
-                        class="flex flex-col justify-between rounded-lg border border-slate-200 bg-white p-6"
+                        class="group flex flex-col overflow-hidden rounded-lg border border-slate-200 bg-white transition-all hover:border-blue-300 hover:shadow-sm"
                     >
-                        <div class="space-y-2.5">
-                            <p class="text-xs font-semibold uppercase tracking-wider text-emerald-700">
-                                Komoditas Utama
-                            </p>
-                            <h3 class="text-lg font-semibold text-slate-900">
+                        <!-- Visual Header Foto + Highlight Metrik -->
+                        <div class="relative h-52 w-full overflow-hidden bg-slate-900">
+                            <img
+                                src="/images/potensi-salak.jpg"
+                                alt="Sentra Perkebunan Salak Tamarenja"
+                                class="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                                loading="lazy"
+                            />
+                            <div class="pointer-events-none absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-900/35 to-transparent"></div>
+                            <div class="absolute inset-x-0 bottom-0 p-4 text-white">
+                                <p class="text-[11px] font-semibold uppercase tracking-wider text-emerald-300">
+                                    Komoditas Utama
+                                </p>
+                                <div class="mt-0.5 flex items-baseline justify-between gap-2">
+                                    <span class="text-lg font-bold tracking-tight">300–350 Hektare</span>
+                                    <span class="text-xs text-slate-300">Sejak 1982</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Konten Narasi -->
+                        <div class="space-y-2.5 p-5">
+                            <h3 class="text-lg font-semibold text-slate-900 transition-colors group-hover:text-blue-700">
                                 Sentra Salak Tamarenja
                             </h3>
                             <p class="text-sm leading-relaxed text-slate-600">
-                                Budidaya salak yang dirintis sejak tahun 1982 telah berkembang menjadi sentra perkebunan utama dengan karakter buah manis dan renyah yang menjadi penopang ekonomi keluarga petani.
+                                Budidaya salak yang dirintis sejak tahun 1982 telah berkembang menjadi sentra perkebunan utama dengan karakter buah manis dan renyah yang menopang ekonomi keluarga petani.
                             </p>
-                        </div>
-
-                        <div class="mt-5 border-t border-slate-100 pt-3.5 text-xs font-medium text-slate-700">
-                            {{ indikatorDesa.podeskel.komoditas_utama }}
                         </div>
                     </article>
 
                     <!-- Kartu 2: Agrowisata & Ekologi Lembah -->
                     <article
                         data-testid="beranda-potensi-card"
-                        class="flex flex-col justify-between rounded-lg border border-slate-200 bg-white p-6"
+                        class="group flex flex-col overflow-hidden rounded-lg border border-slate-200 bg-white transition-all hover:border-blue-300 hover:shadow-sm"
                     >
-                        <div class="space-y-2.5">
-                            <p class="text-xs font-semibold uppercase tracking-wider text-blue-700">
-                                Agrowisata &amp; Ekologi
-                            </p>
-                            <h3 class="text-lg font-semibold text-slate-900">
+                        <!-- Visual Header Foto + Highlight Metrik -->
+                        <div class="relative h-52 w-full overflow-hidden bg-slate-900">
+                            <img
+                                src="/images/potensi-agrowisata.jpg"
+                                alt="Kawasan Lembah & Agrowisata Kebun Salak"
+                                class="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                                loading="lazy"
+                            />
+                            <div class="pointer-events-none absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-900/35 to-transparent"></div>
+                            <div class="absolute inset-x-0 bottom-0 p-4 text-white">
+                                <p class="text-[11px] font-semibold uppercase tracking-wider text-blue-300">
+                                    Agrowisata &amp; Ekologi
+                                </p>
+                                <div class="mt-0.5 flex items-baseline justify-between gap-2">
+                                    <span class="text-lg font-bold tracking-tight">100–300 mdpl</span>
+                                    <span class="text-xs text-slate-300">Lembah 2 Sungai</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Konten Narasi -->
+                        <div class="space-y-2.5 p-5">
+                            <h3 class="text-lg font-semibold text-slate-900 transition-colors group-hover:text-blue-700">
                                 Kawasan Lembah &amp; Kebun Salak
                             </h3>
                             <p class="text-sm leading-relaxed text-slate-600">
                                 Bentang alam lembah perbukitan yang sejuk dan diapit dua aliran sungai besar dengan ketersediaan air melimpah, mendukung pengembangan kawasan agrowisata petik buah langsung dari kebun.
                             </p>
                         </div>
-
-                        <div class="mt-5 border-t border-slate-100 pt-3.5 text-xs font-medium text-slate-700">
-                            {{ indikatorDesa.podeskel.potensi_ekonomi }}
-                        </div>
                     </article>
 
                     <!-- Kartu 3: Distribusi & Pertanian Pendukung -->
                     <article
                         data-testid="beranda-potensi-card"
-                        class="flex flex-col justify-between rounded-lg border border-slate-200 bg-white p-6"
+                        class="group flex flex-col overflow-hidden rounded-lg border border-slate-200 bg-white transition-all hover:border-blue-300 hover:shadow-sm"
                     >
-                        <div class="space-y-2.5">
-                            <p class="text-xs font-semibold uppercase tracking-wider text-slate-600">
-                                Perdagangan &amp; Pertanian
-                            </p>
-                            <h3 class="text-lg font-semibold text-slate-900">
+                        <!-- Visual Header Foto + Highlight Metrik -->
+                        <div class="relative h-52 w-full overflow-hidden bg-slate-900">
+                            <img
+                                src="/images/potensi-distribusi.jpg"
+                                alt="Distribusi Lintas Provinsi & Hasil Bumi"
+                                class="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                                loading="lazy"
+                            />
+                            <div class="pointer-events-none absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-900/35 to-transparent"></div>
+                            <div class="absolute inset-x-0 bottom-0 p-4 text-white">
+                                <p class="text-[11px] font-semibold uppercase tracking-wider text-amber-300">
+                                    Perdagangan &amp; Pertanian
+                                </p>
+                                <div class="mt-0.5 flex items-baseline justify-between gap-2">
+                                    <span class="text-lg font-bold tracking-tight">4 Provinsi</span>
+                                    <span class="text-xs text-slate-300">Pasar Sulawesi</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Konten Narasi -->
+                        <div class="space-y-2.5 p-5">
+                            <h3 class="text-lg font-semibold text-slate-900 transition-colors group-hover:text-blue-700">
                                 Distribusi Lintas Provinsi
                             </h3>
                             <p class="text-sm leading-relaxed text-slate-600">
                                 Rantai pasok panen salak menjangkau pasar regional antardaerah di Pulau Sulawesi secara berkelanjutan, dilengkapi hasil bumi pendukung seperti pisang, kelapa, dan tanaman pangan.
                             </p>
-                        </div>
-
-                        <div class="mt-5 border-t border-slate-100 pt-3.5 text-xs font-medium text-slate-700">
-                            {{ indikatorDesa.podeskel.akses_pasar }}
                         </div>
                     </article>
                 </div>
@@ -757,7 +888,7 @@ onUnmounted(() => {
             <section
                 id="sotk"
                 data-testid="beranda-sotk-section"
-                class="scroll-mt-24 space-y-8 border-t border-slate-200 pt-12"
+                class="scroll-mt-24 space-y-8 border-t border-slate-200 pt-12 scroll-reveal"
             >
                 <div class="mx-auto max-w-3xl space-y-1.5 text-center">
                     <p class="text-xs font-semibold uppercase tracking-wider text-blue-700">
@@ -768,403 +899,17 @@ onUnmounted(() => {
                     </h2>
                 </div>
 
-                <div
-                    v-if="!kades && !sekdes && !bpdLeader && kaurList.length === 0 && kasiList.length === 0 && kadusList.length === 0 && stafLainList.length === 0"
-                    class="rounded-lg border border-dashed border-slate-200 bg-white p-8 text-center text-sm text-slate-500"
-                >
-                    Belum ada data struktur organisasi pemerintahan desa yang dipublikasikan.
-                </div>
-
-                <div v-else class="space-y-3">
-                    <!-- Petunjuk Geser Horizontal di Mobile -->
-                    <div class="flex items-center justify-end gap-1.5 text-xs text-slate-500 sm:hidden">
-                        <span>&larr; Geser untuk melihat bagan lengkap &rarr;</span>
-                    </div>
-
-                    <!-- Papan Kanvas SOTK -->
-                    <div class="relative overflow-x-auto rounded-lg border border-slate-200 bg-slate-100/60 p-6 sm:p-8">
-                        <div class="mx-auto flex min-w-[960px] flex-col items-center">
-                            
-                            <!-- ================= BAGIAN 1: KEPALA DESA, BPD BESERTA TURUNANNYA, & SEKDES ================= -->
-                            <div class="flex items-start justify-center">
-                                
-                                <!-- PENYEIMBANG KIRI: Ukuran simetris dengan Sayap Kanan (Garis + BPD) agar Kades & Sekdes tepat di sumbu tengah -->
-                                <div v-if="bpdLeader" class="w-72 shrink-0"></div>
-
-                                <!-- POROS TENGAH: EKSEKUTIF UTAMA (KEPALA DESA & SEKRETARIS DESA) -->
-                                <div class="flex flex-col items-center">
-                                    <!-- KARTU KEPALA DESA (APEX) -->
-                                    <article
-                                        v-if="kades"
-                                        data-testid="beranda-sotk-card"
-                                        class="group relative w-60 overflow-hidden rounded-lg border-2 border-blue-700 bg-white shadow-sm transition-all hover:shadow-md"
-                                    >
-                                        <div class="bg-blue-700 py-1.5 text-center text-xs font-bold uppercase tracking-wider text-white">
-                                            Kepala Desa
-                                        </div>
-                                        <div class="relative flex h-48 w-full items-end justify-center overflow-hidden bg-gradient-to-t from-slate-100 via-slate-50 to-white px-3 pt-3">
-                                            <img
-                                                v-if="kades.foto_url"
-                                                :src="kades.foto_url"
-                                                :alt="kades.nama_lengkap"
-                                                class="h-full w-auto object-contain object-bottom drop-shadow-md transition-transform duration-300 group-hover:scale-105"
-                                            />
-                                            <div v-else class="flex h-full w-full items-center justify-center text-slate-300">
-                                                <div class="flex h-16 w-16 items-center justify-center rounded-full bg-slate-100 text-slate-400">
-                                                    <User class="h-8 w-8" />
-                                                </div>
-                                            </div>
-                                        </div>
-                                        <div class="border-t border-slate-100 p-3.5 text-center bg-white">
-                                            <p class="text-sm font-bold text-slate-900 leading-tight">
-                                                {{ kades.nama_lengkap }}
-                                            </p>
-                                            <p class="mt-0.5 text-xs font-semibold text-blue-700">
-                                                {{ kades.jabatan }}
-                                            </p>
-                                            <p v-if="kades.nip_niap" class="mt-0.5 font-mono text-[10px] text-slate-400">
-                                                NIP: {{ kades.nip_niap }}
-                                            </p>
-                                        </div>
-                                    </article>
-
-                                    <!-- GARIS KOMANDO VERTIKAL KADES -> SEKDES -->
-                                    <div class="h-8 w-0.5 bg-slate-400"></div>
-
-                                    <!-- KARTU SEKRETARIS DESA -->
-                                    <article
-                                        v-if="sekdes"
-                                        data-testid="beranda-sotk-card"
-                                        class="group relative w-56 overflow-hidden rounded-lg border border-slate-300 bg-white shadow-sm transition-all hover:border-blue-400 hover:shadow-md"
-                                    >
-                                        <div class="bg-slate-100 py-1 text-center text-xs font-bold uppercase tracking-wider text-slate-700">
-                                            Sekretaris Desa
-                                        </div>
-                                        <div class="relative flex h-40 w-full items-end justify-center overflow-hidden bg-gradient-to-t from-slate-100 via-slate-50 to-white px-2 pt-2">
-                                            <img
-                                                v-if="sekdes.foto_url"
-                                                :src="sekdes.foto_url"
-                                                :alt="sekdes.nama_lengkap"
-                                                class="h-full w-auto object-contain object-bottom drop-shadow-sm transition-transform duration-300 group-hover:scale-105"
-                                            />
-                                            <div v-else class="flex h-full w-full items-center justify-center text-slate-300">
-                                                <div class="flex h-12 w-12 items-center justify-center rounded-full bg-slate-100 text-slate-400">
-                                                    <User class="h-6 w-6" />
-                                                </div>
-                                            </div>
-                                        </div>
-                                        <div class="border-t border-slate-100 p-2.5 text-center bg-white">
-                                            <p class="truncate text-xs font-bold text-slate-900 sm:text-sm" :title="sekdes.nama_lengkap">
-                                                {{ sekdes.nama_lengkap }}
-                                            </p>
-                                            <p class="mt-0.5 text-[11px] font-semibold text-blue-700">
-                                                {{ sekdes.jabatan }}
-                                            </p>
-                                            <p v-if="sekdes.nip_niap" class="mt-0.5 font-mono text-[10px] text-slate-400">
-                                                NIP: {{ sekdes.nip_niap }}
-                                            </p>
-                                        </div>
-                                    </article>
-                                </div>
-
-                                <!-- SAYAP KANAN: GARIS KOORDINASI KADES - BPD & KELEMBAGAAN BPD -->
-                                <div v-if="bpdLeader" class="flex items-start w-72 shrink-0">
-                                    <!-- GARIS PENGHUBUNG SOLID TEGAS LANGSUNG MENEMPEL DI ANTARA KADES & KETUA BPD -->
-                                    <div class="w-16 h-0.5 bg-slate-400 shrink-0 mt-32"></div>
-
-                                    <!-- STRUKTUR BPD (KETUA & TURUNAN BPD) -->
-                                    <div class="flex flex-col items-center w-56">
-                                        <!-- KARTU KETUA BPD -->
-                                        <article
-                                            data-testid="beranda-sotk-card"
-                                            class="group relative w-56 overflow-hidden rounded-lg border-2 border-slate-700 bg-white shadow-sm transition-all hover:shadow-md"
-                                        >
-                                            <div class="bg-slate-800 py-1.5 text-center text-xs font-bold uppercase tracking-wider text-white">
-                                                Badan Permusyawaratan Desa
-                                            </div>
-                                            <div class="relative flex h-48 w-full items-end justify-center overflow-hidden bg-gradient-to-t from-slate-100 via-slate-50 to-white px-3 pt-3">
-                                                <img
-                                                    v-if="bpdLeader.foto_url"
-                                                    :src="bpdLeader.foto_url"
-                                                    :alt="bpdLeader.nama_lengkap"
-                                                    class="h-full w-auto object-contain object-bottom drop-shadow-md transition-transform duration-300 group-hover:scale-105"
-                                                />
-                                                <div v-else class="flex h-full w-full items-center justify-center text-slate-300">
-                                                    <div class="flex h-16 w-16 items-center justify-center rounded-full bg-slate-100 text-slate-400">
-                                                        <User class="h-8 w-8" />
-                                                    </div>
-                                                </div>
-                                            </div>
-                                            <div class="border-t border-slate-100 p-3.5 text-center bg-white">
-                                                <p class="text-sm font-bold text-slate-900 leading-tight">
-                                                    {{ bpdLeader.nama_lengkap }}
-                                                </p>
-                                                <p class="mt-0.5 text-xs font-semibold text-slate-700">
-                                                    {{ bpdLeader.jabatan }}
-                                                </p>
-                                                <p v-if="bpdLeader.nip_niap" class="mt-0.5 font-mono text-[10px] text-slate-400">
-                                                    NIP: {{ bpdLeader.nip_niap }}
-                                                </p>
-                                            </div>
-                                        </article>
-
-                                        <!-- TURUNAN BPD (SEKRETARIS & ANGGOTA BPD) -->
-                                        <div v-if="bpdAnggotaList.length > 0" class="flex flex-col items-center">
-                                            <!-- Garis Turun Solid dari Ketua BPD -->
-                                            <div class="h-6 w-0.5 bg-slate-400"></div>
-
-                                            <!-- Kartu Turunan BPD -->
-                                            <div class="flex items-start justify-center">
-                                                <div
-                                                    v-for="(anggota, idx) in bpdAnggotaList"
-                                                    :key="anggota.id"
-                                                    class="relative flex flex-col items-center px-2"
-                                                >
-                                                    <!-- Garis Horizontal jika > 1 anggota -->
-                                                    <div
-                                                        v-if="bpdAnggotaList.length > 1"
-                                                        :class="[
-                                                            'absolute top-0 h-0.5 bg-slate-400',
-                                                            idx === 0 ? 'left-1/2 -right-0.5' : '',
-                                                            idx === bpdAnggotaList.length - 1 ? '-left-0.5 right-1/2' : '',
-                                                            idx > 0 && idx < bpdAnggotaList.length - 1 ? '-left-0.5 -right-0.5' : '',
-                                                        ]"
-                                                    ></div>
-                                                    <div v-if="bpdAnggotaList.length > 1" class="h-4 w-0.5 bg-slate-400"></div>
-
-                                                    <article
-                                                        data-testid="beranda-sotk-card"
-                                                        class="group w-48 overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm transition-all hover:border-blue-300 hover:shadow-md sm:w-52"
-                                                    >
-                                                        <div class="relative flex h-36 w-full items-end justify-center overflow-hidden bg-gradient-to-t from-slate-100 via-slate-50 to-white px-2 pt-2">
-                                                            <img
-                                                                v-if="anggota.foto_url"
-                                                                :src="anggota.foto_url"
-                                                                :alt="anggota.nama_lengkap"
-                                                                class="h-full w-auto object-contain object-bottom drop-shadow-sm transition-transform duration-200 group-hover:scale-105"
-                                                            />
-                                                            <div v-else class="flex h-full w-full items-center justify-center text-slate-300">
-                                                                <div class="flex h-10 w-10 items-center justify-center rounded-full bg-slate-100 text-slate-400">
-                                                                    <User class="h-5 w-5" />
-                                                                </div>
-                                                            </div>
-                                                        </div>
-                                                        <div class="border-t border-slate-100 p-2.5 text-center">
-                                                            <p class="truncate text-xs font-bold text-slate-900" :title="anggota.nama_lengkap">
-                                                                {{ anggota.nama_lengkap }}
-                                                            </p>
-                                                            <p class="mt-0.5 truncate text-[11px] font-medium text-slate-600" :title="anggota.jabatan">
-                                                                {{ anggota.jabatan }}
-                                                            </p>
-                                                        </div>
-                                                    </article>
-                                                </div>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <!-- GARIS KOMANDO VERTIKAL PENGHUBUNG SEKDES -> BATANG DISTRIBUTOR KAUR -->
-                            <div v-if="kaurList.length > 0" class="relative flex flex-col items-center">
-                                <div class="h-8 w-0.5 bg-slate-400"></div>
-                                <span class="absolute top-1/2 -translate-y-1/2 left-4 text-[10px] font-bold uppercase tracking-wider text-slate-400 whitespace-nowrap">
-                                    Kepala Urusan (Kaur)
-                                </span>
-                            </div>
-
-                            <!-- ================= BAGIAN 2: UNSUR STAF PEMBANTU (KAUR) ================= -->
-                            <div v-if="kaurList.length > 0" class="flex items-start justify-center">
-                                <div
-                                    v-for="(kaur, idx) in kaurList"
-                                    :key="kaur.id"
-                                    class="relative flex flex-col items-center px-3 sm:px-4"
-                                >
-                                    <!-- Garis horizontal distributor solid tanpa terputus -->
-                                    <div
-                                        v-if="kaurList.length > 1"
-                                        :class="[
-                                            'absolute top-0 h-0.5 bg-slate-400',
-                                            idx === 0 ? 'left-1/2 -right-0.5' : '',
-                                            idx === kaurList.length - 1 ? '-left-0.5 right-1/2' : '',
-                                            idx > 0 && idx < kaurList.length - 1 ? '-left-0.5 -right-0.5' : '',
-                                        ]"
-                                    ></div>
-                                    <!-- Garis vertikal drop ke kartu kaur -->
-                                    <div class="h-6 w-0.5 bg-slate-400"></div>
-
-                                    <article
-                                        data-testid="beranda-sotk-card"
-                                        class="group flex h-[216px] w-48 flex-col justify-between overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm transition-all hover:border-blue-300 hover:shadow-md sm:w-52"
-                                    >
-                                        <div class="relative flex h-36 w-full items-end justify-center overflow-hidden bg-gradient-to-t from-slate-100 via-slate-50 to-white px-2 pt-2">
-                                            <img
-                                                v-if="kaur.foto_url"
-                                                :src="kaur.foto_url"
-                                                :alt="kaur.nama_lengkap"
-                                                class="h-full w-auto object-contain object-bottom drop-shadow-sm transition-transform duration-200 group-hover:scale-105"
-                                            />
-                                            <div v-else class="flex h-full w-full items-center justify-center text-slate-300">
-                                                <div class="flex h-10 w-10 items-center justify-center rounded-full bg-slate-100 text-slate-400">
-                                                    <User class="h-5 w-5" />
-                                                </div>
-                                            </div>
-                                        </div>
-                                        <div class="border-t border-slate-100 p-2.5 text-center">
-                                            <p class="truncate text-xs font-bold text-slate-900" :title="kaur.nama_lengkap">
-                                                {{ kaur.nama_lengkap }}
-                                            </p>
-                                            <p class="mt-0.5 truncate text-[11px] font-medium text-slate-600" :title="kaur.jabatan">
-                                                {{ kaur.jabatan }}
-                                            </p>
-                                        </div>
-                                    </article>
-                                </div>
-                            </div>
-
-                            <!-- GARIS KOMANDO VERTIKAL PENGHUBUNG KAUR -> BATANG DISTRIBUTOR KASI -->
-                            <div v-if="kasiList.length > 0" class="relative flex flex-col items-center">
-                                <div class="h-8 w-0.5 bg-slate-400"></div>
-                                <span class="absolute top-1/2 -translate-y-1/2 left-4 text-[10px] font-bold uppercase tracking-wider text-slate-400 whitespace-nowrap">
-                                    Kepala Seksi (Kasi)
-                                </span>
-                            </div>
-
-                            <!-- ================= BAGIAN 3: UNSUR PELAKSANA TEKNIS (KASI) ================= -->
-                            <div v-if="kasiList.length > 0" class="flex items-start justify-center">
-                                <div
-                                    v-for="(kasi, idx) in kasiList"
-                                    :key="kasi.id"
-                                    class="relative flex flex-col items-center px-3 sm:px-4"
-                                >
-                                    <!-- Garis horizontal distributor solid tanpa terputus -->
-                                    <div
-                                        v-if="kasiList.length > 1"
-                                        :class="[
-                                            'absolute top-0 h-0.5 bg-slate-400',
-                                            idx === 0 ? 'left-1/2 -right-0.5' : '',
-                                            idx === kasiList.length - 1 ? '-left-0.5 right-1/2' : '',
-                                            idx > 0 && idx < kasiList.length - 1 ? '-left-0.5 -right-0.5' : '',
-                                        ]"
-                                    ></div>
-                                    <!-- Garis vertikal drop ke kartu kasi -->
-                                    <div class="h-6 w-0.5 bg-slate-400"></div>
-
-                                    <article
-                                        data-testid="beranda-sotk-card"
-                                        class="group flex h-[216px] w-48 flex-col justify-between overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm transition-all hover:border-blue-300 hover:shadow-md sm:w-52"
-                                    >
-                                        <div class="relative flex h-36 w-full items-end justify-center overflow-hidden bg-gradient-to-t from-slate-100 via-slate-50 to-white px-2 pt-2">
-                                            <img
-                                                v-if="kasi.foto_url"
-                                                :src="kasi.foto_url"
-                                                :alt="kasi.nama_lengkap"
-                                                class="h-full w-auto object-contain object-bottom drop-shadow-sm transition-transform duration-200 group-hover:scale-105"
-                                            />
-                                            <div v-else class="flex h-full w-full items-center justify-center text-slate-300">
-                                                <div class="flex h-10 w-10 items-center justify-center rounded-full bg-slate-100 text-slate-400">
-                                                    <User class="h-5 w-5" />
-                                                </div>
-                                            </div>
-                                        </div>
-                                        <div class="border-t border-slate-100 p-2.5 text-center">
-                                            <p class="truncate text-xs font-bold text-slate-900" :title="kasi.nama_lengkap">
-                                                {{ kasi.nama_lengkap }}
-                                            </p>
-                                            <p class="mt-0.5 truncate text-[11px] font-medium text-slate-600" :title="kasi.jabatan">
-                                                {{ kasi.jabatan }}
-                                            </p>
-                                        </div>
-                                    </article>
-                                </div>
-                            </div>
-
-                            <!-- GARIS KOMANDO VERTIKAL PENGHUBUNG KASI -> BATANG DISTRIBUTOR KADUS -->
-                            <div v-if="kadusList.length > 0" class="relative flex flex-col items-center">
-                                <div class="h-8 w-0.5 bg-slate-400"></div>
-                                <span class="absolute top-1/2 -translate-y-1/2 left-4 text-[10px] font-bold uppercase tracking-wider text-slate-400 whitespace-nowrap">
-                                    Kepala Dusun (Kadus)
-                                </span>
-                            </div>
-
-                            <!-- ================= BAGIAN 4: UNSUR PELAKSANA KEWILAYAHAN (KADUS) ================= -->
-                            <div v-if="kadusList.length > 0" class="flex items-start justify-center">
-                                <div
-                                    v-for="(kadus, idx) in kadusList"
-                                    :key="kadus.id"
-                                    class="relative flex flex-col items-center px-3 sm:px-4"
-                                >
-                                    <!-- Garis horizontal distributor solid tanpa terputus -->
-                                    <div
-                                        v-if="kadusList.length > 1"
-                                        :class="[
-                                            'absolute top-0 h-0.5 bg-slate-400',
-                                            idx === 0 ? 'left-1/2 -right-0.5' : '',
-                                            idx === kadusList.length - 1 ? '-left-0.5 right-1/2' : '',
-                                            idx > 0 && idx < kadusList.length - 1 ? '-left-0.5 -right-0.5' : '',
-                                        ]"
-                                    ></div>
-                                    <!-- Garis vertikal drop ke kartu kadus -->
-                                    <div class="h-6 w-0.5 bg-slate-400"></div>
-
-                                    <article
-                                        data-testid="beranda-sotk-card"
-                                        class="group flex h-[216px] w-48 flex-col justify-between overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm transition-all hover:border-blue-300 hover:shadow-md sm:w-52"
-                                    >
-                                        <div class="relative flex h-36 w-full items-end justify-center overflow-hidden bg-gradient-to-t from-slate-100 via-slate-50 to-white px-2 pt-2">
-                                            <img
-                                                v-if="kadus.foto_url"
-                                                :src="kadus.foto_url"
-                                                :alt="kadus.nama_lengkap"
-                                                class="h-full w-auto object-contain object-bottom drop-shadow-sm transition-transform duration-200 group-hover:scale-105"
-                                            />
-                                            <div v-else class="flex h-full w-full items-center justify-center text-slate-300">
-                                                <div class="flex h-10 w-10 items-center justify-center rounded-full bg-slate-100 text-slate-400">
-                                                    <User class="h-5 w-5" />
-                                                </div>
-                                            </div>
-                                        </div>
-                                        <div class="border-t border-slate-100 p-2.5 text-center">
-                                            <p class="truncate text-xs font-bold text-slate-900" :title="kadus.nama_lengkap">
-                                                {{ kadus.nama_lengkap }}
-                                            </p>
-                                            <p class="mt-0.5 truncate text-[11px] font-medium text-slate-600" :title="kadus.jabatan">
-                                                {{ kadus.jabatan }}
-                                            </p>
-                                        </div>
-                                    </article>
-                                </div>
-                            </div>
-
-                            <!-- ================= BAGIAN 5: STAF LAINNYA JIKA ADA ================= -->
-                            <div v-if="stafLainList.length > 0" class="relative flex flex-col items-center">
-                                <div class="h-8 w-0.5 bg-slate-400"></div>
-                                <span class="absolute top-1/2 -translate-y-1/2 left-4 text-[10px] font-bold uppercase tracking-wider text-slate-400 whitespace-nowrap">
-                                    Staf Pendukung Administrasi
-                                </span>
-                            </div>
-                            <div v-if="stafLainList.length > 0" class="flex flex-wrap items-center justify-center gap-4 pt-2">
-                                <article
-                                    v-for="staf in stafLainList"
-                                    :key="staf.id"
-                                    data-testid="beranda-sotk-card"
-                                    class="group w-48 overflow-hidden rounded-lg border border-slate-200 bg-white p-3 text-center shadow-sm"
-                                >
-                                    <p class="truncate text-xs font-bold text-slate-900">{{ staf.nama_lengkap }}</p>
-                                    <p class="truncate text-[11px] text-slate-500">{{ staf.jabatan }}</p>
-                                </article>
-                            </div>
-
-                        </div>
-                    </div>
-                </div>
+                <SotkOrgChart
+                    :pemerintah="sotk_pemerintah"
+                    :bpd="sotk_bpd"
+                />
             </section>
 
             <!-- Seksi 4: Dokumentasi Pembangunan Desa -->
             <section
                 id="pembangunan"
                 data-testid="beranda-proyek-section"
-                class="scroll-mt-24 space-y-8 border-t border-slate-200 pt-12"
+                class="scroll-mt-24 space-y-8 border-t border-slate-200 pt-12 scroll-reveal"
             >
                 <div class="mx-auto max-w-3xl space-y-1.5 text-center">
                     <p class="text-xs font-semibold uppercase tracking-wider text-blue-700">
@@ -1369,7 +1114,7 @@ onUnmounted(() => {
             <section
                 id="kegiatan"
                 data-testid="beranda-kegiatan-section"
-                class="scroll-mt-24 space-y-8 border-t border-slate-200 pt-12"
+                class="scroll-mt-24 space-y-8 border-t border-slate-200 pt-12 scroll-reveal"
             >
                 <div class="mx-auto max-w-3xl space-y-1.5 text-center">
                     <p class="text-xs font-semibold uppercase tracking-wider text-blue-700">
@@ -1486,7 +1231,7 @@ onUnmounted(() => {
             <section
                 id="ppid"
                 data-testid="beranda-ppid-section"
-                class="scroll-mt-24 space-y-8 border-t border-slate-200 pt-12"
+                class="scroll-mt-24 space-y-8 border-t border-slate-200 pt-12 scroll-reveal"
             >
                 <div class="mx-auto max-w-3xl space-y-1.5 text-center">
                     <p class="text-xs font-semibold uppercase tracking-wider text-blue-700">
@@ -1559,7 +1304,7 @@ onUnmounted(() => {
             <section
                 id="layanan-mandiri"
                 data-testid="beranda-layanan-mandiri-section"
-                class="scroll-mt-24 space-y-8 border-t border-slate-200 pt-12"
+                class="scroll-mt-24 space-y-8 border-t border-slate-200 pt-12 scroll-reveal"
             >
                 <div class="mx-auto max-w-3xl space-y-1.5 text-center">
                     <p class="text-xs font-semibold uppercase tracking-wider text-blue-700">

@@ -379,6 +379,10 @@ Route::prefix('panel')
                     ->whereNumber('perangkatDesa')
                     ->name('sotk.update');
 
+                Route::patch('/sotk/{perangkatDesa}/status', [PerangkatDesaController::class, 'toggleStatus'])
+                    ->whereNumber('perangkatDesa')
+                    ->name('sotk.toggle-status');
+
                 Route::delete('/sotk/{perangkatDesa}', [PerangkatDesaController::class, 'destroy'])
                     ->whereNumber('perangkatDesa')
                     ->name('sotk.destroy');

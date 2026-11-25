@@ -82,6 +82,13 @@ class PengaturanProfilSotkPpidAndBackupTest extends TestCase
                     'sumber_air' => 'Irigasi Teknis Sinente',
                     'akses_wilayah' => 'Seluruh Dusun Teraspal',
                 ],
+                'sdgs' => [
+                    'skor_total' => '70,50',
+                    'goals' => [
+                        ['nomor' => 1, 'skor' => '80,10'],
+                        ['nomor' => 8, 'skor' => '88,40'],
+                    ],
+                ],
             ],
             'tahun_anggaran_aktif' => 2027,
             'logo_desa' => $jpgLogo,
@@ -100,6 +107,10 @@ class PengaturanProfilSotkPpidAndBackupTest extends TestCase
         $this->assertSame('Desa Mandiri', $profil->resolvedIndikatorDesa()['idm']['status']);
         $this->assertSame('0,8350', $profil->resolvedIndikatorDesa()['idm']['skor']);
         $this->assertSame('Sentra Salak 400 Ha', $profil->resolvedIndikatorDesa()['podeskel']['komoditas_utama']);
+        $this->assertSame('70,50', $profil->resolvedIndikatorDesa()['sdgs']['skor_total']);
+        $this->assertSame('80,10', $profil->resolvedIndikatorDesa()['sdgs']['goals'][0]['skor']);
+        $this->assertSame('88,40', $profil->resolvedIndikatorDesa()['sdgs']['goals'][7]['skor']);
+        $this->assertCount(18, $profil->resolvedIndikatorDesa()['sdgs']['goals']);
         $this->assertSame(2027, $profil->tahun_anggaran_aktif);
 
         $firstLogoPath = $profil->logo_desa_path;
@@ -183,13 +194,48 @@ class PengaturanProfilSotkPpidAndBackupTest extends TestCase
 
         $secondFoto = (string) $perangkat->foto_path;
 
-        // Destroy -> foto dan baris database terhapus
+        // Toggle status tayang (aktif -> nonaktif -> aktif)
+        $this->actingAs($this->operator)
+            ->patch("/panel/pengaturan/sotk/{$perangkat->id}/status")
+            ->assertRedirect();
+
+        $perangkat->refresh();
+        $this->assertFalse($perangkat->is_aktif);
+
+        // Hapus foto saat update tanpa mengunggah foto baru
+        $this->actingAs($this->operator)->put("/panel/pengaturan/sotk/{$perangkat->id}", [
+            'nama_lengkap' => 'Siti Aminah, S.E., M.Si.',
+            'jabatan' => 'Kaur Keuangan',
+            'kelompok_sotk' => 'sekretariat',
+            'nip_niap' => '199203102020122001',
+            'urutan' => 3,
+            'is_aktif' => true,
+            'hapus_foto' => true,
+        ])->assertRedirect();
+
+        $perangkat->refresh();
+        $this->assertTrue($perangkat->is_aktif);
+        $this->assertNull($perangkat->foto_path);
+        Storage::disk('public')->assertMissing($secondFoto);
+
+        // Halaman index mengirim prop sinkronisasi bagan publik (allAktifSotk, nonaktifSotk, daftarDusun, nextUrutan)
+        $this->actingAs($this->operator)
+            ->get('/panel/pengaturan/sotk')
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->component('Pengaturan/Sotk')
+                ->has('allAktifSotk')
+                ->has('nonaktifSotk')
+                ->has('daftarDusun')
+                ->where('nextUrutan', fn ($val) => (int) $val >= 4)
+            );
+
+        // Destroy -> baris database terhapus
         $this->actingAs($this->operator)
             ->delete("/panel/pengaturan/sotk/{$perangkat->id}")
             ->assertRedirect();
 
         $this->assertDatabaseMissing('perangkat_desa', ['id' => $perangkat->id]);
-        Storage::disk('public')->assertMissing($secondFoto);
     }
 
     public function test_operator_can_crud_dokumen_ppid_and_validate_pdf_max_10mb_and_auto_calculate_size_kb(): void

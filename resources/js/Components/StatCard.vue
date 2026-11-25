@@ -1,5 +1,6 @@
 <script setup>
 import { computed } from 'vue';
+import { Link } from '@inertiajs/vue3';
 
 const props = defineProps({
     label: {
@@ -24,6 +25,10 @@ const props = defineProps({
         type: [Object, Function],
         default: null,
     },
+    href: {
+        type: String,
+        default: '',
+    },
 });
 
 const SUBTEXT_TONE_CLASSES = {
@@ -40,14 +45,24 @@ const subtextClass = computed(
 </script>
 
 <template>
-    <div
+    <component
+        :is="href ? Link : 'div'"
+        :href="href || undefined"
         data-testid="stat-card"
-        class="rounded-lg border border-slate-200 bg-white p-5 shadow-xs"
+        :class="[
+            'block rounded-lg border border-slate-200 bg-white p-5 shadow-xs',
+            href
+                ? 'group transition-colors hover:border-blue-300 hover:bg-blue-50/20 focus:outline-none focus:ring-2 focus:ring-blue-600/20'
+                : '',
+        ]"
     >
         <div class="flex items-start justify-between gap-3">
             <p
                 data-testid="stat-card-label"
-                class="text-xs font-medium uppercase tracking-wider text-slate-500"
+                :class="[
+                    'text-xs font-medium uppercase tracking-wider text-slate-500',
+                    href ? 'transition-colors group-hover:text-blue-700' : '',
+                ]"
             >
                 {{ label }}
             </p>
@@ -55,7 +70,10 @@ const subtextClass = computed(
             <component
                 :is="icon"
                 v-if="icon"
-                class="h-5 w-5 shrink-0 text-slate-400"
+                :class="[
+                    'h-5 w-5 shrink-0 text-slate-400',
+                    href ? 'transition-colors group-hover:text-blue-600' : '',
+                ]"
                 :stroke-width="1.75"
             />
         </div>
@@ -74,5 +92,5 @@ const subtextClass = computed(
         >
             {{ subtext }}
         </p>
-    </div>
+    </component>
 </template>

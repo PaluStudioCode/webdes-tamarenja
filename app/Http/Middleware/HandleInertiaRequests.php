@@ -63,6 +63,8 @@ class HandleInertiaRequests extends Middleware
                 'jam_pelayanan' => $profilDesa->jam_pelayanan,
                 'email_desa' => $profilDesa->email_desa,
                 'no_wa_pelayanan' => $profilDesa->no_wa_pelayanan,
+                'nama_kepala_desa' => $profilDesa->nama_kepala_desa,
+                'nama_sekdes' => $profilDesa->nama_sekdes,
                 'logo_desa_path' => $profilDesa->logo_desa_path,
                 'logo_url' => $profilDesa->logo_desa_path
                     ? Storage::disk('public')->url($profilDesa->logo_desa_path)

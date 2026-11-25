@@ -228,11 +228,11 @@ defineExpose({
 
                 <!-- ISI 2 KOLOM: PENDAPATAN (KIRI) & 5 BIDANG BELANJA + PEMBIAYAAN (KANAN) -->
                 <div class="grid flex-1 grid-cols-2 gap-8 overflow-hidden">
-                    <!-- Kolom Kiri: 7 Pos Pendapatan Desa -->
-                    <div class="flex flex-col justify-between rounded-lg border border-slate-300 bg-white p-6">
+                    <!-- Kolom Kiri: 6 Pos Pendapatan Desa -->
+                    <div class="flex flex-col justify-between rounded-lg border border-slate-300 bg-white p-5">
                         <div>
-                            <h2 class="border-b-2 border-blue-700 pb-2 text-lg font-bold uppercase text-blue-900">
-                                I. Rincian Pendapatan Desa (7 Pos Baku)
+                            <h2 class="border-b-2 border-blue-700 pb-1.5 text-base font-bold uppercase text-blue-900">
+                                I. Rincian Pendapatan Desa ({{ pendapatanRows.length }} Pos Baku)
                             </h2>
                             <table class="mt-3 w-full text-sm">
                                 <thead>
@@ -263,7 +263,7 @@ defineExpose({
                         </div>
 
                         <!-- Pembiayaan Desa -->
-                        <div class="mt-4 border-t border-slate-200 pt-4">
+                        <div class="mt-4 border-t border-slate-200 pt-3">
                             <h3 class="text-sm font-bold uppercase text-slate-700">
                                 III. Rincian Pembiayaan Desa
                             </h3>
@@ -288,27 +288,27 @@ defineExpose({
                     </div>
 
                     <!-- Kolom Kanan: 5 Bidang Belanja Desa -->
-                    <div class="flex flex-col justify-between rounded-lg border border-slate-300 bg-white p-6">
+                    <div class="flex flex-col justify-between rounded-lg border border-slate-300 bg-white p-5">
                         <div>
-                            <h2 class="border-b-2 border-emerald-700 pb-2 text-lg font-bold uppercase text-emerald-900">
+                            <h2 class="border-b-2 border-emerald-700 pb-1.5 text-base font-bold uppercase text-emerald-900">
                                 II. Rincian Belanja Desa (5 Bidang Utama)
                             </h2>
 
-                            <div class="mt-4 space-y-4">
+                            <div class="mt-3 space-y-2">
                                 <div
                                     v-for="item in belanjaRows"
                                     :key="item.kode_pos"
-                                    class="rounded-md border border-slate-200 bg-slate-50/70 p-3.5"
+                                    class="rounded-md border border-slate-200 bg-slate-50/70 px-3 py-2"
                                 >
-                                    <div class="flex items-center justify-between">
-                                        <span class="text-sm font-bold text-slate-900">
+                                    <div class="flex items-center justify-between gap-2">
+                                        <span class="truncate text-xs font-bold text-slate-900">
                                             {{ item.nama_pos }}
                                         </span>
-                                        <span class="rounded bg-emerald-100 px-2 py-0.5 text-xs font-bold tabular-nums text-emerald-800">
+                                        <span class="shrink-0 rounded bg-emerald-100 px-2 py-0.5 text-[11px] font-bold tabular-nums text-emerald-800">
                                             Serapan: {{ formatPercentage(item.persentase || 0) }}
                                         </span>
                                     </div>
-                                    <div class="mt-1.5 flex items-center justify-between text-xs tabular-nums">
+                                    <div class="mt-1 flex items-center justify-between text-xs tabular-nums">
                                         <span class="font-medium text-slate-600">
                                             Pagu: <strong class="text-slate-900">{{ formatRupiah(item.pagu_anggaran) }}</strong>
                                         </span>
@@ -316,7 +316,7 @@ defineExpose({
                                             Realisasi: <strong>{{ formatRupiah(item.total_realisasi) }}</strong>
                                         </span>
                                     </div>
-                                    <div class="mt-2 h-2.5 w-full overflow-hidden rounded-full bg-slate-200">
+                                    <div class="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-slate-200">
                                         <div
                                             class="h-full rounded-full bg-emerald-600"
                                             :style="{ width: `${Math.min(100, Number(item.persentase || 0))}%` }"
@@ -326,7 +326,7 @@ defineExpose({
                             </div>
                         </div>
 
-                        <div class="mt-4 rounded-md bg-blue-50 px-4 py-3 text-xs text-blue-900 border border-blue-200">
+                        <div class="mt-3 rounded-md bg-blue-50 px-4 py-2.5 text-xs text-blue-900 border border-blue-200">
                             <strong>Keterangan Akuntabilitas:</strong> Publikasi Baliho APBDes ini diterbitkan secara resmi melalui Sistem Informasi &amp; Website Operasional Pemerintah Desa {{ desaInfo.nama_desa }} sebagai wujud keterbukaan informasi publik.
                         </div>
                     </div>

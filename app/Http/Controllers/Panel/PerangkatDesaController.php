@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Panel;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Pengaturan\SavePerangkatDesaRequest;
 use App\Models\PerangkatDesa;
+use App\Models\ProfilDesa;
 use App\Services\ImageUploadService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -45,18 +46,30 @@ class PerangkatDesaController extends Controller
             ->orderBy('id')
             ->paginate(15)
             ->withQueryString()
-            ->through(fn (PerangkatDesa $p) => [
-                'id' => $p->id,
-                'nama_lengkap' => $p->nama_lengkap,
-                'jabatan' => $p->jabatan,
-                'kelompok_sotk' => $p->kelompok_sotk,
-                'kelompok_label' => SavePerangkatDesaRequest::KELOMPOK_OPTIONS[$p->kelompok_sotk] ?? $p->kelompok_sotk,
-                'nip_niap' => $p->nip_niap,
-                'foto_path' => $p->foto_path,
-                'foto_url' => $p->foto_path ? Storage::disk('public')->url($p->foto_path) : null,
-                'urutan' => (int) $p->urutan,
-                'is_aktif' => (bool) $p->is_aktif,
-            ]);
+            ->through(fn (PerangkatDesa $p) => $this->transformPerangkat($p));
+
+        $allAktifSotk = PerangkatDesa::query()
+            ->aktif()
+            ->orderBy('urutan')
+            ->orderBy('id')
+            ->get()
+            ->map(fn (PerangkatDesa $p) => $this->transformPerangkat($p))
+            ->values()
+            ->all();
+
+        $nonaktifSotk = PerangkatDesa::query()
+            ->where('is_aktif', false)
+            ->orderBy('urutan')
+            ->orderBy('id')
+            ->get()
+            ->map(fn (PerangkatDesa $p) => $this->transformPerangkat($p))
+            ->values()
+            ->all();
+
+        $totalCount = count($allAktifSotk) + count($nonaktifSotk);
+        $nonaktifCount = count($nonaktifSotk);
+        $nextUrutan = ((int) PerangkatDesa::query()->max('urutan')) + 1;
+        $daftarDusun = array_values(ProfilDesa::singleton()?->daftar_dusun ?? []);
 
         $kelompokOptions = collect(SavePerangkatDesaRequest::KELOMPOK_OPTIONS)
             ->map(fn (string $label, string $value) => [
@@ -68,12 +81,37 @@ class PerangkatDesaController extends Controller
 
         return Inertia::render('Pengaturan/Sotk', [
             'perangkatList' => $perangkatList,
+            'allAktifSotk' => $allAktifSotk,
+            'nonaktifSotk' => $nonaktifSotk,
+            'totalCount' => $totalCount,
+            'nonaktifCount' => $nonaktifCount,
+            'nextUrutan' => $nextUrutan,
+            'daftarDusun' => $daftarDusun,
             'kelompokOptions' => $kelompokOptions,
             'filters' => [
                 'search' => $search,
                 'kelompok_sotk' => $kelompokFilter,
             ],
         ]);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function transformPerangkat(PerangkatDesa $p): array
+    {
+        return [
+            'id' => $p->id,
+            'nama_lengkap' => $p->nama_lengkap,
+            'jabatan' => $p->jabatan,
+            'kelompok_sotk' => $p->kelompok_sotk,
+            'kelompok_label' => SavePerangkatDesaRequest::KELOMPOK_OPTIONS[$p->kelompok_sotk] ?? $p->kelompok_sotk,
+            'nip_niap' => $p->nip_niap,
+            'foto_path' => $p->foto_path,
+            'foto_url' => $p->foto_path ? Storage::disk('public')->url($p->foto_path) : null,
+            'urutan' => (int) $p->urutan,
+            'is_aktif' => (bool) $p->is_aktif,
+        ];
     }
 
     /**
@@ -125,8 +163,9 @@ class PerangkatDesaController extends Controller
         $validated = $request->validated();
         $oldFotoPath = $perangkatDesa->foto_path;
         $newFotoPath = null;
+        $shouldRemoveFoto = ! $request->hasFile('foto') && ! empty($validated['hapus_foto']);
 
-        DB::transaction(function () use ($request, $perangkatDesa, $validated, &$newFotoPath): void {
+        DB::transaction(function () use ($request, $perangkatDesa, $validated, &$newFotoPath, $shouldRemoveFoto): void {
             if ($request->hasFile('foto')) {
                 $newFotoPath = $this->imageUploadService->uploadFieldPhoto(
                     $request->file('foto'),
@@ -149,18 +188,40 @@ class PerangkatDesaController extends Controller
 
             if ($newFotoPath !== null) {
                 $perangkatDesa->foto_path = $newFotoPath;
+            } elseif ($shouldRemoveFoto) {
+                $perangkatDesa->foto_path = null;
             }
 
             $perangkatDesa->save();
         });
 
-        if ($newFotoPath !== null && $oldFotoPath && $oldFotoPath !== $newFotoPath) {
+        if (($newFotoPath !== null && $oldFotoPath && $oldFotoPath !== $newFotoPath) || ($shouldRemoveFoto && $oldFotoPath)) {
             $this->imageUploadService->deleteIfExists($oldFotoPath, 'public');
         }
 
         return back()->with('notification', [
             'type' => 'success',
             'message' => "Data perangkat SOTK {$perangkatDesa->nama_lengkap} berhasil diperbarui.",
+        ]);
+    }
+
+    /**
+     * Ubah status tayang perangkat desa / BPD pada Bagan SOTK Beranda Publik.
+     */
+    public function toggleStatus(PerangkatDesa $perangkatDesa): RedirectResponse
+    {
+        Gate::authorize('manage-village-settings');
+
+        $perangkatDesa->is_aktif = ! $perangkatDesa->is_aktif;
+        $perangkatDesa->save();
+
+        $statusLabel = $perangkatDesa->is_aktif
+            ? 'kini ditayangkan pada Bagan SOTK publik.'
+            : 'kini disembunyikan dari Bagan SOTK publik.';
+
+        return back()->with('notification', [
+            'type' => 'success',
+            'message' => "Perangkat SOTK {$perangkatDesa->nama_lengkap} {$statusLabel}",
         ]);
     }
 

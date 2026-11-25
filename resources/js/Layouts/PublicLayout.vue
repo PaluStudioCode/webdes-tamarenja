@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref, watch } from 'vue';
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { Link, usePage } from '@inertiajs/vue3';
 import {
     Clock,
@@ -23,6 +23,8 @@ defineProps({
 const page = usePage();
 
 const isMobileMenuOpen = ref(false);
+const scrollProgress = ref(0);
+const activeHash = ref('');
 
 const profilDesa = computed(() => page.props?.profil_desa || {});
 const isAuthenticated = computed(() => Boolean(page.props?.auth?.user));
@@ -71,9 +73,118 @@ function isPathActive(prefix, exact = false) {
     );
 }
 
+function isSectionActive(hash) {
+    if (hash === '#profil' && isPathActive('/profil')) return true;
+    if (hash === '#pembangunan' && isPathActive('/transparansi/pembangunan')) return true;
+    if (hash === '#kegiatan' && isPathActive('/kegiatan')) return true;
+
+    if (currentPath.value !== '/') {
+        return false;
+    }
+    if (hash === '#beranda' || hash === '') {
+        return !activeHash.value || activeHash.value === '#beranda';
+    }
+    return activeHash.value === hash;
+}
+
 function closeMenus() {
     isMobileMenuOpen.value = false;
 }
+
+function triggerSectionHighlight(el) {
+    if (!el) return;
+    el.classList.remove('section-scroll-highlight');
+    // Force DOM reflow to re-trigger CSS animation
+    void el.offsetWidth;
+    el.classList.add('section-scroll-highlight');
+    setTimeout(() => {
+        el.classList.remove('section-scroll-highlight');
+    }, 1600);
+}
+
+function handleBerandaClick(event) {
+    closeMenus();
+    const isHome = currentPath.value === '/' || currentPath.value === '';
+    if (isHome) {
+        event.preventDefault();
+        const heroEl = document.getElementById('beranda') || document.body;
+        if (typeof window !== 'undefined' && window.history && window.history.pushState) {
+            window.history.pushState(null, '', '/');
+        }
+        activeHash.value = '';
+        heroEl.scrollIntoView({
+            behavior: 'smooth',
+            block: 'start',
+        });
+    }
+}
+
+function handleNavClick(event, targetHash) {
+    closeMenus();
+    const isHome = currentPath.value === '/' || currentPath.value === '';
+    if (isHome) {
+        event.preventDefault();
+        const targetEl = document.querySelector(targetHash);
+        if (targetEl) {
+            if (typeof window !== 'undefined' && window.history && window.history.pushState) {
+                window.history.pushState(null, '', targetHash);
+            } else if (typeof window !== 'undefined') {
+                window.location.hash = targetHash;
+            }
+            activeHash.value = targetHash;
+            targetEl.classList.add('scroll-reveal-visible');
+            targetEl.scrollIntoView({
+                behavior: 'smooth',
+                block: 'start',
+            });
+            triggerSectionHighlight(targetEl);
+        }
+    }
+}
+
+function updateScrollMetrics() {
+    if (typeof window === 'undefined') return;
+    const scrollTop = window.scrollY || document.documentElement.scrollTop;
+    const docHeight = document.documentElement.scrollHeight - document.documentElement.clientHeight;
+    if (docHeight > 0) {
+        scrollProgress.value = Math.min(100, Math.max(0, Math.round((scrollTop / docHeight) * 100)));
+    } else {
+        scrollProgress.value = 0;
+    }
+
+    if (currentPath.value === '/') {
+        const sections = ['#kegiatan', '#pembangunan', '#sotk', '#potensi', '#profil', '#beranda'];
+        const scrollThreshold = scrollTop + 160;
+        let matched = '';
+        for (const hash of sections) {
+            const el = document.querySelector(hash);
+            if (el && el.offsetTop <= scrollThreshold) {
+                if (hash === '#potensi' || hash === '#sotk') {
+                    matched = '#profil';
+                } else if (hash === '#beranda') {
+                    matched = '';
+                } else {
+                    matched = hash;
+                }
+                break;
+            }
+        }
+        activeHash.value = matched;
+    }
+}
+
+onMounted(() => {
+    if (typeof window !== 'undefined') {
+        window.addEventListener('scroll', updateScrollMetrics, { passive: true });
+        updateScrollMetrics();
+    }
+});
+
+onUnmounted(() => {
+    if (typeof window !== 'undefined') {
+        window.removeEventListener('scroll', updateScrollMetrics);
+    }
+});
 
 watch(
     () => page.url,
@@ -137,10 +248,11 @@ watch(
                         href="/"
                         :class="[
                             'rounded-md px-3 py-2 text-sm font-medium transition-colors',
-                            isPathActive('/', true)
+                            isSectionActive('#beranda')
                                 ? 'bg-blue-50 text-blue-700'
                                 : 'text-slate-700 hover:bg-slate-100 hover:text-slate-900',
                         ]"
+                        @click="handleBerandaClick($event)"
                     >
                         Beranda
                     </Link>
@@ -150,10 +262,11 @@ watch(
                         href="/#profil"
                         :class="[
                             'rounded-md px-3 py-2 text-sm font-medium transition-colors',
-                            isPathActive('/profil')
+                            isSectionActive('#profil')
                                 ? 'bg-blue-50 text-blue-700'
                                 : 'text-slate-700 hover:bg-slate-100 hover:text-slate-900',
                         ]"
+                        @click="handleNavClick($event, '#profil')"
                     >
                         Profil Desa
                     </a>
@@ -163,10 +276,11 @@ watch(
                         href="/#pembangunan"
                         :class="[
                             'rounded-md px-3 py-2 text-sm font-medium transition-colors',
-                            isPathActive('/transparansi/pembangunan')
+                            isSectionActive('#pembangunan')
                                 ? 'bg-blue-50 text-blue-700'
                                 : 'text-slate-700 hover:bg-slate-100 hover:text-slate-900',
                         ]"
+                        @click="handleNavClick($event, '#pembangunan')"
                     >
                         Pembangunan Desa
                     </a>
@@ -176,10 +290,11 @@ watch(
                         href="/#kegiatan"
                         :class="[
                             'rounded-md px-3 py-2 text-sm font-medium transition-colors',
-                            isPathActive('/kegiatan')
+                            isSectionActive('#kegiatan')
                                 ? 'bg-blue-50 text-blue-700'
                                 : 'text-slate-700 hover:bg-slate-100 hover:text-slate-900',
                         ]"
+                        @click="handleNavClick($event, '#kegiatan')"
                     >
                         Kegiatan
                     </a>
@@ -230,7 +345,7 @@ watch(
                     <Link
                         href="/"
                         class="flex min-h-[44px] items-center rounded-md px-3 text-sm font-medium text-slate-700 hover:bg-slate-100"
-                        @click="closeMenus"
+                        @click="handleBerandaClick($event)"
                     >
                         Beranda
                     </Link>
@@ -238,7 +353,7 @@ watch(
                     <a
                         href="/#profil"
                         class="flex min-h-[44px] items-center rounded-md px-3 text-sm font-medium text-slate-700 hover:bg-slate-100"
-                        @click="closeMenus"
+                        @click="handleNavClick($event, '#profil')"
                     >
                         Profil Desa
                     </a>
@@ -246,7 +361,7 @@ watch(
                     <a
                         href="/#pembangunan"
                         class="flex min-h-[44px] items-center rounded-md px-3 text-sm font-medium text-slate-700 hover:bg-slate-100"
-                        @click="closeMenus"
+                        @click="handleNavClick($event, '#pembangunan')"
                     >
                         Pembangunan Desa
                     </a>
@@ -254,7 +369,7 @@ watch(
                     <a
                         href="/#kegiatan"
                         class="flex min-h-[44px] items-center rounded-md px-3 text-sm font-medium text-slate-700 hover:bg-slate-100"
-                        @click="closeMenus"
+                        @click="handleNavClick($event, '#kegiatan')"
                     >
                         Kegiatan
                     </a>
@@ -276,6 +391,14 @@ watch(
                         Login
                     </Link>
                 </div>
+            </div>
+
+            <!-- Bar Indikator Scroll Halus di Bagian Bawah Navbar -->
+            <div class="h-0.5 w-full bg-slate-100 overflow-hidden" aria-hidden="true">
+                <div
+                    class="h-full bg-gradient-to-r from-blue-600 via-indigo-600 to-blue-700 transition-all duration-150 ease-out"
+                    :style="{ width: `${scrollProgress}%` }"
+                ></div>
             </div>
         </header>
 

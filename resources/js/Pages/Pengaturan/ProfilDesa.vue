@@ -31,6 +31,40 @@ const pengaturanTabs = [
     { key: 'backup', label: 'Backup Data', href: '/panel/pengaturan/backup' },
 ];
 
+const defaultSdgsGoals = [
+    { nomor: 1, judul: 'Desa Tanpa Kemiskinan', skor: '72,40' },
+    { nomor: 2, judul: 'Desa Tanpa Kelaparan', skor: '76,80' },
+    { nomor: 3, judul: 'Desa Sehat dan Sejahtera', skor: '74,20' },
+    { nomor: 4, judul: 'Pendidikan Desa Berkualitas', skor: '69,50' },
+    { nomor: 5, judul: 'Keterlibatan Perempuan Desa', skor: '66,30' },
+    { nomor: 6, judul: 'Desa Layak Air Bersih dan Sanitasi', skor: '71,60' },
+    { nomor: 7, judul: 'Desa Berenergi Bersih dan Terbarukan', skor: '82,10' },
+    { nomor: 8, judul: 'Pertumbuhan Ekonomi Desa Merata', skor: '79,40' },
+    { nomor: 9, judul: 'Infrastruktur dan Inovasi Desa', skor: '68,75' },
+    { nomor: 10, judul: 'Desa Tanpa Kesenjangan', skor: '70,20' },
+    { nomor: 11, judul: 'Kawasan Permukiman Desa Aman dan Nyaman', skor: '73,15' },
+    { nomor: 12, judul: 'Konsumsi dan Produksi Desa Sadar Lingkungan', skor: '65,40' },
+    { nomor: 13, judul: 'Desa Tanggap Perubahan Iklim', skor: '61,20' },
+    { nomor: 14, judul: 'Desa Peduli Lingkungan Laut', skor: '0,00' },
+    { nomor: 15, judul: 'Desa Peduli Lingkungan Darat', skor: '75,60' },
+    { nomor: 16, judul: 'Desa Damai Berkeadilan', skor: '81,30' },
+    { nomor: 17, judul: 'Kemitraan untuk Pembangunan Desa', skor: '64,90' },
+    { nomor: 18, judul: 'Kelembagaan Desa Dinamis dan Budaya Desa Adaptif', skor: '84,50' },
+];
+
+function buildInitialSdgsGoals(storedGoals) {
+    const list = Array.isArray(storedGoals) ? storedGoals : [];
+    return defaultSdgsGoals.map((def, idx) => {
+        const match =
+            list.find((g) => Number(g?.nomor) === def.nomor) || list[idx];
+        return {
+            nomor: def.nomor,
+            judul: def.judul,
+            skor: match?.skor ? String(match.skor) : def.skor,
+        };
+    });
+}
+
 const formState = ref({
     nama_desa: props.profil?.nama_desa || 'Tamarenja',
     kode_desa_surat: props.profil?.kode_desa_surat || 'DS-TMR',
@@ -66,11 +100,16 @@ const formState = ref({
             iks: props.profil?.indikator_desa?.idm?.iks || '0,8214',
             ike: props.profil?.indikator_desa?.idm?.ike || '0,7550',
             ikl: props.profil?.indikator_desa?.idm?.ikl || '0,5667',
+            indeks_desa_skor:
+                props.profil?.indikator_desa?.idm?.indeks_desa_skor || '74,20',
         },
         podeskel: {
             tingkat_perkembangan:
                 props.profil?.indikator_desa?.podeskel?.tingkat_perkembangan ||
                 'Desa Swasembada',
+            tipologi:
+                props.profil?.indikator_desa?.podeskel?.tipologi ||
+                'Perkebunan & Irigasi',
             fasilitas_kesehatan:
                 props.profil?.indikator_desa?.podeskel?.fasilitas_kesehatan ||
                 'Poskesdes & 3 Posyandu Dusun',
@@ -99,6 +138,13 @@ const formState = ref({
                 props.profil?.indikator_desa?.podeskel?.akses_wilayah ||
                 'Akses 3 dusun: Katandona, Sinente, Irigasi',
         },
+        sdgs: {
+            skor_total:
+                props.profil?.indikator_desa?.sdgs?.skor_total || '64,85',
+            goals: buildInitialSdgsGoals(
+                props.profil?.indikator_desa?.sdgs?.goals,
+            ),
+        },
     },
     tahun_anggaran_aktif: Number(
         props.profil?.tahun_anggaran_aktif || new Date().getFullYear(),
@@ -111,6 +157,8 @@ const logoPreviewUrl = ref(props.profil?.logo_url || null);
 const fotoKadesPreviewUrl = ref(props.profil?.foto_kepala_desa_url || null);
 const formErrors = ref({});
 const isSubmitting = ref(false);
+const showIdmDetails = ref(false);
+const showSdgsGoals = ref(false);
 
 const canRemoveDusun = computed(() => formState.value.daftar_dusun.length > 1);
 
@@ -187,6 +235,14 @@ function submitProfil() {
         indikator_desa: {
             idm: { ...formState.value.indikator_desa.idm },
             podeskel: { ...formState.value.indikator_desa.podeskel },
+            sdgs: {
+                skor_total: formState.value.indikator_desa.sdgs.skor_total,
+                goals: formState.value.indikator_desa.sdgs.goals.map((g) => ({
+                    nomor: g.nomor,
+                    judul: g.judul,
+                    skor: g.skor,
+                })),
+            },
         },
         tahun_anggaran_aktif: Number(formState.value.tahun_anggaran_aktif),
     };
@@ -974,8 +1030,59 @@ function submitProfil() {
                         </div>
                     </div>
 
-                    <!-- Rincian 3 Pilar Indikator & Potensi PODESKEL -->
-                    <div class="grid grid-cols-1 gap-5 lg:grid-cols-3">
+                    <!-- Baris 2: Skor Indeks Desa, Tipologi PODES BPS & Toggle Rincian IKS/IKE/IKL -->
+                    <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                        <div>
+                            <label
+                                for="indeks_desa_skor"
+                                class="mb-1.5 block text-sm font-medium text-slate-700"
+                            >
+                                Skor Indeks Desa (0–100)
+                            </label>
+                            <input
+                                id="indeks_desa_skor"
+                                v-model="formState.indikator_desa.idm.indeks_desa_skor"
+                                type="text"
+                                placeholder="74,20"
+                                data-testid="input-indeks-desa-skor"
+                                class="h-10 w-full rounded-md border border-slate-300 px-3 text-sm tabular-nums text-slate-900 focus:border-blue-600 focus:outline-none"
+                            />
+                        </div>
+
+                        <div>
+                            <label
+                                for="podeskel_tipologi"
+                                class="mb-1.5 block text-sm font-medium text-slate-700"
+                            >
+                                Tipologi PODES BPS
+                            </label>
+                            <input
+                                id="podeskel_tipologi"
+                                v-model="formState.indikator_desa.podeskel.tipologi"
+                                type="text"
+                                placeholder="Perkebunan & Irigasi"
+                                data-testid="input-podeskel-tipologi"
+                                class="h-10 w-full rounded-md border border-slate-300 px-3 text-sm text-slate-900 focus:border-blue-600 focus:outline-none"
+                            />
+                        </div>
+
+                        <div class="flex items-end">
+                            <button
+                                type="button"
+                                data-testid="toggle-idm-details-btn"
+                                class="inline-flex h-10 w-full items-center justify-center rounded-md border border-slate-300 bg-white px-3 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                                @click="showIdmDetails = !showIdmDetails"
+                            >
+                                {{ showIdmDetails ? 'Sembunyikan Rincian IKS/IKE/IKL' : 'Atur Rincian IKS, IKE & IKL' }}
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Rincian 3 Pilar Indikator & Potensi PODESKEL (Collapsible) -->
+                    <div
+                        v-show="showIdmDetails"
+                        class="grid grid-cols-1 gap-5 lg:grid-cols-3"
+                    >
                         <!-- Pilar 1: Ketahanan Sosial (IKS) -->
                         <div class="space-y-3 rounded-md border border-slate-200 bg-slate-50/70 p-4">
                             <h3 class="text-sm font-semibold text-slate-900">
@@ -1092,6 +1199,72 @@ function submitProfil() {
                                     type="text"
                                     data-testid="input-podeskel-akses-wilayah"
                                     class="h-9 w-full rounded-md border border-slate-300 bg-white px-2.5 text-xs text-slate-900 focus:border-blue-600 focus:outline-none"
+                                />
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Pengaturan Skor 18 Tujuan SDGs Desa (Compact & Collapsible) -->
+                    <div class="border-t border-slate-200 pt-5">
+                        <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                            <div>
+                                <h3 class="text-sm font-semibold text-slate-900">
+                                    Capaian SDGs Desa (Kemendes PDTT)
+                                </h3>
+                                <p class="text-xs text-slate-500">
+                                    Atur skor rata-rata SDGs Desa serta rincian skor 18 tujuan pembangunan berkelanjutan desa.
+                                </p>
+                            </div>
+
+                            <div class="flex flex-wrap items-center gap-2.5">
+                                <label
+                                    for="sdgs_skor_total"
+                                    class="text-xs font-semibold text-slate-700 whitespace-nowrap"
+                                >
+                                    Skor Rata-Rata SDGs:
+                                </label>
+                                <input
+                                    id="sdgs_skor_total"
+                                    v-model="formState.indikator_desa.sdgs.skor_total"
+                                    type="text"
+                                    placeholder="64,85"
+                                    data-testid="input-sdgs-skor-total"
+                                    class="h-9 w-24 rounded-md border border-slate-300 bg-white px-3 text-sm font-semibold tabular-nums text-slate-900 focus:border-blue-600 focus:outline-none"
+                                />
+                                <button
+                                    type="button"
+                                    data-testid="toggle-sdgs-goals-btn"
+                                    class="inline-flex h-9 items-center justify-center rounded-md border border-slate-300 bg-white px-3 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                                    @click="showSdgsGoals = !showSdgsGoals"
+                                >
+                                    {{ showSdgsGoals ? 'Sembunyikan 18 Tujuan' : 'Atur Rincian 18 Tujuan' }}
+                                </button>
+                            </div>
+                        </div>
+
+                        <div
+                            v-show="showSdgsGoals"
+                            class="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3"
+                        >
+                            <div
+                                v-for="(goal, idx) in formState.indikator_desa.sdgs.goals"
+                                :key="`sdgs-goal-${goal.nomor}`"
+                                class="flex items-center justify-between gap-2 rounded-md border border-slate-200 bg-slate-50/70 px-2.5 py-2"
+                            >
+                                <div class="flex min-w-0 items-center gap-2">
+                                    <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded bg-slate-800 text-[11px] font-bold tabular-nums text-white">
+                                        {{ String(goal.nomor).padStart(2, '0') }}
+                                    </span>
+                                    <span class="truncate text-xs font-medium text-slate-700" :title="goal.judul">
+                                        {{ goal.judul }}
+                                    </span>
+                                </div>
+
+                                <input
+                                    v-model="goal.skor"
+                                    type="text"
+                                    :data-testid="`input-sdgs-goal-${idx}`"
+                                    class="h-8 w-20 shrink-0 rounded border border-slate-300 bg-white px-2 text-right text-xs font-semibold tabular-nums text-slate-900 focus:border-blue-600 focus:outline-none"
                                 />
                             </div>
                         </div>

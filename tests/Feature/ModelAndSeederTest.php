@@ -57,10 +57,9 @@ class ModelAndSeederTest extends TestCase
             'penyertaan_modal',
         ], ApbdesPosCatalog::codes());
 
-        $otomatis = array_values(array_filter($katalog, fn (array $p) => $p['is_otomatis_modul_1'] === true));
-        $this->assertCount(1, $otomatis);
-        $this->assertSame('bidang_2_fisik', $otomatis[0]['kode_pos']);
-        $this->assertSame(8, $otomatis[0]['urutan']);
+        $otomatis = array_values(array_filter($katalog, fn (array $p) => ($p['is_otomatis_modul_1'] ?? false) === true));
+        // Pasca pembaruan Modul Pembangunan mandiri, seluruh pos diinput mandiri tanpa kunci otomatis modul 1
+        $this->assertCount(0, $otomatis);
     }
 
     public function test_essential_desa_seeder_is_idempotent_on_repeated_runs(): void
@@ -104,7 +103,7 @@ class ModelAndSeederTest extends TestCase
         $posFisik = $apbdes->rincian->firstWhere('kode_pos', 'bidang_2_fisik');
         $this->assertNotNull($posFisik);
         $this->assertSame(KelompokPosApbdes::Belanja, $posFisik->kelompok);
-        $this->assertTrue($posFisik->is_otomatis_modul_1);
+        $this->assertFalse($posFisik->is_otomatis_modul_1);
         $this->assertSame(0, $posFisik->pagu_anggaran);
         $this->assertSame(0, $posFisik->total_realisasi);
     }

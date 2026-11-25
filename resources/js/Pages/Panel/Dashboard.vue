@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref } from 'vue';
+import { computed } from 'vue';
 import { Head, Link, usePage } from '@inertiajs/vue3';
 import {
     BarElement,
@@ -12,24 +12,21 @@ import {
 } from 'chart.js';
 import { Bar } from 'vue-chartjs';
 import {
-    AlertTriangle,
-    Camera,
+    ArrowRight,
     FileText,
     Hammer,
-    HeartHandshake,
-    MapPin,
-    Plus,
     Printer,
+    Users,
     Wallet,
 } from 'lucide-vue-next';
-import BaseButton from '@/Components/BaseButton.vue';
-import EmptyState from '@/Components/EmptyState.vue';
-import PageHeader from '@/Components/PageHeader.vue';
-import SlideOverDrawer from '@/Components/SlideOverDrawer.vue';
 import StatCard from '@/Components/StatCard.vue';
 import StatusBadge from '@/Components/StatusBadge.vue';
 import AppLayout from '@/Layouts/AppLayout.vue';
-import { formatPercentage, formatRupiah } from '@/Utils/formatters';
+import {
+    formatNumber,
+    formatPercentage,
+    formatRupiah,
+} from '@/Utils/formatters';
 
 ChartJS.register(
     Title,
@@ -48,15 +45,11 @@ const props = defineProps({
     apbdes: {
         type: Object,
         default: () => ({
+            id: null,
             jenis_dokumen: 'murni',
             jenis_dokumen_label: 'APBDes Awal (Murni)',
-            has_perubahan: false,
-            total_pagu_pendapatan: 0,
-            total_realisasi_pendapatan: 0,
-            persentase_realisasi_pendapatan: 0,
             total_pagu_belanja: 0,
             total_realisasi_belanja: 0,
-            sisa_anggaran_belanja: 0,
             persentase_serapan_belanja: 0,
             lima_bidang: [],
         }),
@@ -67,9 +60,6 @@ const props = defineProps({
             total_proyek: 0,
             selesai_count: 0,
             sedang_dikerjakan_count: 0,
-            belum_dimulai_count: 0,
-            total_pagu: 0,
-            total_realisasi: 0,
             rata_progres_fisik: 0,
             daftar_proyek: [],
         }),
@@ -79,7 +69,6 @@ const props = defineProps({
         default: () => ({
             antrean_menunggu_count: 0,
             surat_keluar_terbit_count: 0,
-            surat_keluar_dibatalkan_count: 0,
             surat_masuk_count: 0,
         }),
     },
@@ -102,25 +91,46 @@ const props = defineProps({
 
 const page = usePage();
 
-const isOperator = computed(
-    () => page.props?.auth?.user?.role === 'operator',
+const tahunAnggaran = computed(() =>
+    Number(
+        props.tahun_anggaran ||
+            page.props?.filter_tahun ||
+            new Date().getFullYear(),
+    ),
 );
 
-const tahunAnggaran = computed(
-    () =>
-        Number(
-            props.tahun_anggaran ||
-                page.props?.filter_tahun ||
-                new Date().getFullYear(),
-        ),
+const antreanSuratCount = computed(() =>
+    Number(props.persuratan?.antrean_menunggu_count || 0),
 );
+
+const suratCardHref = computed(() =>
+    antreanSuratCount.value > 0
+        ? '/panel/persuratan/antrean'
+        : '/panel/persuratan/surat-keluar',
+);
+
+const SHORT_BIDANG_LABELS = {
+    bidang_1: 'Pemerintahan',
+    bidang_2: 'Pembangunan',
+    bidang_3: 'Pembinaan',
+    bidang_4: 'Pemberdayaan',
+    bidang_5: 'Bencana',
+};
 
 const limaBidangList = computed(() =>
     Array.isArray(props.apbdes?.lima_bidang) ? props.apbdes.lima_bidang : [],
 );
 
+const hasApbdesChartData = computed(() =>
+    limaBidangList.value.some(
+        (b) => Number(b.pagu_anggaran || 0) > 0 || Number(b.total_realisasi || 0) > 0,
+    ),
+);
+
 const chartData = computed(() => ({
-    labels: limaBidangList.value.map((_, idx) => `Bidang ${idx + 1}`),
+    labels: limaBidangList.value.map(
+        (b, idx) => SHORT_BIDANG_LABELS[b.kode] || `Bidang ${idx + 1}`,
+    ),
     datasets: [
         {
             label: 'Pagu Anggaran',
@@ -139,235 +149,259 @@ const chartData = computed(() => ({
     ],
 }));
 
-const chartOptions = {
+function formatCompactRupiahTick(value) {
+    const num = Number(value || 0);
+    const abs = Math.abs(num);
+    if (abs >= 1_000_000_000) {
+        return `Rp ${(num / 1_000_000_000).toFixed(1).replace('.', ',')} M`;
+    }
+    if (abs >= 1_000_000) {
+        return `Rp ${Math.round(num / 1_000_000)} Jt`;
+    }
+    return formatRupiah(num);
+}
+
+const chartOptions = computed(() => ({
     responsive: true,
     maintainAspectRatio: false,
     plugins: {
         legend: {
             position: 'top',
+            align: 'end',
+            labels: {
+                boxWidth: 12,
+                usePointStyle: true,
+                pointStyle: 'rectRounded',
+            },
+        },
+        tooltip: {
+            callbacks: {
+                title: (items) => {
+                    const idx = items?.[0]?.dataIndex ?? -1;
+                    return limaBidangList.value[idx]?.nama || items?.[0]?.label || '';
+                },
+                label: (ctx) => {
+                    const base = `${ctx.dataset.label}: ${formatRupiah(ctx.parsed.y)}`;
+                    if (ctx.datasetIndex === 1) {
+                        const bidang = limaBidangList.value[ctx.dataIndex];
+                        if (bidang) {
+                            return `${base} (${formatPercentage(bidang.persentase_serapan || 0)})`;
+                        }
+                    }
+                    return base;
+                },
+            },
         },
     },
     scales: {
         y: {
             beginAtZero: true,
+            ticks: {
+                callback: (value) => formatCompactRupiahTick(value),
+            },
         },
     },
-};
+}));
 
 const pdfShortcuts = computed(() => [
     {
         key: 'apbdes',
-        label: 'Laporan Realisasi APBDes (F4 Portrait)',
-        href: `/panel/apbdes/cetak-pdf?tahun=${tahunAnggaran.value}&jenis=${props.apbdes?.jenis_dokumen || 'murni'}`,
+        label: 'Laporan Realisasi APBDes',
+        format: 'F4 Portrait',
+        href: `/panel/apbdes/cetak-pdf?tahun=${tahunAnggaran.value}&jenis_dokumen=${props.apbdes?.jenis_dokumen || 'murni'}`,
     },
     {
         key: 'pembangunan',
-        label: 'Rekapitulasi Proyek Pembangunan Fisik (F4 Landscape)',
+        label: 'Rekap Proyek Pembangunan',
+        format: 'F4 Landscape',
         href: `/panel/pembangunan/cetak-pdf?tahun=${tahunAnggaran.value}`,
     },
     {
         key: 'surat-keluar',
-        label: 'Buku Agenda Surat Keluar (F4 Landscape)',
+        label: 'Buku Agenda Surat Keluar',
+        format: 'F4 Landscape',
         href: `/panel/persuratan/surat-keluar/cetak-agenda?tahun=${tahunAnggaran.value}`,
     },
     {
         key: 'surat-masuk',
-        label: 'Buku Agenda Surat Masuk (F4 Landscape)',
+        label: 'Buku Agenda Surat Masuk',
+        format: 'F4 Landscape',
         href: `/panel/persuratan/surat-masuk/cetak-agenda?tahun=${tahunAnggaran.value}`,
     },
     {
         key: 'bansos',
-        label: 'Daftar Hadir & Tanda Terima Bansos (F4 Landscape)',
-        href: `/panel/sosial/bansos/cetak-pdf?tahun_anggaran=${tahunAnggaran.value}`,
+        label: 'Daftar Hadir & Tanda Terima Bansos',
+        format: 'F4 Landscape',
+        href: `/panel/sosial/bansos/cetak-pdf?tahun=${tahunAnggaran.value}`,
     },
 ]);
 
-// Drawer Pratinjau Foto Proyek 0% / 50% / 100%
-const selectedProject = ref(null);
-const isPhotoDrawerOpen = ref(false);
+const daftarProyekList = computed(() =>
+    Array.isArray(props.pembangunan?.daftar_proyek)
+        ? props.pembangunan.daftar_proyek
+        : [],
+);
 
-function openPhotoDrawer(project) {
-    selectedProject.value = project;
-    isPhotoDrawerOpen.value = true;
-}
-
-function closePhotoDrawer() {
-    isPhotoDrawerOpen.value = false;
-    selectedProject.value = null;
-}
+const topProjects = computed(() => daftarProyekList.value.slice(0, 5));
 </script>
 
 <template>
     <AppLayout>
-        <Head title="Dashboard Eksekutif & Operasional" />
+        <Head :title="`Dashboard TA ${tahunAnggaran}`" />
 
-        <PageHeader
-            title="Dashboard Eksekutif & Operasional"
-            :description="`Ringkasan capaian anggaran, pembangunan fisik, pelayanan surat, dan penyaluran bantuan sosial Tahun Anggaran ${tahunAnggaran}.`"
-        >
-            <template #actions>
-                <div
-                    v-if="isOperator"
-                    data-testid="operator-quick-actions"
-                    class="flex flex-wrap items-center gap-2"
+        <div class="space-y-6">
+            <!-- Header Ringkas Dashboard -->
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <h1
+                    data-testid="dashboard-title"
+                    class="text-xl font-semibold tracking-tight text-slate-900 sm:text-2xl"
                 >
-                    <Link
-                        href="/panel/persuratan/surat-keluar?buat=1"
-                        data-testid="quick-action-buat-surat"
-                        class="inline-flex h-10 items-center gap-1.5 rounded-md bg-blue-700 px-3.5 text-sm font-medium text-white transition-colors hover:bg-blue-800"
-                    >
-                        <Plus class="h-4 w-4" :stroke-width="2" />
-                        <span>Layanan Cetak Surat</span>
-                    </Link>
-                    <Link
-                        href="/panel/pembangunan/tambah"
-                        data-testid="quick-action-tambah-proyek"
-                        class="inline-flex h-10 items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3.5 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50"
-                    >
-                        <Hammer class="h-4 w-4" :stroke-width="1.75" />
-                        <span>Tambah Proyek</span>
-                    </Link>
-                </div>
-            </template>
-        </PageHeader>
+                    Dashboard
+                </h1>
+                <span
+                    data-testid="dashboard-year-badge"
+                    class="inline-flex items-center rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold tabular-nums text-slate-700"
+                >
+                    TA {{ tahunAnggaran }}
+                </span>
+            </div>
 
-        <!-- 4 Kartu Metrik Utama (Anti-Duplikasi: 1 Label, 1 Angka Utama, 1 Sub-indikator) -->
-        <div
-            data-testid="dashboard-stat-grid"
-            class="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4"
-        >
-            <StatCard
-                label="Total Belanja APBDes"
-                :value="formatRupiah(apbdes.total_pagu_belanja)"
-                :subtext="`Serapan ${formatPercentage(apbdes.persentase_serapan_belanja)} (${apbdes.jenis_dokumen_label})`"
-                tone="blue"
-                :icon="Wallet"
-            />
-
-            <StatCard
-                label="Proyek Pembangunan Fisik"
-                :value="`${pembangunan.selesai_count} / ${pembangunan.total_proyek} Selesai`"
-                :subtext="`Rata-rata fisik ${pembangunan.rata_progres_fisik}% • ${pembangunan.sedang_dikerjakan_count} berjalan`"
-                tone="emerald"
-                :icon="Hammer"
-            />
-
-            <StatCard
-                label="Pelayanan & Agenda Surat"
-                :value="`${persuratan.surat_keluar_terbit_count} Surat Terbit`"
-                :subtext="`${persuratan.antrean_menunggu_count} antrean online • ${persuratan.surat_masuk_count} surat masuk`"
-                :tone="persuratan.antrean_menunggu_count > 0 ? 'amber' : 'neutral'"
-                :icon="FileText"
-            />
-
-            <StatCard
-                label="Penyaluran Bansos & Warga"
-                :value="`${sosial.penerima_aktif_count} Penerima Aktif`"
-                :subtext="`${sosial.kk_belum_menerima_count} KK prioritas DTSEN belum terima`"
-                tone="emerald"
-                :icon="HeartHandshake"
-            />
-        </div>
-
-        <!-- Baris Utama: Grafik 5 Bidang APBDes & Menu Pintasan Cetak Laporan PDF F4 -->
-        <div class="mb-6 grid grid-cols-1 gap-6 lg:grid-cols-12">
-            <!-- Grafik Serapan 5 Bidang APBDes (8 Kolom di Desktop, 1 Kolom di HP) -->
-            <section
-                data-testid="dashboard-apbdes-section"
-                class="rounded-lg border border-slate-200 bg-white p-5 sm:p-6 lg:col-span-8"
+            <!-- Baris 1: 4 Kartu Ringkasan Statistik Utama (Interaktif) -->
+            <div
+                data-testid="dashboard-stat-grid"
+                class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4"
             >
-                <div
-                    class="mb-4 flex flex-wrap items-start justify-between gap-3"
+                <StatCard
+                    label="Penduduk Aktif"
+                    :value="`${formatNumber(sosial.penduduk_aktif_count || 0)} Jiwa`"
+                    :subtext="`${formatNumber(sosial.kk_aktif_count || 0)} Kartu Keluarga (KK) aktif`"
+                    tone="neutral"
+                    :icon="Users"
+                    href="/panel/kependudukan"
+                />
+
+                <StatCard
+                    label="Realisasi APBDes"
+                    :value="formatRupiah(apbdes.total_realisasi_belanja || 0)"
+                    :subtext="`Serapan ${formatPercentage(apbdes.persentase_serapan_belanja || 0)} dari Pagu ${formatRupiah(apbdes.total_pagu_belanja || 0)}`"
+                    tone="blue"
+                    :icon="Wallet"
+                    href="/panel/apbdes"
+                />
+
+                <StatCard
+                    label="Pembangunan Fisik"
+                    :value="`${pembangunan.selesai_count || 0} / ${pembangunan.total_proyek || 0} Selesai`"
+                    :subtext="`Rata-rata fisik ${pembangunan.rata_progres_fisik || 0}% • ${pembangunan.sedang_dikerjakan_count || 0} berjalan`"
+                    tone="emerald"
+                    :icon="Hammer"
+                    href="/panel/pembangunan"
+                />
+
+                <StatCard
+                    label="Layanan Surat"
+                    :value="`${formatNumber(persuratan.surat_keluar_terbit_count || 0)} Terbit`"
+                    :subtext="`${formatNumber(antreanSuratCount)} antrean online • ${formatNumber(persuratan.surat_masuk_count || 0)} surat masuk`"
+                    :tone="antreanSuratCount > 0 ? 'amber' : 'neutral'"
+                    :icon="FileText"
+                    :href="suratCardHref"
+                />
+            </div>
+
+            <!-- Baris 2: Grafik Serapan 5 Bidang APBDes (8 Kolom) & Cetak Laporan PDF F4 (4 Kolom) -->
+            <div class="grid grid-cols-1 items-stretch gap-6 lg:grid-cols-12">
+                <!-- Kolom Kiri: Grafik Serapan 5 Bidang APBDes -->
+                <section
+                    data-testid="dashboard-apbdes-section"
+                    class="flex flex-col justify-between rounded-lg border border-slate-200 bg-white p-5 shadow-xs sm:p-6 lg:col-span-8"
+                >
+                    <div class="flex flex-wrap items-start justify-between gap-3">
+                        <div>
+                            <h2
+                                data-testid="apbdes-chart-heading"
+                                class="text-base font-semibold text-slate-900"
+                            >
+                                Serapan 5 Bidang APBDes
+                            </h2>
+                            <p
+                                data-testid="apbdes-chart-subheading"
+                                class="mt-0.5 text-xs text-slate-500"
+                            >
+                                Perbandingan Pagu vs Realisasi Belanja TA {{ tahunAnggaran }}
+                            </p>
+                        </div>
+
+                        <div class="flex items-center gap-3">
+                            <StatusBadge
+                                :status="
+                                    apbdes.jenis_dokumen === 'perubahan'
+                                        ? 'perubahan'
+                                        : 'aktif'
+                                "
+                                :label="apbdes.jenis_dokumen_label || 'APBDes Awal (Murni)'"
+                            />
+                            <Link
+                                href="/panel/apbdes"
+                                data-testid="dashboard-apbdes-link"
+                                class="inline-flex items-center gap-1 text-xs font-semibold text-blue-700 transition-colors hover:text-blue-800 hover:underline"
+                            >
+                                <span>Kelola</span>
+                                <ArrowRight class="h-3.5 w-3.5" />
+                            </Link>
+                        </div>
+                    </div>
+
+                    <div class="mt-4 flex-1">
+                        <div
+                            v-if="loadingChart"
+                            data-testid="apbdes-chart-skeleton"
+                            class="h-72 w-full animate-pulse rounded-md bg-slate-100"
+                        />
+                        <div
+                            v-else-if="!hasApbdesChartData"
+                            data-testid="apbdes-chart-empty"
+                            class="flex h-72 flex-col items-center justify-center rounded-md border border-dashed border-slate-200 bg-slate-50/60 p-6 text-center"
+                        >
+                            <Wallet class="h-7 w-7 text-slate-300" />
+                            <p class="mt-2 text-sm font-medium text-slate-700">
+                                Belum ada data pagu atau realisasi APBDes TA {{ tahunAnggaran }}
+                            </p>
+                            <Link
+                                href="/panel/apbdes"
+                                class="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-blue-700 hover:underline"
+                            >
+                                <span>Isi Rincian APBDes</span>
+                                <ArrowRight class="h-3.5 w-3.5" />
+                            </Link>
+                        </div>
+                        <div
+                            v-else
+                            data-testid="apbdes-chart-container"
+                            class="h-72 w-full"
+                        >
+                            <Bar :data="chartData" :options="chartOptions" />
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Kolom Kanan: Pintasan Cetak Laporan PDF F4 -->
+                <section
+                    data-testid="pdf-shortcuts-card"
+                    class="flex flex-col justify-between rounded-lg border border-slate-200 bg-white p-5 shadow-xs sm:p-6 lg:col-span-4"
                 >
                     <div>
-                        <h2
-                            data-testid="apbdes-chart-heading"
-                            class="text-base font-semibold text-slate-900"
-                        >
-                            Serapan Anggaran 5 Bidang APBDes
-                        </h2>
-                        <p
-                            data-testid="apbdes-chart-subheading"
-                            class="mt-0.5 text-xs text-slate-500"
-                        >
-                            Perbandingan Pagu vs Realisasi per bidang
-                            penyelenggaraan pemerintahan desa
+                        <div class="flex items-center gap-2">
+                            <Printer class="h-4 w-4 text-blue-700" />
+                            <h2 class="text-base font-semibold text-slate-900">
+                                Cetak Laporan PDF F4
+                            </h2>
+                        </div>
+                        <p class="mt-0.5 text-xs text-slate-500">
+                            Dokumen resmi kertas F4 ber-Kop Desa TA {{ tahunAnggaran }}
                         </p>
                     </div>
 
-                    <StatusBadge
-                        :status="
-                            apbdes.jenis_dokumen === 'perubahan'
-                                ? 'perubahan'
-                                : 'aktif'
-                        "
-                        :label="apbdes.jenis_dokumen_label"
-                    />
-                </div>
-
-                <!-- Skeleton / Chart -->
-                <div
-                    v-if="loadingChart"
-                    data-testid="apbdes-chart-skeleton"
-                    class="h-64 w-full animate-pulse rounded-md bg-slate-100"
-                />
-                <div
-                    v-else
-                    data-testid="apbdes-chart-container"
-                    class="h-64 w-full"
-                >
-                    <Bar :data="chartData" :options="chartOptions" />
-                </div>
-
-                <!-- Ringkasan Baris 5 Bidang (Nyaman dibaca satu tangan di HP) -->
-                <div class="mt-5 divide-y divide-slate-100 border-t border-slate-100 pt-3">
-                    <div
-                        v-for="bidang in limaBidangList"
-                        :key="bidang.kode"
-                        class="flex flex-col justify-between gap-1 py-2.5 text-xs sm:flex-row sm:items-center"
-                    >
-                        <span class="font-medium text-slate-700">
-                            {{ bidang.nama }}
-                        </span>
-                        <div
-                            class="flex items-center gap-3 tabular-nums text-slate-600"
-                        >
-                            <span>
-                                Realisasi:
-                                <strong class="text-slate-900">
-                                    {{ formatRupiah(bidang.total_realisasi) }}
-                                </strong>
-                                / {{ formatRupiah(bidang.pagu_anggaran) }}
-                            </span>
-                            <span
-                                class="inline-flex rounded bg-emerald-50 px-1.5 py-0.5 font-semibold text-emerald-700"
-                            >
-                                {{ formatPercentage(bidang.persentase_serapan) }}
-                            </span>
-                        </div>
-                    </div>
-                </div>
-            </section>
-
-            <!-- Menu Pintasan Unduh / Cetak Laporan PDF F4 & Ringkasan Lintas Modul (4 Kolom di Desktop) -->
-            <aside class="space-y-6 lg:col-span-4">
-                <section
-                    data-testid="pdf-shortcuts-card"
-                    class="rounded-lg border border-slate-200 bg-white p-5 sm:p-6"
-                >
-                    <div class="mb-3 flex items-center gap-2">
-                        <Printer class="h-4 w-4 text-blue-700" />
-                        <h2 class="text-base font-semibold text-slate-900">
-                            Pintasan Cetak Laporan PDF F4
-                        </h2>
-                    </div>
-                    <p class="mb-4 text-xs text-slate-500">
-                        Unduh atau cetak langsung laporan resmi kertas F4
-                        (Folio) ber-Kop Surat Desa untuk evaluasi dan arsip
-                        fisik.
-                    </p>
-
-                    <div class="space-y-2">
+                    <div class="mt-4 flex-1 space-y-2">
                         <a
                             v-for="item in pdfShortcuts"
                             :key="item.key"
@@ -375,341 +409,113 @@ function closePhotoDrawer() {
                             :data-testid="`pdf-shortcut-${item.key}`"
                             target="_blank"
                             rel="noopener noreferrer"
-                            class="flex min-h-[44px] items-center justify-between gap-2 rounded-md border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 text-xs font-medium text-slate-800 transition-colors hover:border-blue-300 hover:bg-blue-50/60 hover:text-blue-800"
+                            class="group flex min-h-[46px] items-center justify-between gap-2.5 rounded-md border border-slate-200 bg-slate-50/70 px-3.5 py-2 transition-colors hover:border-blue-300 hover:bg-blue-50/60"
                         >
-                            <span>{{ item.label }}</span>
-                            <Printer class="h-3.5 w-3.5 shrink-0 text-slate-500" />
+                            <div class="min-w-0">
+                                <p class="truncate text-xs font-semibold text-slate-800 group-hover:text-blue-800">
+                                    {{ item.label }}
+                                </p>
+                                <p class="text-[11px] text-slate-500">
+                                    {{ item.format }}
+                                </p>
+                            </div>
+                            <Printer class="h-4 w-4 shrink-0 text-slate-400 transition-colors group-hover:text-blue-700" />
                         </a>
                     </div>
                 </section>
+            </div>
 
-                <!-- Ringkasan Sebaran Bansos & Demografi Aktif -->
-                <section
-                    class="rounded-lg border border-slate-200 bg-white p-5 sm:p-6"
-                >
-                    <h2 class="mb-3 text-base font-semibold text-slate-900">
-                        Rekap Bantuan Sosial & Demografi
-                    </h2>
-
-                    <div class="mb-4 grid grid-cols-2 gap-2.5 text-xs">
-                        <div
-                            class="rounded-md border border-slate-200 bg-slate-50 p-3"
-                        >
-                            <p class="text-slate-500">Penduduk Aktif</p>
-                            <p
-                                class="mt-1 text-base font-semibold tabular-nums text-slate-900"
-                            >
-                                {{ sosial.penduduk_aktif_count }} Jiwa
-                            </p>
-                        </div>
-                        <div
-                            class="rounded-md border border-slate-200 bg-slate-50 p-3"
-                        >
-                            <p class="text-slate-500">Kartu Keluarga Aktif</p>
-                            <p
-                                class="mt-1 text-base font-semibold tabular-nums text-slate-900"
-                            >
-                                {{ sosial.kk_aktif_count }} KK
-                            </p>
-                        </div>
-                    </div>
-
-                    <div class="space-y-2 text-xs">
-                        <div
-                            v-for="item in sosial.per_jenis"
-                            :key="item.jenis_bantuan"
-                            class="flex items-center justify-between border-b border-slate-100 pb-1.5 last:border-b-0"
-                        >
-                            <span class="text-slate-600">{{ item.label }}</span>
-                            <span
-                                class="font-semibold tabular-nums text-slate-900"
-                            >
-                                {{ item.jumlah }} KPM
-                            </span>
-                        </div>
-                    </div>
-                </section>
-            </aside>
-        </div>
-
-        <!-- Monitoring Progres Fisik vs Keuangan Proyek & Pratinjau Foto 0%/50%/100% -->
-        <section
-            data-testid="dashboard-projects-section"
-            class="rounded-lg border border-slate-200 bg-white p-5 sm:p-6"
-        >
-            <div
-                class="mb-4 flex flex-wrap items-center justify-between gap-3"
+            <!-- Baris 3: Tabel Ringkas Pembangunan Fisik (Lebar Penuh) -->
+            <section
+                data-testid="dashboard-projects-section"
+                class="overflow-hidden rounded-lg border border-slate-200 bg-white shadow-xs"
             >
-                <div>
-                    <h2 class="text-base font-semibold text-slate-900">
-                        Monitoring Progres Fisik vs Realisasi Keuangan Proyek
-                    </h2>
+                <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-4 sm:px-6">
+                    <div>
+                        <h2 class="text-base font-semibold text-slate-900">
+                            Pembangunan Fisik Desa
+                        </h2>
+                        <p class="mt-0.5 text-xs text-slate-500">
+                            Ringkasan pagu anggaran dan realisasi proyek pembangunan TA {{ tahunAnggaran }}
+                        </p>
+                    </div>
+
+                    <Link
+                        href="/panel/pembangunan"
+                        data-testid="dashboard-pembangunan-link"
+                        class="inline-flex items-center gap-1 text-xs font-semibold text-blue-700 transition-colors hover:text-blue-800 hover:underline"
+                    >
+                        <span>Lihat Semua</span>
+                        <ArrowRight class="h-3.5 w-3.5" />
+                    </Link>
+                </div>
+
+                <div
+                    v-if="topProjects.length === 0"
+                    data-testid="dashboard-projects-empty"
+                    class="flex flex-col items-center justify-center px-6 py-12 text-center"
+                >
+                    <Hammer class="h-7 w-7 text-slate-300" />
+                    <p class="mt-2 text-sm font-medium text-slate-700">
+                        Belum ada proyek pembangunan fisik TA {{ tahunAnggaran }}
+                    </p>
                     <p class="mt-0.5 text-xs text-slate-500">
-                        Daftar pelaksanaan proyek konstruksi fisik desa beserta
-                        catatan kendala lapangan dan dokumentasi 3 titik foto.
+                        Data proyek yang diinput pada modul Pembangunan akan otomatis muncul di sini.
                     </p>
                 </div>
 
-                <Link
-                    href="/panel/pembangunan"
-                    class="text-xs font-semibold text-blue-700 hover:underline"
-                >
-                    Lihat Modul Pembangunan Lengkap
-                </Link>
-            </div>
+                <div v-else class="overflow-x-auto">
+                    <table class="w-full border-collapse text-left text-sm">
+                        <thead>
+                            <tr class="border-b border-slate-200 bg-slate-50/70 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                                <th class="px-5 py-3 sm:px-6">Kegiatan &amp; Lokasi</th>
+                                <th class="px-4 py-3 text-right">Pagu Anggaran</th>
+                                <th class="px-4 py-3 text-right">Realisasi</th>
+                                <th class="px-5 py-3 text-right sm:px-6">Status</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-100">
+                            <tr
+                                v-for="proyek in topProjects"
+                                :key="proyek.id"
+                                :data-testid="`dashboard-project-row-${proyek.id}`"
+                                class="hover:bg-slate-50/60"
+                            >
+                                <td class="px-5 py-3.5 align-middle sm:px-6">
+                                    <p class="font-medium text-slate-900">
+                                        {{ proyek.nama_kegiatan }}
+                                    </p>
+                                    <p class="mt-0.5 text-xs text-slate-500">
+                                        {{ proyek.lokasi_dusun }} &bull; {{ proyek.sumber_dana_label }}
+                                    </p>
+                                </td>
 
-            <EmptyState
-                v-if="!pembangunan.daftar_proyek || pembangunan.daftar_proyek.length === 0"
-                :title="`Belum ada data proyek pembangunan fisik pada Tahun Anggaran ${tahunAnggaran}`"
-                description="Proyek konstruksi fisik yang diinput pada Modul 1 akan otomatis tampil di sini."
-            />
+                                <td class="whitespace-nowrap px-4 py-3.5 text-right font-medium tabular-nums text-slate-700 align-middle">
+                                    {{ formatRupiah(proyek.pagu_anggaran || 0) }}
+                                </td>
 
-            <div v-else class="grid grid-cols-1 gap-4 md:grid-cols-2">
-                <article
-                    v-for="proyek in pembangunan.daftar_proyek"
-                    :key="proyek.id"
-                    :data-testid="`dashboard-project-card-${proyek.id}`"
-                    class="flex flex-col justify-between rounded-lg border border-slate-200 bg-slate-50/40 p-4"
-                >
-                    <div class="space-y-3">
-                        <div class="flex items-start justify-between gap-2">
-                            <div>
-                                <h3 class="text-sm font-semibold text-slate-900">
-                                    {{ proyek.nama_kegiatan }}
-                                </h3>
-                                <p
-                                    class="mt-0.5 inline-flex items-center gap-1 text-xs text-slate-500"
-                                >
-                                    <MapPin class="h-3.5 w-3.5" />
-                                    <span>{{ proyek.lokasi_dusun }}</span>
-                                    <span>•</span>
-                                    <span>{{ proyek.sumber_dana_label }}</span>
-                                </p>
-                            </div>
-                            <StatusBadge :status="proyek.status_proyek" />
-                        </div>
+                                <td class="whitespace-nowrap px-4 py-3.5 text-right font-semibold tabular-nums text-emerald-700 align-middle">
+                                    {{ formatRupiah(proyek.realisasi_anggaran || 0) }}
+                                </td>
 
-                        <!-- Bar Progres Fisik vs Serapan Dana -->
-                        <div class="space-y-2 text-xs">
-                            <div>
-                                <div
-                                    class="mb-1 flex justify-between tabular-nums"
-                                >
-                                    <span class="text-slate-600"
-                                        >Progres Fisik Lapangan</span
-                                    >
-                                    <span class="font-semibold text-slate-900"
-                                        >{{ proyek.progres_fisik }}%</span
-                                    >
-                                </div>
-                                <div
-                                    class="h-2 w-full overflow-hidden rounded-full bg-slate-200"
-                                >
-                                    <div
-                                        class="h-full rounded-full bg-emerald-600"
-                                        :style="{
-                                            width: `${Math.min(100, Math.max(0, proyek.progres_fisik))}%`,
-                                        }"
+                                <td class="whitespace-nowrap px-5 py-3.5 text-right align-middle sm:px-6">
+                                    <StatusBadge
+                                        :status="proyek.status_proyek"
+                                        :label="proyek.status_label"
                                     />
-                                </div>
-                            </div>
-
-                            <div>
-                                <div
-                                    class="mb-1 flex justify-between tabular-nums"
-                                >
-                                    <span class="text-slate-600">
-                                        Realisasi Dana ({{
-                                            formatRupiah(
-                                                proyek.realisasi_anggaran,
-                                            )
-                                        }}
-                                        /
-                                        {{ formatRupiah(proyek.pagu_anggaran) }})
-                                    </span>
-                                    <span class="font-semibold text-blue-700">
-                                        {{
-                                            formatPercentage(
-                                                proyek.persentase_serapan,
-                                            )
-                                        }}
-                                    </span>
-                                </div>
-                                <div
-                                    class="h-2 w-full overflow-hidden rounded-full bg-slate-200"
-                                >
-                                    <div
-                                        class="h-full rounded-full bg-blue-700"
-                                        :style="{
-                                            width: `${Math.min(100, Math.max(0, proyek.persentase_serapan))}%`,
-                                        }"
-                                    />
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- Catatan / Kendala Lapangan -->
-                        <div
-                            v-if="proyek.catatan_kendala"
-                            :data-testid="`project-kendala-${proyek.id}`"
-                            class="flex items-start gap-2 rounded-md border border-amber-200 bg-amber-50 p-2.5 text-xs text-amber-800"
-                        >
-                            <AlertTriangle
-                                class="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-600"
-                            />
-                            <div>
-                                <span class="font-semibold"
-                                    >Kendala Lapangan:</span
-                                >
-                                {{ proyek.catatan_kendala }}
-                            </div>
-                        </div>
-                    </div>
-
-                    <div
-                        class="mt-4 flex items-center justify-between border-t border-slate-200/80 pt-3"
-                    >
-                        <div class="flex items-center gap-1.5 text-[11px]">
-                            <span
-                                :class="[
-                                    'rounded px-1.5 py-0.5 font-medium',
-                                    proyek.foto_0_path
-                                        ? 'bg-emerald-50 text-emerald-700'
-                                        : 'bg-slate-100 text-slate-400',
-                                ]"
-                            >
-                                0%
-                            </span>
-                            <span
-                                :class="[
-                                    'rounded px-1.5 py-0.5 font-medium',
-                                    proyek.foto_50_path
-                                        ? 'bg-emerald-50 text-emerald-700'
-                                        : 'bg-slate-100 text-slate-400',
-                                ]"
-                            >
-                                50%
-                            </span>
-                            <span
-                                :class="[
-                                    'rounded px-1.5 py-0.5 font-medium',
-                                    proyek.foto_100_path
-                                        ? 'bg-emerald-50 text-emerald-700'
-                                        : 'bg-slate-100 text-slate-400',
-                                ]"
-                            >
-                                100%
-                            </span>
-                        </div>
-
-                        <BaseButton
-                            size="sm"
-                            variant="secondary"
-                            :data-testid="`open-photo-drawer-${proyek.id}`"
-                            @click="openPhotoDrawer(proyek)"
-                        >
-                            <Camera class="h-3.5 w-3.5" />
-                            <span>Pratinjau Foto</span>
-                        </BaseButton>
-                    </div>
-                </article>
-            </div>
-        </section>
-
-        <!-- Slide-over Drawer Pratinjau Foto Proyek 0% / 50% / 100% -->
-        <SlideOverDrawer
-            :show="isPhotoDrawerOpen"
-            :title="selectedProject?.nama_kegiatan || 'Detail Foto Proyek'"
-            :subtitle="
-                selectedProject
-                    ? `${selectedProject.lokasi_dusun} • Progres Fisik ${selectedProject.progres_fisik}%`
-                    : ''
-            "
-            max-width="xl"
-            @close="closePhotoDrawer"
-        >
-            <div v-if="selectedProject" class="space-y-5">
-                <div
-                    class="grid grid-cols-2 gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3.5 text-xs"
-                >
-                    <div>
-                        <p class="text-slate-500">Pagu Anggaran</p>
-                        <p
-                            class="mt-0.5 font-semibold tabular-nums text-slate-900"
-                        >
-                            {{ formatRupiah(selectedProject.pagu_anggaran) }}
-                        </p>
-                    </div>
-                    <div>
-                        <p class="text-slate-500">Realisasi Anggaran</p>
-                        <p
-                            class="mt-0.5 font-semibold tabular-nums text-emerald-700"
-                        >
-                            {{
-                                formatRupiah(selectedProject.realisasi_anggaran)
-                            }}
-                            ({{
-                                formatPercentage(
-                                    selectedProject.persentase_serapan,
-                                )
-                            }})
-                        </p>
-                    </div>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
                 </div>
 
                 <div
-                    v-if="selectedProject.catatan_kendala"
-                    class="rounded-md border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800"
+                    v-if="daftarProyekList.length > 5"
+                    class="border-t border-slate-100 bg-slate-50/60 px-5 py-2.5 text-xs text-slate-500 sm:px-6"
                 >
-                    <p class="font-semibold">Catatan / Kendala Lapangan:</p>
-                    <p class="mt-0.5">{{ selectedProject.catatan_kendala }}</p>
+                    Menampilkan 5 dari {{ daftarProyekList.length }} proyek pembangunan TA {{ tahunAnggaran }}.
                 </div>
-
-                <!-- 3 Titik Foto Dokumentasi (0%, 50%, 100%) -->
-                <div class="space-y-4">
-                    <div
-                        v-for="checkpoint in [
-                            {
-                                label: 'Titik Awal (0%)',
-                                url: selectedProject.foto_0_url,
-                                path: selectedProject.foto_0_path,
-                            },
-                            {
-                                label: 'Titik Tengah (50%)',
-                                url: selectedProject.foto_50_url,
-                                path: selectedProject.foto_50_path,
-                            },
-                            {
-                                label: 'Titik Akhir / Selesai (100%)',
-                                url: selectedProject.foto_100_url,
-                                path: selectedProject.foto_100_path,
-                            },
-                        ]"
-                        :key="checkpoint.label"
-                        class="rounded-lg border border-slate-200 p-3"
-                    >
-                        <p class="mb-2 text-xs font-semibold text-slate-800">
-                            {{ checkpoint.label }}
-                        </p>
-                        <div
-                            v-if="checkpoint.url || checkpoint.path"
-                            class="overflow-hidden rounded-md border border-slate-200 bg-slate-100"
-                        >
-                            <img
-                                :src="
-                                    checkpoint.url ||
-                                    `/storage/${checkpoint.path}`
-                                "
-                                :alt="checkpoint.label"
-                                class="max-h-56 w-full object-cover"
-                            />
-                        </div>
-                        <p v-else class="text-xs italic text-slate-400">
-                            Belum ada foto dokumentasi pada titik ini.
-                        </p>
-                    </div>
-                </div>
-            </div>
-        </SlideOverDrawer>
+            </section>
+        </div>
     </AppLayout>
 </template>

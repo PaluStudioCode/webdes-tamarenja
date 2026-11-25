@@ -85,6 +85,8 @@ describe('Halaman Pengaturan Sistem (/panel/pengaturan/*)', () => {
         await wrapper.get('[data-testid="input-idm-status"]').setValue('Desa Mandiri');
         await wrapper.get('[data-testid="input-idm-skor"]').setValue('0,8290');
         await wrapper.get('[data-testid="input-podeskel-komoditas"]').setValue('Sentra Salak Modern 400 Ha');
+        await wrapper.get('[data-testid="input-sdgs-skor-total"]').setValue('71,25');
+        await wrapper.get('[data-testid="input-sdgs-goal-0"]').setValue('85,00');
 
         // Submit form
         await wrapper.get('[data-testid="save-profil-btn"]').trigger('click');
@@ -98,6 +100,9 @@ describe('Halaman Pengaturan Sistem (/panel/pengaturan/*)', () => {
         expect(payload.indikator_desa.idm.status).toBe('Desa Mandiri');
         expect(payload.indikator_desa.idm.skor).toBe('0,8290');
         expect(payload.indikator_desa.podeskel.komoditas_utama).toBe('Sentra Salak Modern 400 Ha');
+        expect(payload.indikator_desa.sdgs.skor_total).toBe('71,25');
+        expect(payload.indikator_desa.sdgs.goals).toHaveLength(18);
+        expect(payload.indikator_desa.sdgs.goals[0].skor).toBe('85,00');
     });
 
     it('membuka modal CRUD perangkat desa pada Sotk.vue dan mengirim data ke endpoint /panel/pengaturan/sotk', async () => {
@@ -149,6 +154,116 @@ describe('Halaman Pengaturan Sistem (/panel/pengaturan/*)', () => {
             jabatan: 'Kasi Pemerintahan',
             kelompok_sotk: 'pelaksana_teknis',
         });
+    });
+
+    it('menampilkan langsung pratinjau bagan publik interaktif tanpa daftar tabel, mendukung edit/hapus di modal, slot kosong, dan daftar disembunyikan', async () => {
+        setupAuthRole('operator', '/panel/pengaturan/sotk');
+        const patchSpy = vi.spyOn(router, 'patch').mockImplementation(() => {});
+
+        const aktifRows = [
+            {
+                id: 1,
+                nama_lengkap: 'Baswan Laramang',
+                jabatan: 'Kepala Desa',
+                kelompok_sotk: 'pimpinan',
+                kelompok_label: 'Pimpinan Pemerintah Desa',
+                nip_niap: null,
+                foto_url: '/storage/sotk/perangkat-1.jpg',
+                urutan: 1,
+                is_aktif: true,
+            },
+            {
+                id: 2,
+                nama_lengkap: 'Arif Sandi',
+                jabatan: 'Sekretaris Desa',
+                kelompok_sotk: 'sekretariat',
+                kelompok_label: 'Sekretariat Desa (Sekdes & Kaur)',
+                nip_niap: '198604122010011008',
+                foto_url: null,
+                urutan: 2,
+                is_aktif: true,
+            },
+            {
+                id: 3,
+                nama_lengkap: 'Efendi',
+                jabatan: 'Kepala Urusan Keuangan',
+                kelompok_sotk: 'sekretariat',
+                kelompok_label: 'Sekretariat Desa (Sekdes & Kaur)',
+                nip_niap: null,
+                foto_url: null,
+                urutan: 3,
+                is_aktif: true,
+            },
+        ];
+
+        const nonaktifRows = [
+            {
+                id: 9,
+                nama_lengkap: 'Pejabat Arsip',
+                jabatan: 'Kepala Dusun IV',
+                kelompok_sotk: 'kewilayahan_dusun',
+                kelompok_label: 'Pelaksana Kewilayahan (Kepala Dusun)',
+                nip_niap: null,
+                foto_url: null,
+                urutan: 14,
+                is_aktif: false,
+            },
+        ];
+
+        const wrapper = mount(Sotk, {
+            props: {
+                allAktifSotk: aktifRows,
+                nonaktifSotk: nonaktifRows,
+                totalCount: 4,
+                nonaktifCount: 1,
+                nextUrutan: 15,
+                daftarDusun: ['Dusun I (Katandona)', 'Dusun II (Sinente)'],
+            },
+        });
+
+        // Tidak ada tabel maupun tombol pengalih tabel — langsung menampilkan bagan interaktif
+        expect(wrapper.find('[data-testid="data-table"]').exists()).toBe(false);
+        expect(wrapper.find('[data-testid="sotk-view-toggle"]').exists()).toBe(false);
+        expect(wrapper.get('[data-testid="view-public-sotk-link"]').attributes('href')).toBe('/#sotk');
+
+        // Pratinjau Bagan Publik tampil langsung saat halaman dibuka
+        expect(wrapper.find('[data-testid="sotk-chart-preview-panel"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="sotk-chart-card-1"]').text()).toContain('Baswan Laramang');
+        expect(wrapper.find('[data-testid="sotk-chart-card-2"]').text()).toContain('Arif Sandi');
+        expect(wrapper.find('[data-testid="sotk-chart-card-3"]').text()).toContain('Efendi');
+
+        // Klik kartu pejabat di bagan membuka modal Edit beserta pratinjau foto, tombol Hapus Foto, dan tombol Hapus Data
+        await wrapper.get('[data-testid="sotk-chart-card-1"]').trigger('click');
+        expect(wrapper.get('[data-testid="sotk-input-nama"]').element.value).toBe('Baswan Laramang');
+        expect(wrapper.find('[data-testid="sotk-foto-preview"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="sotk-remove-foto-btn"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="delete-sotk-modal-btn"]').exists()).toBe(true);
+        expect(wrapper.get('[data-testid="sotk-draft-slot-preview"]').text()).toContain('Kepala Desa');
+
+        // Tutup modal lalu klik slot kosong Ketua BPD pada pratinjau bagan
+        await wrapper.get('[data-testid="base-modal-close"]').trigger('click');
+        await wrapper.get('[data-testid="sotk-add-slot-bpd"]').trigger('click');
+        expect(wrapper.get('[data-testid="sotk-select-kelompok"]').element.value).toBe('bpd');
+        expect(wrapper.get('[data-testid="sotk-input-jabatan"]').element.value).toBe('Ketua BPD');
+        expect(wrapper.find('[data-testid="delete-sotk-modal-btn"]').exists()).toBe(false);
+        expect(wrapper.get('[data-testid="sotk-draft-slot-preview"]').text()).toContain('Ketua BPD');
+
+        // Pilih kelompok kewilayahan_dusun -> muncul pilihan cepat dusun nyata dari profil desa
+        await wrapper.get('[data-testid="sotk-select-kelompok"]').setValue('kewilayahan_dusun');
+        const dusunChip = wrapper.get('[data-testid="sotk-jabatan-preset-0"]');
+        expect(dusunChip.text()).toBe('Kepala Dusun I');
+        await dusunChip.trigger('click');
+        expect(wrapper.get('[data-testid="sotk-input-jabatan"]').element.value).toBe('Kepala Dusun I');
+
+        // Bagian perangkat disembunyikan tampil di bawah bagan & mendukung Tayangkan 1 klik
+        expect(wrapper.find('[data-testid="sotk-hidden-section"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="sotk-hidden-card-9"]').text()).toContain('Pejabat Arsip');
+        await wrapper.get('[data-testid="toggle-sotk-btn-9"]').trigger('click');
+        expect(patchSpy).toHaveBeenCalledWith(
+            '/panel/pengaturan/sotk/9/status',
+            {},
+            { preserveScroll: true },
+        );
     });
 
     it('membuka modal CRUD dokumen resmi pada Ppid.vue dan memicu toggle publikasi', async () => {

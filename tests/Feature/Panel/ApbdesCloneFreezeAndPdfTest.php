@@ -343,4 +343,39 @@ class ApbdesCloneFreezeAndPdfTest extends TestCase
             ->put(route('panel.apbdes.update', $murni), ['nomor_perdes' => 'Ditolak'])
             ->assertForbidden();
     }
+
+    public function test_update_document_rolls_back_metadata_atomically_on_rincian_error_and_allows_clearing_metadata(): void
+    {
+        $service = app(ApbdesService::class);
+        $murni = $service->initializeMurni(2026, $this->operator->id, 'Perdes Awal 01/2026', '2026-01-15');
+
+        // 1. Kirim metadata baru bersama 1 baris belanja yang realisasinya melebihi pagu -> HARUS rollback total
+        $this->actingAs($this->operator)
+            ->put(route('panel.apbdes.update', $murni), [
+                'nomor_perdes' => 'Perdes Gagal Atomik',
+                'rincian' => [
+                    [
+                        'kode_pos' => 'bidang_1',
+                        'pagu_anggaran' => 100_000_000,
+                        'realisasi_tahap_1' => 150_000_000,
+                        'realisasi_tahap_2' => 0,
+                        'realisasi_tahap_3' => 0,
+                    ],
+                ],
+            ])
+            ->assertSessionHasErrors('realisasi');
+
+        $this->assertSame('Perdes Awal 01/2026', $murni->fresh()->nomor_perdes);
+
+        // 2. Mengosongkan nomor_perdes & tanggal_penetapan ke null harus tersimpan sebagai null
+        $this->actingAs($this->operator)
+            ->put(route('panel.apbdes.update', $murni), [
+                'nomor_perdes' => null,
+                'tanggal_penetapan' => null,
+            ])
+            ->assertSessionHasNoErrors();
+
+        $this->assertNull($murni->fresh()->nomor_perdes);
+        $this->assertNull($murni->fresh()->tanggal_penetapan);
+    }
 }

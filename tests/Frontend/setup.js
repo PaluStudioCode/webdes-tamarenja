@@ -4,6 +4,29 @@ import { afterEach, beforeEach, vi } from 'vitest';
 
 enableAutoUnmount(afterEach);
 
+// Mock IntersectionObserver & scrollIntoView untuk environment jsdom
+if (typeof window !== 'undefined') {
+    if (!window.IntersectionObserver) {
+        class MockIntersectionObserver {
+            constructor(callback) {
+                this.callback = callback;
+            }
+            observe(target) {
+                if (typeof this.callback === 'function') {
+                    this.callback([{ isIntersecting: true, target }]);
+                }
+            }
+            unobserve() {}
+            disconnect() {}
+        }
+        window.IntersectionObserver = MockIntersectionObserver;
+        global.IntersectionObserver = MockIntersectionObserver;
+    }
+    if (!Element.prototype.scrollIntoView) {
+        Element.prototype.scrollIntoView = vi.fn();
+    }
+}
+
 const createDefaultPageState = () => ({
     props: {
         auth: { user: null },

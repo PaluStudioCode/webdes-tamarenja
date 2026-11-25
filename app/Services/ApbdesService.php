@@ -138,12 +138,42 @@ class ApbdesService
     {
         $this->assertNotLocked($apbdes);
 
-        $apbdes->update([
-            'nomor_perdes' => $data['nomor_perdes'] ?? $apbdes->nomor_perdes,
-            'tanggal_penetapan' => $data['tanggal_penetapan'] ?? $apbdes->tanggal_penetapan,
-        ]);
+        $payload = [];
+        if (array_key_exists('nomor_perdes', $data)) {
+            $payload['nomor_perdes'] = $data['nomor_perdes'];
+        }
+        if (array_key_exists('tanggal_penetapan', $data)) {
+            $payload['tanggal_penetapan'] = $data['tanggal_penetapan'];
+        }
+
+        if ($payload !== []) {
+            $apbdes->update($payload);
+        }
 
         return $apbdes->fresh(['rincian']);
+    }
+
+    /**
+     * Perbarui metadata header dan rincian pos anggaran APBDes secara atomik dalam satu transaksi DB.
+     *
+     * @param  array<string, mixed>  $metadata
+     * @param  array<int|string, array<string, mixed>>|null  $items
+     */
+    public function updateDocumentAndRincian(Apbdes $apbdes, array $metadata, ?array $items = null): Apbdes
+    {
+        $this->assertNotLocked($apbdes);
+
+        return DB::transaction(function () use ($apbdes, $metadata, $items) {
+            if (array_key_exists('nomor_perdes', $metadata) || array_key_exists('tanggal_penetapan', $metadata)) {
+                $this->updateMetadata($apbdes, $metadata);
+            }
+
+            if (! empty($items)) {
+                $this->updateBatchRincian($apbdes, $items);
+            }
+
+            return $apbdes->fresh(['rincian']);
+        });
     }
 
     /**
@@ -329,7 +359,9 @@ class ApbdesService
             'pembiayaan_netto_realisasi' => $pembiayaanNettoRealisasi,
             'ketersediaan_dana_pagu' => $ketersediaanDanaPagu,
             'selisih_keseimbangan' => $selisihKeseimbangan,
+            'selisih_keseimbangan_pagu' => $selisihKeseimbangan,
             'is_seimbang' => $isSeimbang,
+            'is_pagu_seimbang' => $isSeimbang,
             'lima_bidang' => $limaBidang,
         ];
     }

@@ -69,6 +69,33 @@ describe('Sub-Fase 3.2: Tiga Root Layout (PublicLayout, AuthLayout, AppLayout) &
             expect(footer.get('[data-testid="footer-panel-link"]').attributes('href')).toBe('/login');
             expect(footer.get('[data-testid="footer-panel-link"]').text()).toBe('Panel Perangkat Desa');
         });
+
+        it('mendukung smooth auto-scroll ke seksi target saat navigasi diklik beserta trigger efek sorot animasi', async () => {
+            const targetProfil = document.createElement('div');
+            targetProfil.setAttribute('id', 'profil');
+            document.body.appendChild(targetProfil);
+
+            const scrollIntoViewSpy = vi.fn();
+            targetProfil.scrollIntoView = scrollIntoViewSpy;
+
+            const wrapper = mount(PublicLayout, {
+                slots: { default: '<div>Isi Halaman</div>' },
+                attachTo: document.body,
+            });
+
+            const linkProfil = wrapper.get('a[href="/#profil"]');
+            await linkProfil.trigger('click');
+
+            expect(scrollIntoViewSpy).toHaveBeenCalledWith({
+                behavior: 'smooth',
+                block: 'start',
+            });
+            expect(targetProfil.classList.contains('scroll-reveal-visible')).toBe(true);
+            expect(targetProfil.classList.contains('section-scroll-highlight')).toBe(true);
+
+            targetProfil.remove();
+            wrapper.unmount();
+        });
     });
 
     describe('AuthLayout.vue', () => {

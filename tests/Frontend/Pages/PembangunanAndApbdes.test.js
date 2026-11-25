@@ -198,6 +198,7 @@ describe('Sub-Fase 6.3: Komponen Peta, Baliho APBDes, Pembangunan & APBDes Pages
         });
 
         // Pada dokumen Perubahan (belum terkunci), baris bidang_1_pemerintahan dan bidang_2_fisik dapat diedit secara mandiri
+        expect(wrapper.text()).not.toContain('Generator Baliho APBDes');
         const rowBidang1 = wrapper.find('[data-testid="row-pos-bidang_1_pemerintahan"]');
         const rowBidang2 = wrapper.find('[data-testid="row-pos-bidang_2_fisik"]');
 
@@ -212,6 +213,186 @@ describe('Sub-Fase 6.3: Komponen Peta, Baliho APBDes, Pembangunan & APBDes Pages
         expect(wrapper.text()).toContain('APBDes Murni - Arsip Terkunci');
         expect(wrapper.find('[data-testid="row-pos-bidang_1_pemerintahan"] input').attributes('disabled')).toBeDefined();
         expect(wrapper.find('[data-testid="btn-save-apbdes"]').exists()).toBe(false);
+    });
+
+    it('Apbdes/Index menampilkan tombol Buat APBDes Perubahan untuk operator saat belum ada P-APBDes dan memicu konfirmasi Clone & Freeze', async () => {
+        const murniDoc = {
+            id: 10,
+            tahun_anggaran: 2026,
+            jenis_dokumen: 'murni',
+            jenis_label: 'APBDes Awal (Murni)',
+            is_aktif_publik: true,
+            is_terkunci: false,
+            nomor_perdes: 'Perdes No 1/2026',
+            tanggal_penetapan: '2026-01-10',
+            rincian: sampleRincian,
+        };
+
+        const postSpy = vi.spyOn(router, 'post').mockImplementation(() => {});
+
+        const wrapper = mount(ApbdesIndex, {
+            props: {
+                tahun_anggaran: 2026,
+                dokumen_aktif: murniDoc,
+                dokumen_murni: murniDoc,
+                dokumen_perubahan: null,
+                has_perubahan: false,
+                ringkasan: sampleSummary,
+                perbandingan_lintas_tahun: [],
+            },
+        });
+
+        const btnBuatPerubahan = wrapper.find('[data-testid="btn-buat-perubahan"]');
+        const switchBuatPerubahan = wrapper.find('[data-testid="switch-buat-perubahan"]');
+        expect(btnBuatPerubahan.exists()).toBe(true);
+        expect(switchBuatPerubahan.exists()).toBe(true);
+
+        // Klik dari tombol header atas
+        await btnBuatPerubahan.trigger('click');
+
+        expect(useConfirm().state.isOpen).toBe(true);
+        expect(useConfirm().state.title).toContain('Buat APBDes Perubahan TA 2026?');
+
+        useConfirm().accept();
+        await Promise.resolve();
+
+        expect(postSpy).toHaveBeenCalledWith(
+            '/panel/apbdes/buat-perubahan',
+            { tahun_anggaran: 2026 },
+            expect.objectContaining({ preserveScroll: true }),
+        );
+
+        // Klik dari tombol langsung di sebelah APBDes Awal (Murni)
+        postSpy.mockClear();
+        const postOptionsArg = postSpy.mock.calls.length;
+        expect(postOptionsArg).toBe(0);
+
+        const wrapperFresh = mount(ApbdesIndex, {
+            props: {
+                tahun_anggaran: 2026,
+                dokumen_aktif: murniDoc,
+                dokumen_murni: murniDoc,
+                dokumen_perubahan: null,
+                has_perubahan: false,
+                ringkasan: sampleSummary,
+                perbandingan_lintas_tahun: [],
+            },
+        });
+        await wrapperFresh.find('[data-testid="switch-buat-perubahan"]').trigger('click');
+        expect(useConfirm().state.isOpen).toBe(true);
+        useConfirm().accept();
+        await Promise.resolve();
+        expect(postSpy).toHaveBeenCalledWith(
+            '/panel/apbdes/buat-perubahan',
+            { tahun_anggaran: 2026 },
+            expect.objectContaining({ preserveScroll: true }),
+        );
+
+        // Untuk Kepala Desa: tombol aksi disembunyikan dan tampil indikator belum dibuat
+        usePage().props.auth = {
+            user: {
+                id: 2,
+                name: 'Kepala Desa',
+                role: 'kepala_desa',
+            },
+        };
+        const wrapperKades = mount(ApbdesIndex, {
+            props: {
+                tahun_anggaran: 2026,
+                dokumen_aktif: murniDoc,
+                dokumen_murni: murniDoc,
+                dokumen_perubahan: null,
+                has_perubahan: false,
+                ringkasan: sampleSummary,
+                perbandingan_lintas_tahun: [],
+            },
+        });
+        expect(wrapperKades.find('[data-testid="btn-buat-perubahan"]').exists()).toBe(false);
+        expect(wrapperKades.find('[data-testid="switch-buat-perubahan"]').exists()).toBe(false);
+        expect(wrapperKades.find('[data-testid="switch-perubahan-belum-dibuat"]').exists()).toBe(true);
+        expect(wrapperKades.text()).toContain('APBDes Perubahan (Belum Dibuat)');
+    });
+
+    it('Apbdes/Index menyinkronkan StatCard real-time saat beralih dokumen, memvalidasi pagu belanja di client, dan mendukung batalkan perubahan', async () => {
+        const murniRincian = sampleRincian.map((r) => ({ ...r }));
+        const perubahanRincian = sampleRincian.map((r) =>
+            r.kode_pos === 'pendapatan_dds'
+                ? { ...r, pagu_anggaran: 950000000 }
+                : { ...r },
+        );
+
+        const murniDoc = {
+            id: 10,
+            tahun_anggaran: 2026,
+            jenis_dokumen: 'murni',
+            jenis_label: 'APBDes Awal (Murni)',
+            is_aktif_publik: false,
+            is_terkunci: true,
+            nomor_perdes: 'Perdes No 1/2026',
+            tanggal_penetapan: '2026-01-10',
+            rincian: murniRincian,
+        };
+
+        const perubahanDoc = {
+            id: 11,
+            tahun_anggaran: 2026,
+            jenis_dokumen: 'perubahan',
+            jenis_label: 'APBDes Perubahan (P-APBDes)',
+            is_aktif_publik: true,
+            is_terkunci: false,
+            nomor_perdes: 'Perdes No 5/2026',
+            tanggal_penetapan: '2026-08-15',
+            rincian: perubahanRincian,
+        };
+
+        const putSpy = vi.spyOn(router, 'put').mockImplementation(() => {});
+
+        const wrapper = mount(ApbdesIndex, {
+            props: {
+                tahun_anggaran: 2026,
+                dokumen_aktif: perubahanDoc,
+                dokumen_murni: murniDoc,
+                dokumen_perubahan: perubahanDoc,
+                has_perubahan: true,
+                ringkasan: sampleSummary,
+                perbandingan_lintas_tahun: [],
+            },
+        });
+
+        // 1. Pada dokumen Perubahan: Total Pendapatan = Rp 950.000.000 & subtotal tampil
+        expect(wrapper.text()).toContain('Rp 950.000.000');
+        expect(wrapper.find('[data-testid="subtotal-pendapatan"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="subtotal-belanja"]').exists()).toBe(true);
+
+        // 2. Beralih ke dokumen Murni: StatCard Pendapatan ikut berubah real-time menjadi Rp 800.000.000
+        await wrapper.find('[data-testid="switch-dokumen-murni"]').trigger('click');
+        expect(wrapper.text()).toContain('Rp 800.000.000');
+        expect(wrapper.text()).not.toContain('Rp 950.000.000');
+
+        // 3. Kembali ke dokumen Perubahan & ubah realisasi Tahap I melebihi Pagu (400jt + 100jt + 50jt > 350jt)
+        await wrapper.find('[data-testid="switch-dokumen-perubahan"]').trigger('click');
+        const bidang1Inputs = wrapper
+            .find('[data-testid="row-pos-bidang_1_pemerintahan"]')
+            .findAll('input');
+
+        // Input index 1 adalah Realisasi Tahap I
+        await bidang1Inputs[1].setValue('300000000');
+
+        // Badge perubahan belum disimpan & pesan error inline langsung tampil
+        expect(wrapper.find('[data-testid="badge-unsaved-changes"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="error-pos-bidang_1_pemerintahan"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="error-pos-bidang_1_pemerintahan"]').text()).toContain(
+            'melebihi Pagu Anggaran',
+        );
+
+        // Submit form saat ada error client-side tidak mengirim router.put
+        await wrapper.find('[data-testid="form-rincian-apbdes"]').trigger('submit');
+        expect(putSpy).not.toHaveBeenCalled();
+
+        // 4. Klik Batalkan Perubahan mereset form kembali bersih
+        await wrapper.find('[data-testid="btn-reset-apbdes"]').trigger('click');
+        expect(wrapper.find('[data-testid="badge-unsaved-changes"]').exists()).toBe(false);
+        expect(wrapper.find('[data-testid="error-pos-bidang_1_pemerintahan"]').exists()).toBe(false);
     });
 
     it('Pembangunan/Index dan Apbdes/Index menyembunyikan aksi edit/hapus bagi kepala_desa serta membuka drawer foto & konfirmasi hapus bagi operator', async () => {

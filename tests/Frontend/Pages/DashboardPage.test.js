@@ -3,6 +3,14 @@ import { usePage } from '@inertiajs/vue3';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import Dashboard from '@/Pages/Panel/Dashboard.vue';
 
+vi.mock('vue-chartjs', () => ({
+    Bar: {
+        name: 'Bar',
+        props: ['data', 'options'],
+        template: '<div data-testid="chartjs-bar-stub"></div>',
+    },
+}));
+
 function setupAuthRole(role = 'operator') {
     const page = usePage();
     page.url = '/panel/dashboard';
@@ -31,10 +39,8 @@ const sampleDashboardProps = {
         id: 1,
         jenis_dokumen: 'perubahan',
         jenis_dokumen_label: 'APBDes Perubahan (P-APBDes)',
-        has_perubahan: true,
         total_pagu_belanja: 1250000000,
         total_realisasi_belanja: 950000000,
-        sisa_anggaran_belanja: 300000000,
         persentase_serapan_belanja: 76,
         lima_bidang: [
             {
@@ -42,7 +48,6 @@ const sampleDashboardProps = {
                 nama: 'Bidang 1: Penyelenggaraan Pemerintahan Desa',
                 pagu_anggaran: 400000000,
                 total_realisasi: 350000000,
-                sisa_anggaran: 50000000,
                 persentase_serapan: 87.5,
             },
             {
@@ -50,7 +55,6 @@ const sampleDashboardProps = {
                 nama: 'Bidang 2: Pelaksanaan Pembangunan Desa (Fisik & Non-Fisik)',
                 pagu_anggaran: 550000000,
                 total_realisasi: 400000000,
-                sisa_anggaran: 150000000,
                 persentase_serapan: 72.73,
             },
         ],
@@ -59,16 +63,12 @@ const sampleDashboardProps = {
         total_proyek: 3,
         selesai_count: 1,
         sedang_dikerjakan_count: 2,
-        belum_dimulai_count: 0,
-        total_pagu: 450000000,
-        total_realisasi: 320000000,
         rata_progres_fisik: 75,
         daftar_proyek: [
             {
                 id: 101,
                 nama_kegiatan: 'Pembangunan Talud Penahan Tanah Dusun II',
                 lokasi_dusun: 'Dusun II',
-                sumber_dana: 'dds',
                 sumber_dana_label: 'Dana Desa (DDS)',
                 pagu_anggaran: 180000000,
                 realisasi_anggaran: 120000000,
@@ -77,19 +77,12 @@ const sampleDashboardProps = {
                 status_proyek: 'sedang_dikerjakan',
                 status_label: 'Sedang Dikerjakan',
                 catatan_kendala: 'Menunggu pengiriman material batu kali.',
-                foto_0_path: 'proyek/2026/talud-0.webp',
-                foto_50_path: 'proyek/2026/talud-50.webp',
-                foto_100_path: null,
-                foto_0_url: '/storage/proyek/2026/talud-0.webp',
-                foto_50_url: '/storage/proyek/2026/talud-50.webp',
-                foto_100_url: null,
             },
         ],
     },
     persuratan: {
         antrean_menunggu_count: 2,
         surat_keluar_terbit_count: 34,
-        surat_keluar_dibatalkan_count: 1,
         surat_masuk_count: 12,
     },
     sosial: {
@@ -98,45 +91,90 @@ const sampleDashboardProps = {
         kk_belum_menerima_count: 5,
         per_jenis: [
             { jenis_bantuan: 'blt_dd', label: 'BLT Dana Desa', jumlah: 25 },
-            { jenis_bantuan: 'pkh', label: 'Program Keluarga Harapan (PKH)', jumlah: 20 },
+            { jenis_bantuan: 'pkh', label: 'PKH', jumlah: 20 },
         ],
         penduduk_aktif_count: 104,
         kk_aktif_count: 28,
     },
 };
 
-describe('Sub-Fase 9.2: Dashboard Eksekutif & Operasional (/panel/dashboard)', () => {
+describe('Dashboard (/panel/dashboard)', () => {
     beforeEach(() => {
         vi.clearAllMocks();
         setupAuthRole('operator');
     });
 
-    it('merender 4 StatCard tanpa menduplikasi nilai utama di sub-header grafik APBDes', () => {
+    it('merender 4 kartu ringkasan statistik interaktif beserta tautan modul masing-masing', () => {
         const wrapper = mount(Dashboard, {
             props: sampleDashboardProps,
         });
 
+        expect(wrapper.get('[data-testid="dashboard-title"]').text()).toBe('Dashboard');
+        expect(wrapper.get('[data-testid="dashboard-year-badge"]').text()).toBe('TA 2026');
+
         const statCards = wrapper.findAll('[data-testid="stat-card"]');
         expect(statCards).toHaveLength(4);
 
-        const totalBelanjaText = statCards[0].get('[data-testid="stat-card-value"]').text();
-        expect(totalBelanjaText).toContain('1.250.000.000');
+        expect(statCards[0].attributes('href')).toBe('/panel/kependudukan');
+        expect(statCards[0].get('[data-testid="stat-card-value"]').text()).toBe('104 Jiwa');
+        expect(statCards[0].get('[data-testid="stat-card-subtext"]').text()).toContain('28 Kartu Keluarga');
 
-        // Sub-header grafik tidak boleh mengulang angka total belanja utama dari StatCard
-        const chartSubheading = wrapper.get('[data-testid="apbdes-chart-subheading"]').text();
-        expect(chartSubheading).not.toContain('1.250.000.000');
+        expect(statCards[1].attributes('href')).toBe('/panel/apbdes');
+        expect(statCards[1].get('[data-testid="stat-card-value"]').text()).toBe('Rp 950.000.000');
+        expect(statCards[1].get('[data-testid="stat-card-subtext"]').text()).toContain('Rp 1.250.000.000');
+
+        expect(statCards[2].attributes('href')).toBe('/panel/pembangunan');
+        expect(statCards[2].get('[data-testid="stat-card-value"]').text()).toBe('1 / 3 Selesai');
+
+        expect(statCards[3].attributes('href')).toBe('/panel/persuratan/antrean');
+        expect(statCards[3].get('[data-testid="stat-card-value"]').text()).toBe('34 Terbit');
     });
 
-    it('merender grafik serapan 5 bidang atau skeleton state saat loadingChart bernilai true', async () => {
-        const wrapperChart = mount(Dashboard, {
+    it('mengarahkan kartu Layanan Surat ke surat-keluar saat tidak ada antrean menunggu', () => {
+        const wrapper = mount(Dashboard, {
             props: {
                 ...sampleDashboardProps,
-                loadingChart: false,
+                persuratan: {
+                    antrean_menunggu_count: 0,
+                    surat_keluar_terbit_count: 34,
+                    surat_masuk_count: 12,
+                },
             },
         });
-        expect(wrapperChart.find('[data-testid="apbdes-chart-container"]').exists()).toBe(true);
-        expect(wrapperChart.find('[data-testid="apbdes-chart-skeleton"]').exists()).toBe(false);
 
+        const statCards = wrapper.findAll('[data-testid="stat-card"]');
+        expect(statCards[3].attributes('href')).toBe('/panel/persuratan/surat-keluar');
+    });
+
+    it('merender Grafik Serapan 5 Bidang APBDes (beserta skeleton & empty state) dan 5 pintasan Cetak Laporan PDF F4 dengan parameter query yang akurat', () => {
+        const wrapper = mount(Dashboard, {
+            props: sampleDashboardProps,
+        });
+
+        // Grafik 5 bidang tampil tanpa empty/skeleton
+        expect(wrapper.find('[data-testid="apbdes-chart-container"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="apbdes-chart-skeleton"]').exists()).toBe(false);
+        expect(wrapper.find('[data-testid="apbdes-chart-empty"]').exists()).toBe(false);
+        expect(wrapper.get('[data-testid="dashboard-apbdes-link"]').attributes('href')).toBe('/panel/apbdes');
+
+        // 5 Pintasan cetak PDF F4 menggunakan query param sesuai controller
+        expect(wrapper.get('[data-testid="pdf-shortcut-apbdes"]').attributes('href')).toBe(
+            '/panel/apbdes/cetak-pdf?tahun=2026&jenis_dokumen=perubahan',
+        );
+        expect(wrapper.get('[data-testid="pdf-shortcut-pembangunan"]').attributes('href')).toBe(
+            '/panel/pembangunan/cetak-pdf?tahun=2026',
+        );
+        expect(wrapper.get('[data-testid="pdf-shortcut-surat-keluar"]').attributes('href')).toBe(
+            '/panel/persuratan/surat-keluar/cetak-agenda?tahun=2026',
+        );
+        expect(wrapper.get('[data-testid="pdf-shortcut-surat-masuk"]').attributes('href')).toBe(
+            '/panel/persuratan/surat-masuk/cetak-agenda?tahun=2026',
+        );
+        expect(wrapper.get('[data-testid="pdf-shortcut-bansos"]').attributes('href')).toBe(
+            '/panel/sosial/bansos/cetak-pdf?tahun=2026',
+        );
+
+        // State loadingChart menampilkan skeleton
         const wrapperSkeleton = mount(Dashboard, {
             props: {
                 ...sampleDashboardProps,
@@ -144,50 +182,52 @@ describe('Sub-Fase 9.2: Dashboard Eksekutif & Operasional (/panel/dashboard)', (
             },
         });
         expect(wrapperSkeleton.find('[data-testid="apbdes-chart-skeleton"]').exists()).toBe(true);
-        expect(wrapperSkeleton.find('[data-testid="apbdes-chart-container"]').exists()).toBe(false);
+
+        // State kosong (semua pagu & realisasi 0) menampilkan empty state
+        const wrapperEmpty = mount(Dashboard, {
+            props: {
+                ...sampleDashboardProps,
+                apbdes: {
+                    ...sampleDashboardProps.apbdes,
+                    lima_bidang: [],
+                },
+            },
+        });
+        expect(wrapperEmpty.find('[data-testid="apbdes-chart-empty"]').exists()).toBe(true);
     });
 
-    it('menampilkan kendala lapangan proyek dan membuka drawer pratinjau foto 0%/50%/100%', async () => {
+    it('merender baris ke-3 berisi Tabel Pembangunan Fisik berkolom Pagu Anggaran & Realisasi tanpa komponen Bantuan Sosial', () => {
         const wrapper = mount(Dashboard, {
             props: sampleDashboardProps,
         });
 
-        expect(wrapper.get('[data-testid="project-kendala-101"]').text()).toContain(
-            'Menunggu pengiriman material batu kali.',
-        );
+        // Tabel Proyek tampil penuh dengan kolom Pagu Anggaran & Realisasi
+        const projectsSection = wrapper.get('[data-testid="dashboard-projects-section"]');
+        expect(wrapper.get('[data-testid="dashboard-pembangunan-link"]').attributes('href')).toBe('/panel/pembangunan');
+        expect(projectsSection.text()).toContain('Pagu Anggaran');
+        expect(projectsSection.text()).toContain('Realisasi');
+        expect(projectsSection.text()).not.toContain('Progres Fisik');
+        expect(projectsSection.text()).not.toContain('Serapan Dana');
 
-        expect(wrapper.find('[data-testid="slide-over-drawer"]').exists()).toBe(false);
+        const row101 = wrapper.get('[data-testid="dashboard-project-row-101"]');
+        expect(row101.text()).toContain('Pembangunan Talud Penahan Tanah Dusun II');
+        expect(row101.text()).toContain('Rp 180.000.000');
+        expect(row101.text()).toContain('Rp 120.000.000');
+        expect(wrapper.find('[data-testid="project-kendala-101"]').exists()).toBe(false);
 
-        await wrapper.get('[data-testid="open-photo-drawer-101"]').trigger('click');
+        // Komponen Bantuan Sosial & DTSEN tidak ditampilkan
+        expect(wrapper.find('[data-testid="dashboard-bansos-section"]').exists()).toBe(false);
 
-        const drawer = wrapper.get('[data-testid="slide-over-drawer"]');
-        expect(drawer.text()).toContain('Pembangunan Talud Penahan Tanah Dusun II');
-        expect(drawer.text()).toContain('Titik Awal (0%)');
-        expect(drawer.text()).toContain('Titik Tengah (50%)');
-        expect(drawer.text()).toContain('Titik Akhir / Selesai (100%)');
-    });
-
-    it('menampilkan menu pintasan cetak laporan PDF F4 bagi kedua peran tetapi menyembunyikan pintasan aksi kelola bagi kepala_desa', () => {
-        // 1. Operator melihat pintasan kelola & pintasan cetak PDF
-        setupAuthRole('operator');
-        const operatorWrapper = mount(Dashboard, {
-            props: sampleDashboardProps,
+        // Empty state proyek
+        const emptyWrapper = mount(Dashboard, {
+            props: {
+                ...sampleDashboardProps,
+                pembangunan: {
+                    ...sampleDashboardProps.pembangunan,
+                    daftar_proyek: [],
+                },
+            },
         });
-        expect(operatorWrapper.find('[data-testid="operator-quick-actions"]').exists()).toBe(true);
-        expect(operatorWrapper.find('[data-testid="pdf-shortcut-apbdes"]').exists()).toBe(true);
-        expect(operatorWrapper.find('[data-testid="pdf-shortcut-pembangunan"]').exists()).toBe(true);
-        expect(operatorWrapper.find('[data-testid="pdf-shortcut-surat-keluar"]').exists()).toBe(true);
-        expect(operatorWrapper.find('[data-testid="pdf-shortcut-surat-masuk"]').exists()).toBe(true);
-        expect(operatorWrapper.find('[data-testid="pdf-shortcut-bansos"]').exists()).toBe(true);
-
-        // 2. Kepala Desa melihat pintasan cetak PDF F4, tetapi pintasan aksi kelola disembunyikan
-        setupAuthRole('kepala_desa');
-        const kadesWrapper = mount(Dashboard, {
-            props: sampleDashboardProps,
-        });
-        expect(kadesWrapper.find('[data-testid="operator-quick-actions"]').exists()).toBe(false);
-        expect(kadesWrapper.find('[data-testid="pdf-shortcut-apbdes"]').exists()).toBe(true);
-        expect(kadesWrapper.find('[data-testid="pdf-shortcut-pembangunan"]').exists()).toBe(true);
-        expect(kadesWrapper.find('[data-testid="pdf-shortcut-bansos"]').exists()).toBe(true);
+        expect(emptyWrapper.find('[data-testid="dashboard-projects-empty"]').exists()).toBe(true);
     });
 });

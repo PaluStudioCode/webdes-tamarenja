@@ -27,7 +27,7 @@ describe('Portal Publik Pages (Sub-Fase 10.1)', () => {
         };
     });
 
-    it('renders Beranda without APBDes section, renders project cards without progress bar/recap download, and caps kegiatan cards to 3', () => {
+    it('renders Beranda without APBDes section, renders project cards without progress bar/recap download, and caps kegiatan cards to 3', async () => {
         const proyekList = [1, 2, 3, 4].map((idx) => ({
             id: idx,
             tahun_anggaran: 2026,
@@ -108,8 +108,25 @@ describe('Portal Publik Pages (Sub-Fase 10.1)', () => {
         // Section Potensi & Komoditas Desa dan Section Dokumen Publik PPID tampil rapi
         const potensiSection = wrapper.find('[data-testid="beranda-potensi-section"]');
         expect(potensiSection.exists()).toBe(true);
-        expect(potensiSection.findAll('[data-testid="beranda-potensi-card"]')).toHaveLength(3);
+        const potensiCards = potensiSection.findAll('[data-testid="beranda-potensi-card"]');
+        expect(potensiCards).toHaveLength(3);
+        expect(potensiSection.findAll('img')).toHaveLength(3);
+        expect(potensiSection.findAll('svg')).toHaveLength(0);
         expect(potensiSection.text()).toContain('Sentra Salak Tamarenja');
+        expect(potensiSection.text()).toContain('300–350 Hektare');
+        expect(potensiSection.text()).toContain('100–300 mdpl');
+        expect(potensiSection.text()).toContain('4 Provinsi');
+
+        // SDGs Desa tergabung hemat ruang di Kartu Indikator Desa dan membuka modal 18 tujuan saat diklik
+        expect(wrapper.find('#sdgs').exists()).toBe(false);
+        expect(wrapper.get('[data-testid="beranda-sdgs-total-score"]').text()).toBe('64,85');
+        expect(wrapper.find('[data-testid="beranda-sdgs-modal"]').exists()).toBe(false);
+
+        await wrapper.get('[data-testid="btn-open-sdgs-modal"]').trigger('click');
+        const sdgsModal = wrapper.get('[data-testid="beranda-sdgs-modal"]');
+        expect(sdgsModal.findAll('[data-testid="beranda-sdgs-card"]')).toHaveLength(18);
+        expect(sdgsModal.text()).toContain('Desa Tanpa Kemiskinan');
+        expect(sdgsModal.text()).toContain('Kelembagaan Desa Dinamis dan Budaya Desa Adaptif');
 
         const ppidSection = wrapper.find('[data-testid="beranda-ppid-section"]');
         expect(ppidSection.exists()).toBe(true);
@@ -169,15 +186,21 @@ describe('Portal Publik Pages (Sub-Fase 10.1)', () => {
         expect(wrapper.find('#layanan-mandiri').text()).not.toContain('Bantuan Operasional Pelayanan');
         expect(wrapper.find('#layanan-mandiri').text()).not.toContain('Jl. Hi. Paggaru No. 80');
 
-        // Indikator IDM & PODESKEL di seksi Profil Desa
+        // Indikator 5 Penilaian Desa di seksi Profil Desa (Rincian IKS/IKE/IKL hanya tampil di Modal saat diklik)
         const indikatorDesa = wrapper.find('[data-testid="beranda-indikator-desa"]');
         expect(indikatorDesa.exists()).toBe(true);
         expect(indikatorDesa.text()).toContain('Desa Maju');
         expect(indikatorDesa.text()).toContain('0,7143');
         expect(indikatorDesa.text()).toContain('Desa Swasembada');
-        expect(indikatorDesa.text()).toContain('Ketahanan Sosial (IKS)');
-        expect(indikatorDesa.text()).toContain('Ketahanan Ekonomi (IKE)');
-        expect(indikatorDesa.text()).toContain('Lingkungan & Sarpras (IKL)');
+        expect(indikatorDesa.text()).toContain('Indeks Desa: 74,20');
+        expect(indikatorDesa.text()).toContain('PODES BPS: Perkebunan & Irigasi');
+        expect(wrapper.find('[data-testid="beranda-idm-modal"]').exists()).toBe(false);
+
+        await wrapper.get('[data-testid="btn-open-idm-modal"]').trigger('click');
+        const idmModal = wrapper.get('[data-testid="beranda-idm-modal"]');
+        expect(idmModal.text()).toContain('Ketahanan Sosial (IKS)');
+        expect(idmModal.text()).toContain('Ketahanan Ekonomi (IKE)');
+        expect(idmModal.text()).toContain('Lingkungan & Sarpras (IKL)');
     });
 
     it('renders pembangunan without dusun filter tabs and navigates 0%, 50%, 100% slider modal photos in Beranda.vue', async () => {

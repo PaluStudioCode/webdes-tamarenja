@@ -31,6 +31,12 @@ class SavePerangkatDesaRequest extends FormRequest
             $this->merge(['is_aktif' => true]);
         }
 
+        if ($this->has('hapus_foto')) {
+            $this->merge([
+                'hapus_foto' => filter_var($this->input('hapus_foto'), FILTER_VALIDATE_BOOLEAN),
+            ]);
+        }
+
         if ($this->has('urutan') && $this->input('urutan') !== null && $this->input('urutan') !== '') {
             $this->merge(['urutan' => (int) $this->input('urutan')]);
         } else {
@@ -50,6 +56,7 @@ class SavePerangkatDesaRequest extends FormRequest
             'nip_niap' => ['nullable', 'string', 'max:50'],
             'urutan' => ['required', 'integer', 'min:0', 'max:999'],
             'is_aktif' => ['required', 'boolean'],
+            'hapus_foto' => ['sometimes', 'boolean'],
             'foto' => [
                 'nullable',
                 'file',

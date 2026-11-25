@@ -106,22 +106,7 @@ class ProfilDesaController extends Controller
 
             $currentIndikator = $profil->resolvedIndikatorDesa();
             $incomingIndikator = is_array($validated['indikator_desa'] ?? null) ? $validated['indikator_desa'] : [];
-            $mergedIndikator = [
-                'idm' => array_merge(
-                    $currentIndikator['idm'],
-                    array_filter(
-                        is_array($incomingIndikator['idm'] ?? null) ? $incomingIndikator['idm'] : [],
-                        fn ($v) => $v !== null && trim((string) $v) !== ''
-                    )
-                ),
-                'podeskel' => array_merge(
-                    $currentIndikator['podeskel'],
-                    array_filter(
-                        is_array($incomingIndikator['podeskel'] ?? null) ? $incomingIndikator['podeskel'] : [],
-                        fn ($v) => $v !== null && trim((string) $v) !== ''
-                    )
-                ),
-            ];
+            $mergedIndikator = ProfilDesa::mergeIndikatorDesa($currentIndikator, $incomingIndikator);
 
             $profil->fill([
                 'nama_desa' => $validated['nama_desa'],
