@@ -20,9 +20,9 @@ describe('Sub-Fase 7.3: Antarmuka Grup Persuratan (/panel/persuratan/*), Cek Ban
         const page = usePage();
         page.props.auth = {
             user: {
-                id: 1,
-                name: 'Operator Desa',
-                role: 'operator',
+                id: 4,
+                name: 'Operator Pelayanan & Sosial',
+                role: 'operator_pelayanan',
             },
         };
         page.props.errors = {};

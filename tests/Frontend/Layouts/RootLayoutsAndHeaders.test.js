@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { mount } from '@vue/test-utils';
 import { nextTick } from 'vue';
 import { router, usePage } from '@inertiajs/vue3';
-import ConditionalBreadcrumb from '@/Components/ConditionalBreadcrumb.vue';
 import ContextualTabs from '@/Components/ContextualTabs.vue';
 import GlobalNotificationHost from '@/Components/GlobalNotificationHost.vue';
 import PageHeader from '@/Components/PageHeader.vue';
@@ -22,7 +21,7 @@ describe('Sub-Fase 3.2: Tiga Root Layout (PublicLayout, AuthLayout, AppLayout) &
         });
         expect(authWrap.findAllComponents(GlobalNotificationHost)).toHaveLength(1);
 
-        usePage().props.auth.user = { id: 1, name: 'Operator', role: 'operator' };
+        usePage().props.auth.user = { id: 1, name: 'Sekretaris Desa', role: 'sekdes' };
         const appWrap = mount(AppLayout, {
             slots: { default: '<p>Konten Panel</p>' },
         });
@@ -70,7 +69,7 @@ describe('Sub-Fase 3.2: Tiga Root Layout (PublicLayout, AuthLayout, AppLayout) &
             expect(footer.get('[data-testid="footer-panel-link"]').text()).toBe('Panel Perangkat Desa');
         });
 
-        it('mendukung smooth auto-scroll ke seksi target saat navigasi diklik beserta trigger efek sorot animasi', async () => {
+        it('mendukung smooth auto-scroll ke seksi target saat navigasi diklik tanpa garis sorot outline pada section', async () => {
             const targetProfil = document.createElement('div');
             targetProfil.setAttribute('id', 'profil');
             document.body.appendChild(targetProfil);
@@ -91,7 +90,7 @@ describe('Sub-Fase 3.2: Tiga Root Layout (PublicLayout, AuthLayout, AppLayout) &
                 block: 'start',
             });
             expect(targetProfil.classList.contains('scroll-reveal-visible')).toBe(true);
-            expect(targetProfil.classList.contains('section-scroll-highlight')).toBe(true);
+            expect(targetProfil.classList.contains('section-scroll-highlight')).toBe(false);
 
             targetProfil.remove();
             wrapper.unmount();
@@ -112,20 +111,27 @@ describe('Sub-Fase 3.2: Tiga Root Layout (PublicLayout, AuthLayout, AppLayout) &
     });
 
     describe('AppLayout.vue', () => {
-        it('membedakan visibilitas menu Pengaturan Sistem antara operator dan kepala_desa serta menampilkan badge antrean surat', async () => {
+        it('menerapkan isolasi menu sidebar ketat untuk 4 peran (sekdes, kaur_keuangan, operator_pelayanan, kepala_desa) serta menampilkan badge antrean surat', async () => {
             const page = usePage();
             page.url = '/panel/dashboard';
             page.props.antrean_surat_count = 4;
             page.props.auth.user = {
                 id: 1,
-                name: 'Operator Loket',
-                role: 'operator',
+                name: 'Sekretaris Desa',
+                role: 'sekdes',
             };
 
             const operatorWrap = mount(AppLayout, {
                 slots: { default: '<div>Area Kerja</div>' },
             });
 
+            // 1. Sekretaris Desa (Admin): semua menu tampil termasuk Pengaturan Sistem
+            expect(operatorWrap.find('[data-testid="sidebar-link-kependudukan"]').exists()).toBe(true);
+            expect(operatorWrap.find('[data-testid="sidebar-link-pembangunan"]').exists()).toBe(true);
+            expect(operatorWrap.find('[data-testid="sidebar-link-apbdes"]').exists()).toBe(true);
+            expect(operatorWrap.find('[data-testid="sidebar-link-persuratan"]').exists()).toBe(true);
+            expect(operatorWrap.find('[data-testid="sidebar-link-bansos"]').exists()).toBe(true);
+            expect(operatorWrap.find('[data-testid="sidebar-link-kegiatan"]').exists()).toBe(true);
             expect(operatorWrap.find('[data-testid="sidebar-link-pengaturan"]').exists()).toBe(true);
             expect(operatorWrap.find('[data-testid="topbar-role-badge"]').exists()).toBe(false);
             expect(operatorWrap.get('[data-testid="persuratan-antrean-badge"]').text()).toBe('4');
@@ -143,7 +149,39 @@ describe('Sub-Fase 3.2: Tiga Root Layout (PublicLayout, AuthLayout, AppLayout) &
             expect(desktopSidebar.classes()).toContain('w-20');
             expect(mainWrapper.classes()).toContain('lg:pl-20');
 
-            // Ganti peran ke kepala_desa -> Pengaturan Sistem wajib disembunyikan sepenuhnya
+            // 2. Kaur Keuangan: hanya Dashboard, Pembangunan, dan APBDes
+            page.props.auth.user = {
+                id: 3,
+                name: 'Kaur Keuangan',
+                role: 'kaur_keuangan',
+            };
+            await nextTick();
+
+            expect(operatorWrap.find('[data-testid="sidebar-link-pembangunan"]').exists()).toBe(true);
+            expect(operatorWrap.find('[data-testid="sidebar-link-apbdes"]').exists()).toBe(true);
+            expect(operatorWrap.find('[data-testid="sidebar-link-kependudukan"]').exists()).toBe(false);
+            expect(operatorWrap.find('[data-testid="sidebar-link-persuratan"]').exists()).toBe(false);
+            expect(operatorWrap.find('[data-testid="sidebar-link-bansos"]').exists()).toBe(false);
+            expect(operatorWrap.find('[data-testid="sidebar-link-kegiatan"]').exists()).toBe(false);
+            expect(operatorWrap.find('[data-testid="sidebar-link-pengaturan"]').exists()).toBe(false);
+
+            // 3. Operator Pelayanan: hanya Dashboard, Kependudukan, Persuratan, Bansos, Kegiatan
+            page.props.auth.user = {
+                id: 4,
+                name: 'Operator Pelayanan',
+                role: 'operator_pelayanan',
+            };
+            await nextTick();
+
+            expect(operatorWrap.find('[data-testid="sidebar-link-kependudukan"]').exists()).toBe(true);
+            expect(operatorWrap.find('[data-testid="sidebar-link-persuratan"]').exists()).toBe(true);
+            expect(operatorWrap.find('[data-testid="sidebar-link-bansos"]').exists()).toBe(true);
+            expect(operatorWrap.find('[data-testid="sidebar-link-kegiatan"]').exists()).toBe(true);
+            expect(operatorWrap.find('[data-testid="sidebar-link-pembangunan"]').exists()).toBe(false);
+            expect(operatorWrap.find('[data-testid="sidebar-link-apbdes"]').exists()).toBe(false);
+            expect(operatorWrap.find('[data-testid="sidebar-link-pengaturan"]').exists()).toBe(false);
+
+            // 4. Kepala Desa: semua 6 modul operasional tampil, Pengaturan Sistem wajib disembunyikan
             page.props.auth.user = {
                 id: 2,
                 name: 'Kepala Desa',
@@ -151,6 +189,12 @@ describe('Sub-Fase 3.2: Tiga Root Layout (PublicLayout, AuthLayout, AppLayout) &
             };
             await nextTick();
 
+            expect(operatorWrap.find('[data-testid="sidebar-link-kependudukan"]').exists()).toBe(true);
+            expect(operatorWrap.find('[data-testid="sidebar-link-pembangunan"]').exists()).toBe(true);
+            expect(operatorWrap.find('[data-testid="sidebar-link-apbdes"]').exists()).toBe(true);
+            expect(operatorWrap.find('[data-testid="sidebar-link-persuratan"]').exists()).toBe(true);
+            expect(operatorWrap.find('[data-testid="sidebar-link-bansos"]').exists()).toBe(true);
+            expect(operatorWrap.find('[data-testid="sidebar-link-kegiatan"]').exists()).toBe(true);
             expect(operatorWrap.find('[data-testid="sidebar-link-pengaturan"]').exists()).toBe(false);
             expect(operatorWrap.find('[data-testid="topbar-role-badge"]').exists()).toBe(false);
         });
@@ -158,7 +202,7 @@ describe('Sub-Fase 3.2: Tiga Root Layout (PublicLayout, AuthLayout, AppLayout) &
         it('memisahkan menu Bantuan Sosial dan Kegiatan Desa menjadi menu tingkat utama independen di sidebar', () => {
             const page = usePage();
             page.url = '/panel/dashboard';
-            page.props.auth.user = { id: 1, name: 'Operator', role: 'operator' };
+            page.props.auth.user = { id: 1, name: 'Sekretaris Desa', role: 'sekdes' };
 
             const wrapper = mount(AppLayout, {
                 slots: { default: '<div>Konten</div>' },
@@ -183,7 +227,7 @@ describe('Sub-Fase 3.2: Tiga Root Layout (PublicLayout, AuthLayout, AppLayout) &
 
         it('menampilkan dropdown Tahun Anggaran Sesi di rute tahunan dan menyembunyikannya di rute lintas-waktu (kependudukan, pengaturan, akun)', async () => {
             const page = usePage();
-            page.props.auth.user = { id: 1, name: 'Operator', role: 'operator' };
+            page.props.auth.user = { id: 1, name: 'Sekretaris Desa', role: 'sekdes' };
             page.props.filter_tahun = 2026;
             page.props.available_tahun = [2026, 2025];
             page.url = '/panel/pembangunan';
@@ -192,9 +236,14 @@ describe('Sub-Fase 3.2: Tiga Root Layout (PublicLayout, AuthLayout, AppLayout) &
                 slots: { default: '<div>Konten</div>' },
             });
 
-            // Di /panel/pembangunan pemilih tahun tampil dan dapat mengganti tahun sesi
+            // Di /panel/pembangunan pemilih tahun tampil dengan periode tanggal dan dapat mengganti tahun sesi
             const selector = wrapper.get('[data-testid="topbar-year-selector"]');
             expect(selector.element.value).toBe('2026');
+            expect(selector.text()).toContain('TA 2026 (Aktif)');
+            expect(selector.text()).not.toContain('TA 2027');
+            expect(wrapper.get('[data-testid="topbar-year-period"]').text()).toContain(
+                '1 Jan – 31 Des 2026',
+            );
             await selector.setValue('2025');
             expect(router.post).toHaveBeenCalledWith(
                 '/panel/filter-tahun',
@@ -221,7 +270,7 @@ describe('Sub-Fase 3.2: Tiga Root Layout (PublicLayout, AuthLayout, AppLayout) &
 
         it('menutup slide-over drawer mobile secara otomatis saat navigasi berpindah atau item menu diklik', async () => {
             const page = usePage();
-            page.props.auth.user = { id: 1, name: 'Operator', role: 'operator' };
+            page.props.auth.user = { id: 1, name: 'Sekretaris Desa', role: 'sekdes' };
             page.url = '/panel/dashboard';
 
             const wrapper = mount(AppLayout, {
@@ -248,7 +297,7 @@ describe('Sub-Fase 3.2: Tiga Root Layout (PublicLayout, AuthLayout, AppLayout) &
         });
     });
 
-    describe('PageHeader, ConditionalBreadcrumb & ContextualTabs', () => {
+    describe('PageHeader & ContextualTabs', () => {
         it('merender PageHeader dengan H1 tunggal di kiri dan slot Primary Action di kanan', () => {
             const wrapper = mount(PageHeader, {
                 props: {
@@ -266,35 +315,6 @@ describe('Sub-Fase 3.2: Tiga Root Layout (PublicLayout, AuthLayout, AppLayout) &
             expect(wrapper.get('[data-testid="page-header-actions"]').text()).toContain(
                 '+ Tambah Proyek',
             );
-        });
-
-        it('menyembunyikan ConditionalBreadcrumb di halaman indeks tingkat pertama dan hanya menampilkannya di sub-halaman ke-2+', async () => {
-            const page = usePage();
-
-            // 1. Halaman indeks tingkat pertama (/panel/pembangunan) -> wajib disembunyikan meskipun diberi items
-            page.url = '/panel/pembangunan';
-            const indexWrap = mount(ConditionalBreadcrumb, {
-                props: {
-                    items: [
-                        { label: 'Panel', href: '/panel/dashboard' },
-                        { label: 'Pembangunan Fisik' },
-                    ],
-                },
-            });
-            expect(indexWrap.find('[data-testid="conditional-breadcrumb"]').exists()).toBe(false);
-
-            // 2. Sub-halaman kedalaman ke-2+ (/panel/pembangunan/tambah) -> wajib tampil
-            page.url = '/panel/pembangunan/tambah';
-            await nextTick();
-            expect(indexWrap.find('[data-testid="conditional-breadcrumb"]').exists()).toBe(true);
-
-            // 3. Jika items kurang dari 2 level -> tetap disembunyikan
-            const singleItemWrap = mount(ConditionalBreadcrumb, {
-                props: {
-                    items: [{ label: 'Pembangunan Fisik' }],
-                },
-            });
-            expect(singleItemWrap.find('[data-testid="conditional-breadcrumb"]').exists()).toBe(false);
         });
 
         it('mendukung ContextualTabs berbasis v-model maupun berbasis sub-prefix URL beserta badge', async () => {

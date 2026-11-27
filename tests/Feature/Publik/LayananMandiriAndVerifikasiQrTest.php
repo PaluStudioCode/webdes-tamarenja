@@ -30,7 +30,7 @@ class LayananMandiriAndVerifikasiQrTest extends TestCase
         parent::setUp();
 
         $this->seed(EssentialDesaSeeder::class);
-        $this->operator = User::query()->where('email', 'operator@desa.id')->firstOrFail();
+        $this->operator = User::query()->where('email', 'sekdes@desa.id')->firstOrFail();
     }
 
     public function test_anti_enumeration_returns_identical_error_message_for_unregistered_nik_wrong_birthdate_and_deceased_resident(): void

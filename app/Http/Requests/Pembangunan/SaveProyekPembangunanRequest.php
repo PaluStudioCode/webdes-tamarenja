@@ -4,19 +4,21 @@ namespace App\Http\Requests\Pembangunan;
 
 use App\Enums\SumberDanaProyek;
 use App\Models\ProyekPembangunan;
+use App\Services\TahunAnggaranService;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
-use Illuminate\Validation\Validator;
 
 class SaveProyekPembangunanRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return $this->user()?->isOperator() ?? false;
+        return $this->user()?->hasPermission('manage_pembangunan') ?? false;
     }
 
     protected function prepareForValidation(): void
     {
+        app(TahunAnggaranService::class)->ensureInitialized();
+
         if (! $this->has('realisasi_anggaran') || $this->input('realisasi_anggaran') === '') {
             $this->merge(['realisasi_anggaran' => 0]);
         }
@@ -58,7 +60,7 @@ class SaveProyekPembangunanRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'tahun_anggaran' => ['required', 'integer', 'between:2020,2100'],
+            'tahun_anggaran' => ['required', 'integer', 'between:2020,2100', Rule::exists('tahun_anggaran', 'tahun')],
             'nama_kegiatan' => ['required', 'string', 'max:200'],
             'lokasi_dusun' => ['required', 'string', 'max:150'],
             'pagu_anggaran' => ['required', 'integer', 'min:1'],
@@ -110,6 +112,7 @@ class SaveProyekPembangunanRequest extends FormRequest
     {
         return [
             'tahun_anggaran.required' => 'Tahun anggaran proyek wajib diisi.',
+            'tahun_anggaran.exists' => 'Tahun anggaran proyek belum terdaftar di Master Periode Tahun Anggaran.',
             'nama_kegiatan.required' => 'Nama kegiatan proyek fisik wajib diisi.',
             'lokasi_dusun.required' => 'Lokasi dusun wajib diisi.',
             'pagu_anggaran.required' => 'Pagu anggaran wajib diisi.',

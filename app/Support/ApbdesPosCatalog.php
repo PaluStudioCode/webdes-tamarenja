@@ -9,7 +9,7 @@ class ApbdesPosCatalog
     /**
      * Kembalikan seluruh 14 pos anggaran baku APBDes sesuai urutan resmi PRD 03.
      *
-     * @return list<array{urutan:int, kelompok:string, kode_pos:string, nama_pos:string, is_otomatis_modul_1:bool}>
+     * @return list<array{urutan:int, kelompok:string, kode_pos:string, nama_pos:string}>
      */
     public static function all(): array
     {
@@ -29,7 +29,7 @@ class ApbdesPosCatalog
     /**
      * Cari definisi satu pos berdasarkan kode_pos.
      *
-     * @return array{urutan:int, kelompok:string, kode_pos:string, nama_pos:string, is_otomatis_modul_1:bool}|null
+     * @return array{urutan:int, kelompok:string, kode_pos:string, nama_pos:string}|null
      */
     public static function find(string $kodePos): ?array
     {

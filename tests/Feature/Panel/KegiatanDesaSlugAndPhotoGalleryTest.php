@@ -30,7 +30,7 @@ class KegiatanDesaSlugAndPhotoGalleryTest extends TestCase
         Storage::fake('public');
 
         $this->operator = User::factory()->create([
-            'role' => UserRole::Operator,
+            'role' => UserRole::OperatorPelayanan,
             'is_active' => true,
         ]);
 
@@ -270,7 +270,7 @@ class KegiatanDesaSlugAndPhotoGalleryTest extends TestCase
 
         // 4. Kepala Desa ditolak (403) pada aksi tulis kegiatan
         $this->actingAs($this->kades)
-            ->get('/panel/sosial/kegiatan/buat')
+            ->post('/panel/sosial/kegiatan', [])
             ->assertForbidden();
 
         $this->actingAs($this->kades)

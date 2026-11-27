@@ -13,7 +13,7 @@ class SaveKegiatanDesaRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return $this->user() !== null && $this->user()->isOperator();
+        return $this->user() !== null && $this->user()->hasPermission('manage_kegiatan');
     }
 
     /**

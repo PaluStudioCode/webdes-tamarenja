@@ -50,7 +50,7 @@ class DokumenPpidController extends Controller
                 'ukuran_file_kb' => (int) $d->ukuran_file_kb,
                 'jumlah_unduhan' => (int) $d->jumlah_unduhan,
                 'is_publik' => (bool) $d->is_publik,
-                'pengunggah_nama' => $d->pengunggah?->name ?? 'Operator Desa',
+                'pengunggah_nama' => $d->pengunggah?->name ?? 'Sekretaris Desa',
                 'created_at' => $d->created_at?->toIso8601String(),
             ]);
 
@@ -85,7 +85,7 @@ class DokumenPpidController extends Controller
 
         $tahunDir = (int) ($validated['tahun_dokumen'] ?: date('Y'));
         $ukuranKb = max(1, (int) ceil(((int) $pdfFile->getSize()) / 1024));
-        $filename = Str::uuid() . '.pdf';
+        $filename = Str::uuid().'.pdf';
         $storedPath = $pdfFile->storeAs("ppid/{$tahunDir}", $filename, 'public');
 
         DokumenPpid::query()->create([
@@ -123,7 +123,7 @@ class DokumenPpidController extends Controller
                 $pdfFile = $request->file('file_pdf');
                 $tahunDir = (int) ($validated['tahun_dokumen'] ?: ($dokumenPpid->tahun_dokumen ?: date('Y')));
                 $newUkuranKb = max(1, (int) ceil(((int) $pdfFile->getSize()) / 1024));
-                $filename = Str::uuid() . '.pdf';
+                $filename = Str::uuid().'.pdf';
                 $newPdfPath = $pdfFile->storeAs("ppid/{$tahunDir}", $filename, 'public');
             }
 

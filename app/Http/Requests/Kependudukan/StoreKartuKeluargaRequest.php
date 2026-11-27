@@ -10,7 +10,7 @@ class StoreKartuKeluargaRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return $this->user()?->isOperator() ?? false;
+        return $this->user()?->hasPermission('manage_kependudukan') ?? false;
     }
 
     protected function prepareForValidation(): void

@@ -16,11 +16,14 @@ use App\Models\ProfilDesa;
 use App\Services\BansosKkHistoryService;
 use App\Services\BansosService;
 use App\Services\PdfService;
+use App\Services\TahunAnggaranService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response as HttpResponse;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
@@ -128,7 +131,9 @@ class PenerimaBansosController extends Controller
             ->map(fn ($t) => (int) $t)
             ->all();
 
-        $opsiTahun = collect([$tahunAnggaran - 1, $tahunAnggaran, $tahunAnggaran + 1, ...$dbTahun])
+        $masterYears = app(TahunAnggaranService::class)->availableYears($tahunAnggaran);
+
+        $opsiTahun = collect([...$masterYears, ...$dbTahun])
             ->unique()
             ->sortDesc()
             ->values()
@@ -189,7 +194,7 @@ class PenerimaBansosController extends Controller
         $count = 0;
         $anyRestored = false;
 
-        \Illuminate\Support\Facades\DB::transaction(function () use ($pendudukIds, $validated, $userId, &$count, &$anyRestored) {
+        DB::transaction(function () use ($pendudukIds, $validated, $userId, &$count, &$anyRestored) {
             foreach ($pendudukIds as $pid) {
                 $rowPayload = [
                     ...$validated,
@@ -314,10 +319,10 @@ class PenerimaBansosController extends Controller
             ?? ($request->hasSession() ? $request->session()->get('filter_tahun') : null)
             ?? ($profilDesa?->tahun_anggaran_aktif ?? now()->year));
 
-        /** @var \Illuminate\Http\UploadedFile $uploadedFile */
+        /** @var UploadedFile $uploadedFile */
         $uploadedFile = $validated['file'];
         $ext = strtolower($uploadedFile->getClientOriginalExtension() ?: 'xlsx');
-        $tempRelativePath = 'temp-imports/' . Str::uuid() . '.' . $ext;
+        $tempRelativePath = 'temp-imports/'.Str::uuid().'.'.$ext;
 
         Storage::disk('private')->putFileAs(
             'temp-imports',
@@ -445,10 +450,12 @@ class PenerimaBansosController extends Controller
         }
 
         $logoBase64 = $this->resolveLogoBase64($profilDesa);
+        $periodeTahun = app(TahunAnggaranService::class)->resolvePeriodeLengkap($tahun);
         $filename = sprintf('Daftar_Hadir_Penyaluran_Bansos_TA_%d.pdf', $tahun);
 
         $pdf = PdfService::createF4Pdf('pdf.bansos-daftar-hadir', [
             'tahun' => $tahun,
+            'periodeTahun' => $periodeTahun,
             'bansosList' => $bansosList,
             'profilDesa' => $profilDesa,
             'logoBase64' => $logoBase64,

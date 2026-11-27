@@ -20,6 +20,7 @@ import StatusBadge from '@/Components/StatusBadge.vue';
 import UnifiedFilterBar from '@/Components/UnifiedFilterBar.vue';
 import { useConfirm } from '@/Composables/useConfirm';
 import AppLayout from '@/Layouts/AppLayout.vue';
+import { PENGATURAN_TABS } from '@/Utils/pengaturanTabs';
 
 const props = defineProps({
     dokumenList: {
@@ -51,21 +52,7 @@ const props = defineProps({
 
 const confirm = useConfirm();
 
-const pengaturanTabs = [
-    {
-        key: 'profil-desa',
-        label: 'Profil & Kop',
-        href: '/panel/pengaturan/profil-desa',
-    },
-    { key: 'sotk', label: 'SOTK', href: '/panel/pengaturan/sotk' },
-    { key: 'ppid', label: 'Dokumen PPID', href: '/panel/pengaturan/ppid' },
-    {
-        key: 'pengguna',
-        label: 'Pengguna',
-        href: '/panel/pengaturan/pengguna',
-    },
-    { key: 'backup', label: 'Backup Data', href: '/panel/pengaturan/backup' },
-];
+const pengaturanTabs = PENGATURAN_TABS;
 
 const columns = [
     { key: 'judul_dokumen', label: 'Judul Dokumen Resmi' },

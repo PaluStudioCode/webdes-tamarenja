@@ -22,7 +22,7 @@ class KependudukanKkWelfareSyncTest extends TestCase
         parent::setUp();
 
         $this->seed(EssentialDesaSeeder::class);
-        $this->operator = User::query()->where('email', 'operator@desa.id')->firstOrFail();
+        $this->operator = User::query()->where('email', 'pelayanan@desa.id')->firstOrFail();
     }
 
     public function test_resident_automatically_inherits_status_kesejahteraan_from_kartu_keluarga(): void

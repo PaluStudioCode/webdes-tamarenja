@@ -42,7 +42,7 @@ describe('Sub-Fase 4.1: Halaman Auth/Login.vue di dalam AuthLayout.vue', () => {
 
     it('menampilkan inline field error tanpa memicu toast ganda serta mengunci tombol + spinner saat processing', () => {
         const customForm = reactive({
-            email: 'operator@desa.id',
+            email: 'sekdes@desa.id',
             password: '',
             remember: false,
             errors: {

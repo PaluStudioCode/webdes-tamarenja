@@ -2,17 +2,14 @@
 
 namespace Tests\Feature\Panel;
 
-use App\Exports\FullDatabaseBackupExport;
 use App\Models\DokumenPpid;
 use App\Models\PerangkatDesa;
 use App\Models\ProfilDesa;
 use App\Models\User;
-use App\Services\DatabaseBackupService;
 use Database\Seeders\EssentialDesaSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
-use PhpOffice\PhpSpreadsheet\IOFactory;
 use Tests\TestCase;
 
 class PengaturanProfilSotkPpidAndBackupTest extends TestCase
@@ -29,7 +26,7 @@ class PengaturanProfilSotkPpidAndBackupTest extends TestCase
 
         $this->seed(EssentialDesaSeeder::class);
 
-        $this->operator = User::query()->where('email', 'operator@desa.id')->firstOrFail();
+        $this->operator = User::query()->where('email', 'sekdes@desa.id')->firstOrFail();
         $this->kades = User::query()->where('email', 'kades@desa.id')->firstOrFail();
     }
 
@@ -39,7 +36,6 @@ class PengaturanProfilSotkPpidAndBackupTest extends TestCase
 
         // Unggah pertama menggunakan .jpg
         $jpgLogo = UploadedFile::fake()->image('logo-awal.jpg', 240, 240);
-        $fotoKadesAwal = UploadedFile::fake()->image('kades-awal.jpg', 400, 500);
 
         $response = $this->actingAs($this->operator)->put('/panel/pengaturan/profil-desa', [
             'nama_desa' => 'Tamarenja Maju',
@@ -92,7 +88,6 @@ class PengaturanProfilSotkPpidAndBackupTest extends TestCase
             ],
             'tahun_anggaran_aktif' => 2027,
             'logo_desa' => $jpgLogo,
-            'foto_kepala_desa' => $fotoKadesAwal,
         ]);
 
         $response->assertRedirect();
@@ -112,20 +107,19 @@ class PengaturanProfilSotkPpidAndBackupTest extends TestCase
         $this->assertSame('88,40', $profil->resolvedIndikatorDesa()['sdgs']['goals'][7]['skor']);
         $this->assertCount(18, $profil->resolvedIndikatorDesa()['sdgs']['goals']);
         $this->assertSame(2027, $profil->tahun_anggaran_aktif);
+        $this->assertDatabaseHas('tahun_anggaran', [
+            'tahun' => 2027,
+            'is_aktif' => true,
+        ]);
 
         $firstLogoPath = $profil->logo_desa_path;
-        $firstFotoKadesPath = $profil->foto_kepala_desa_path;
 
         $this->assertNotNull($firstLogoPath);
         $this->assertStringEndsWith('.png', $firstLogoPath);
         Storage::disk('public')->assertExists($firstLogoPath);
 
-        $this->assertNotNull($firstFotoKadesPath);
-        Storage::disk('public')->assertExists($firstFotoKadesPath);
-
         // Unggah kedua menggunakan .webp -> wajib dikonversi ke .png dan menghapus berkas lama
         $webpLogo = UploadedFile::fake()->image('logo-baru.webp', 300, 300);
-        $fotoKadesBaru = UploadedFile::fake()->image('kades-baru.png', 500, 600);
 
         $this->actingAs($this->operator)->put('/panel/pengaturan/profil-desa', [
             'nama_desa' => 'Tamarenja',
@@ -139,7 +133,6 @@ class PengaturanProfilSotkPpidAndBackupTest extends TestCase
             'nama_sekdes' => 'Andi Saputra, S.AP.',
             'tahun_anggaran_aktif' => 2026,
             'logo_desa' => $webpLogo,
-            'foto_kepala_desa' => $fotoKadesBaru,
         ])->assertRedirect();
 
         $profil->refresh();
@@ -148,9 +141,6 @@ class PengaturanProfilSotkPpidAndBackupTest extends TestCase
 
         Storage::disk('public')->assertMissing($firstLogoPath);
         Storage::disk('public')->assertExists((string) $profil->logo_desa_path);
-
-        Storage::disk('public')->assertMissing($firstFotoKadesPath);
-        Storage::disk('public')->assertExists((string) $profil->foto_kepala_desa_path);
     }
 
     public function test_operator_can_crud_perangkat_desa_sotk_with_photo_cleanup(): void
@@ -236,6 +226,44 @@ class PengaturanProfilSotkPpidAndBackupTest extends TestCase
             ->assertRedirect();
 
         $this->assertDatabaseMissing('perangkat_desa', ['id' => $perangkat->id]);
+
+        // Proteksi shared-file: menghapus / mengganti foto 1 perangkat yang memakai path bersama
+        // TIDAK boleh menghapus berkas fisik selama masih direferensikan oleh perangkat lain
+        $sharedPath = 'sotk/shared-test-profile.jpeg';
+        Storage::disk('public')->put($sharedPath, 'fake-jpeg-bytes');
+        $p1 = PerangkatDesa::query()->create([
+            'nama_lengkap' => 'Perangkat Bersama 1',
+            'jabatan' => 'Kasi Pemerintahan',
+            'kelompok_sotk' => 'pelaksana_teknis',
+            'foto_path' => $sharedPath,
+            'urutan' => 20,
+            'is_aktif' => true,
+        ]);
+        $p2 = PerangkatDesa::query()->create([
+            'nama_lengkap' => 'Perangkat Bersama 2',
+            'jabatan' => 'Kasi Pelayanan',
+            'kelompok_sotk' => 'pelaksana_teknis',
+            'foto_path' => $sharedPath,
+            'urutan' => 21,
+            'is_aktif' => true,
+        ]);
+
+        // Hapus foto pada p1 -> berkas bersama wajib tetap ada karena masih dipakai p2
+        $this->actingAs($this->operator)->put("/panel/pengaturan/sotk/{$p1->id}", [
+            'nama_lengkap' => 'Perangkat Bersama 1',
+            'jabatan' => 'Kasi Pemerintahan',
+            'kelompok_sotk' => 'pelaksana_teknis',
+            'urutan' => 20,
+            'is_aktif' => true,
+            'hapus_foto' => true,
+        ])->assertRedirect();
+
+        $this->assertNull($p1->fresh()->foto_path);
+        Storage::disk('public')->assertExists($sharedPath);
+
+        // Setelah p2 juga dihapus (tidak ada lagi referensi) -> berkas ikut dibersihkan
+        $this->actingAs($this->operator)->delete("/panel/pengaturan/sotk/{$p2->id}")->assertRedirect();
+        Storage::disk('public')->assertMissing($sharedPath);
     }
 
     public function test_operator_can_crud_dokumen_ppid_and_validate_pdf_max_10mb_and_auto_calculate_size_kb(): void
@@ -309,65 +337,18 @@ class PengaturanProfilSotkPpidAndBackupTest extends TestCase
         Storage::disk('public')->assertExists($dokumen->file_pdf_path);
     }
 
-    public function test_pdo_sql_dumper_fallback_creates_valid_sql_backup_in_private_storage(): void
-    {
-        Storage::fake('private');
-
-        /** @var DatabaseBackupService $backupService */
-        $backupService = app(DatabaseBackupService::class);
-        $result = $backupService->createSqlBackup(forcePdoFallback: true);
-
-        $this->assertSame('pdo_fallback', $result['method']);
-        Storage::disk('private')->assertExists($result['path']);
-
-        $sqlContent = Storage::disk('private')->get($result['path']);
-        $this->assertStringContainsString('Pure PHP PDO SQL Dumper', $sqlContent);
-        $this->assertStringContainsString('CREATE TABLE', $sqlContent);
-        $this->assertStringContainsString('profil_desa', $sqlContent);
-        $this->assertStringContainsString('INSERT INTO `profil_desa`', $sqlContent);
-
-        // Uji unduh melalui controller terautentikasi
-        $response = $this->actingAs($this->operator)->get('/panel/pengaturan/backup/sql?force_pdo=1');
-        $response->assertOk();
-        $response->assertHeader('X-Backup-Method', 'pdo_fallback');
-    }
-
-    public function test_full_excel_backup_generates_exactly_8_sheets_in_private_storage(): void
-    {
-        Storage::fake('private');
-
-        $response = $this->actingAs($this->operator)->get('/panel/pengaturan/backup/excel');
-        $response->assertOk();
-
-        $files = Storage::disk('private')->files('backups');
-        $this->assertNotEmpty($files);
-
-        $excelRelativePath = collect($files)->first(fn (string $f) => str_ends_with($f, '.xlsx'));
-        $this->assertNotNull($excelRelativePath);
-
-        $fullPath = Storage::disk('private')->path($excelRelativePath);
-        $spreadsheet = IOFactory::load($fullPath);
-
-        $this->assertCount(8, $spreadsheet->getAllSheets());
-        $this->assertSame(
-            FullDatabaseBackupExport::SHEET_TITLES,
-            $spreadsheet->getSheetNames()
-        );
-    }
-
-    public function test_kepala_desa_receives_403_forbidden_on_all_pengaturan_and_backup_routes(): void
+    public function test_kepala_desa_receives_403_forbidden_on_all_pengaturan_routes(): void
     {
         $routes = [
             ['GET', '/panel/pengaturan/profil-desa'],
             ['PUT', '/panel/pengaturan/profil-desa'],
+            ['GET', '/panel/pengaturan/tahun-anggaran'],
+            ['POST', '/panel/pengaturan/tahun-anggaran'],
             ['GET', '/panel/pengaturan/sotk'],
             ['POST', '/panel/pengaturan/sotk'],
             ['GET', '/panel/pengaturan/ppid'],
             ['POST', '/panel/pengaturan/ppid'],
             ['GET', '/panel/pengaturan/pengguna'],
-            ['GET', '/panel/pengaturan/backup'],
-            ['GET', '/panel/pengaturan/backup/sql'],
-            ['GET', '/panel/pengaturan/backup/excel'],
         ];
 
         foreach ($routes as [$method, $uri]) {
@@ -375,5 +356,10 @@ class PengaturanProfilSotkPpidAndBackupTest extends TestCase
                 ->json($method, $uri)
                 ->assertForbidden();
         }
+
+        // Fitur Backup Data telah dihapus permanen -> harus mengembalikan 404 Not Found
+        $this->actingAs($this->operator)
+            ->get('/panel/pengaturan/backup')
+            ->assertNotFound();
     }
 }

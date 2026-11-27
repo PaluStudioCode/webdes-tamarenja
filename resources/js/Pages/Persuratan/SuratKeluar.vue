@@ -1,6 +1,6 @@
 <script setup>
-import { computed, onMounted, ref, watch } from 'vue';
-import { Head, Link, router, usePage } from '@inertiajs/vue3';
+import { computed, ref, watch } from 'vue';
+import { Head, router, usePage } from '@inertiajs/vue3';
 import {
     Ban,
     Plus,
@@ -16,6 +16,7 @@ import BaseButton from '@/Components/BaseButton.vue';
 import BaseModal from '@/Components/BaseModal.vue';
 import BuatSuratLoketModal from '@/Components/BuatSuratLoketModal.vue';
 import { useConfirm } from '@/Composables/useConfirm';
+import { usePermissions } from '@/Composables/usePermissions';
 
 const props = defineProps({
     tahun_surat: {
@@ -66,10 +67,9 @@ const props = defineProps({
 
 const page = usePage();
 const confirm = useConfirm();
+const { can } = usePermissions();
 
-const isOperator = computed(
-    () => page.props?.auth?.user?.role === 'operator',
-);
+const isOperator = computed(() => can('manage_persuratan'));
 
 const persuratanTabs = computed(() => [
     {

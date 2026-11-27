@@ -7,7 +7,6 @@ use App\Enums\StatusKependudukan;
 use App\Enums\StatusKesejahteraan;
 use App\Enums\StatusPesertaBansos;
 use App\Enums\UserRole;
-use App\Exports\BansosTemplateExport;
 use App\Models\KartuKeluarga;
 use App\Models\Penduduk;
 use App\Models\PenerimaBansos;
@@ -33,7 +32,7 @@ class BansosCrudExcelPemerataanAndPdfTest extends TestCase
         parent::setUp();
 
         $this->operator = User::factory()->create([
-            'role' => UserRole::Operator,
+            'role' => UserRole::OperatorPelayanan,
             'is_active' => true,
         ]);
 
@@ -648,5 +647,36 @@ class BansosCrudExcelPemerataanAndPdfTest extends TestCase
             'sudah terdaftar sebagai penerima',
             session('errors')->first('penduduk_id'),
         );
+    }
+
+    #[Test]
+    public function menolak_tahun_anggaran_tidak_terdaftar_di_master_periode_dan_opsi_tahun_filter_tanpa_tahun_depan_kosong(): void
+    {
+        $kk = KartuKeluarga::factory()->create(['dusun' => 'Dusun I']);
+        $warga = Penduduk::factory()->create([
+            'kartu_keluarga_id' => $kk->id,
+            'status_kependudukan' => StatusKependudukan::Aktif,
+            'status_kesejahteraan' => StatusKesejahteraan::DtsenDesil1,
+        ]);
+
+        // 1. Submit tahun anggaran 2030 yang tidak ada pada tabel master tahun_anggaran -> ditolak
+        $this->actingAs($this->operator)
+            ->post('/panel/sosial/bansos', [
+                'penduduk_id' => $warga->id,
+                'jenis_bantuan' => JenisBansos::BltDd->value,
+                'bentuk_nominal' => 'Rp 300.000 / Bulan',
+                'tahun_anggaran' => 2030,
+                'tahap_penyaluran' => 'Tahap I',
+            ])
+            ->assertSessionHasErrors('tahun_anggaran');
+
+        // 2. Halaman index hanya mengirim opsi_tahun dari master tahun_anggaran (tidak menyuntikkan TA+1 = 2027)
+        $response = $this->actingAs($this->operator)
+            ->get('/panel/sosial/bansos?tahun=2026');
+
+        $response->assertOk();
+        $opsiTahun = $response->viewData('page')['props']['opsi_tahun'];
+        $this->assertContains(2026, $opsiTahun);
+        $this->assertNotContains(2027, $opsiTahun);
     }
 }

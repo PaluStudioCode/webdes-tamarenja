@@ -10,6 +10,7 @@ use App\Models\ProfilDesa;
 use App\Models\ProyekPembangunan;
 use App\Services\PdfService;
 use App\Services\ProyekSyncService;
+use App\Services\TahunAnggaranService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response as HttpResponse;
@@ -115,30 +116,7 @@ class ProyekPembangunanController extends Controller
     }
 
     /**
-     * Halaman form tambah proyek pembangunan fisik (/panel/pembangunan/tambah).
-     */
-    public function create(Request $request): Response
-    {
-        $profilDesa = ProfilDesa::singleton();
-        $defaultTahun = (int) ($profilDesa?->tahun_anggaran_aktif ?? now()->year);
-        $tahunAnggaran = (int) ($request->input('tahun')
-            ?? ($request->hasSession() ? $request->session()->get('filter_tahun', $defaultTahun) : $defaultTahun));
-
-        return Inertia::render('Pembangunan/Form', [
-            'mode' => 'create',
-            'tahun_anggaran' => $tahunAnggaran,
-            'proyek' => null,
-            'daftar_dusun' => $profilDesa?->daftar_dusun ?? ['Dusun I', 'Dusun II', 'Dusun III'],
-            'opsi_sumber_dana' => $this->getSumberDanaOptions(),
-            'koordinat_default' => [
-                'latitude' => -0.5835,
-                'longitude' => 119.7932,
-            ],
-        ]);
-    }
-
-    /**
-     * Simpan proyek pembangunan fisik baru dan sinkronkan APBDes Bidang 2 Fisik.
+     * Simpan proyek pembangunan fisik baru.
      */
     public function store(SaveProyekPembangunanRequest $request): RedirectResponse
     {
@@ -161,27 +139,7 @@ class ProyekPembangunanController extends Controller
     }
 
     /**
-     * Halaman form edit proyek pembangunan fisik (/panel/pembangunan/{proyek}/edit).
-     */
-    public function edit(ProyekPembangunan $proyek): Response
-    {
-        $profilDesa = ProfilDesa::singleton();
-
-        return Inertia::render('Pembangunan/Form', [
-            'mode' => 'edit',
-            'tahun_anggaran' => (int) $proyek->tahun_anggaran,
-            'proyek' => $this->transformProyek($proyek),
-            'daftar_dusun' => $profilDesa?->daftar_dusun ?? ['Dusun I', 'Dusun II', 'Dusun III'],
-            'opsi_sumber_dana' => $this->getSumberDanaOptions(),
-            'koordinat_default' => [
-                'latitude' => $proyek->latitude !== null ? (float) $proyek->latitude : -0.5835,
-                'longitude' => $proyek->longitude !== null ? (float) $proyek->longitude : 119.7932,
-            ],
-        ]);
-    }
-
-    /**
-     * Perbarui proyek pembangunan fisik, sinkronkan APBDes Bidang 2, dan bersihkan foto lama.
+     * Perbarui proyek pembangunan fisik dan bersihkan foto lama.
      */
     public function update(SaveProyekPembangunanRequest $request, ProyekPembangunan $proyek): RedirectResponse
     {
@@ -192,8 +150,7 @@ class ProyekPembangunanController extends Controller
                 'foto_0' => $request->file('foto_0'),
                 'foto_50' => $request->file('foto_50'),
                 'foto_100' => $request->file('foto_100'),
-            ],
-            $request->user()?->id
+            ]
         );
 
         return redirect()
@@ -207,10 +164,10 @@ class ProyekPembangunanController extends Controller
     /**
      * Soft-delete proyek pembangunan fisik.
      */
-    public function destroy(Request $request, ProyekPembangunan $proyek): RedirectResponse
+    public function destroy(ProyekPembangunan $proyek): RedirectResponse
     {
         $nama = $proyek->nama_kegiatan;
-        $this->proyekSyncService->deleteProject($proyek, $request->user()?->id);
+        $this->proyekSyncService->deleteProject($proyek);
 
         return back()->with('notification', [
             'type' => 'success',
@@ -235,10 +192,12 @@ class ProyekPembangunanController extends Controller
             ->get();
 
         $logoBase64 = $this->resolveLogoBase64($profilDesa);
+        $periodeTahun = app(TahunAnggaranService::class)->resolvePeriodeLengkap($tahun);
         $filename = sprintf('Rekapitulasi_Proyek_Pembangunan_TA_%d.pdf', $tahun);
 
         $pdf = PdfService::createF4Pdf('pdf.proyek-rekap', [
             'tahun' => $tahun,
+            'periodeTahun' => $periodeTahun,
             'proyekList' => $proyekList,
             'profilDesa' => $profilDesa,
             'logoBase64' => $logoBase64,

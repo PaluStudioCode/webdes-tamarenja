@@ -13,6 +13,7 @@ import {
 import BaseModal from '@/Components/BaseModal.vue';
 import BaseButton from '@/Components/BaseButton.vue';
 import BaseCallout from '@/Components/BaseCallout.vue';
+import { usePermissions } from '@/Composables/usePermissions';
 
 const MAX_PHOTOS = 5;
 
@@ -59,10 +60,9 @@ const props = defineProps({
 const emit = defineEmits(['close']);
 
 const page = usePage();
+const { can } = usePermissions();
 const errors = computed(() => page.props?.errors || {});
-const isOperator = computed(
-    () => page.props?.auth?.user?.role === 'operator',
-);
+const isOperator = computed(() => can('manage_kegiatan'));
 
 const form = reactive({
     judul: '',

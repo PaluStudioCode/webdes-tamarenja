@@ -108,7 +108,6 @@ class ApbdesService
                     'kelompok' => $kelompokVal,
                     'kode_pos' => $row->kode_pos,
                     'nama_pos' => $row->nama_pos,
-                    'is_otomatis_modul_1' => (bool) $row->is_otomatis_modul_1,
                     'pagu_anggaran' => (int) $row->pagu_anggaran,
                     'realisasi_tahap_1' => (int) $row->realisasi_tahap_1,
                     'realisasi_tahap_2' => (int) $row->realisasi_tahap_2,
@@ -178,7 +177,7 @@ class ApbdesService
 
     /**
      * Perbarui 1 baris pos rincian APBDes secara langsung.
-     * Menolak jika dokumen terkunci atau jika baris adalah bidang_2_fisik (is_otomatis_modul_1 = true).
+     * Menolak jika dokumen terkunci.
      *
      * @param  array<string, mixed>  $values
      */
@@ -380,7 +379,6 @@ class ApbdesService
                     'kelompok' => $pos['kelompok'],
                     'kode_pos' => $pos['kode_pos'],
                     'nama_pos' => $pos['nama_pos'],
-                    'is_otomatis_modul_1' => (bool) $pos['is_otomatis_modul_1'],
                     'pagu_anggaran' => 0,
                     'realisasi_tahap_1' => 0,
                     'realisasi_tahap_2' => 0,
@@ -454,7 +452,7 @@ class ApbdesService
         // Kelompok pendapatan & pembiayaan_penerimaan: diizinkan melampaui pagu_anggaran (> 100%)
         if (in_array($kelompok, [KelompokPosApbdes::Belanja, KelompokPosApbdes::PembiayaanPengeluaran], true)) {
             if ($totalRealisasi > $pagu) {
-                $msg = "Akumulasi realisasi Tahap I s/d III pada pos \"{$row->nama_pos}\" (Rp " . number_format($totalRealisasi, 0, ',', '.') . ') tidak boleh melebihi Pagu Anggaran (Rp ' . number_format($pagu, 0, ',', '.') . ').';
+                $msg = "Akumulasi realisasi Tahap I s/d III pada pos \"{$row->nama_pos}\" (Rp ".number_format($totalRealisasi, 0, ',', '.').') tidak boleh melebihi Pagu Anggaran (Rp '.number_format($pagu, 0, ',', '.').').';
 
                 throw ValidationException::withMessages([
                     "rincian.{$row->kode_pos}" => $msg,

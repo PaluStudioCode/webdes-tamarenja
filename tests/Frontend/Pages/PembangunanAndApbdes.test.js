@@ -2,16 +2,11 @@ import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { mount } from '@vue/test-utils';
 import { router, usePage } from '@inertiajs/vue3';
 import LeafletMapPicker from '@/Components/LeafletMapPicker.vue';
-import ApbdesBannerCanvas from '@/Components/ApbdesBannerCanvas.vue';
 import ApbdesIndex from '@/Pages/Apbdes/Index.vue';
 import PembangunanIndex from '@/Pages/Pembangunan/Index.vue';
 import ProyekModal from '@/Components/ProyekModal.vue';
 import ProyekDetailModal from '@/Components/ProyekDetailModal.vue';
 import { useConfirm } from '@/Composables/useConfirm';
-
-vi.mock('html-to-image', () => ({
-    toPng: vi.fn(() => Promise.resolve('data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=')),
-}));
 
 // Stub komponen Bar vue-chartjs agar ringan di JSDOM
 vi.mock('vue-chartjs', () => ({
@@ -28,7 +23,6 @@ const sampleRincian = [
         kode_pos: 'pendapatan_dds',
         nama_pos: 'Dana Desa (DDS)',
         kelompok: 'pendapatan',
-        is_otomatis_modul_1: false,
         pagu_anggaran: 800000000,
         realisasi_tahap_1: 400000000,
         realisasi_tahap_2: 200000000,
@@ -43,7 +37,6 @@ const sampleRincian = [
         kode_pos: 'bidang_1_pemerintahan',
         nama_pos: 'Bidang 1: Penyelenggaraan Pemerintahan Desa',
         kelompok: 'belanja',
-        is_otomatis_modul_1: false,
         pagu_anggaran: 350000000,
         realisasi_tahap_1: 150000000,
         realisasi_tahap_2: 100000000,
@@ -58,7 +51,6 @@ const sampleRincian = [
         kode_pos: 'bidang_2_fisik',
         nama_pos: 'Bidang 2: Pelaksanaan Pembangunan Desa (Komponen Proyek Fisik)',
         kelompok: 'belanja',
-        is_otomatis_modul_1: true,
         pagu_anggaran: 450000000,
         realisasi_tahap_1: 300000000,
         realisasi_tahap_2: 0,
@@ -89,12 +81,27 @@ describe('Sub-Fase 6.3: Komponen Peta, Baliho APBDes, Pembangunan & APBDes Pages
         const page = usePage();
         page.props.auth = {
             user: {
-                id: 1,
-                name: 'Operator Desa',
-                role: 'operator',
+                id: 3,
+                name: 'Kaur Keuangan & Pembangunan',
+                role: 'kaur_keuangan',
             },
         };
         page.props.filter_tahun = 2026;
+        page.props.available_tahun = [2026, 2025];
+        page.props.tahun_anggaran_list = [
+            {
+                id: 1,
+                tahun: 2026,
+                periode_label: '1 Jan – 31 Des 2026',
+                is_aktif: true,
+            },
+            {
+                id: 2,
+                tahun: 2025,
+                periode_label: '1 Jan – 31 Des 2025',
+                is_aktif: false,
+            },
+        ];
     });
 
     it('LeafletMapPicker menyinkronkan props dan emits latitude & longitude dua arah', async () => {
@@ -126,38 +133,6 @@ describe('Sub-Fase 6.3: Komponen Peta, Baliho APBDes, Pembangunan & APBDes Pages
 
         expect(latEvents[latEvents.length - 1]).toEqual([-0.584445]);
         expect(lngEvents[lngEvents.length - 1]).toEqual([119.795555]);
-    });
-
-    it('ApbdesBannerCanvas merender dimensi tetap 1920x1080 px dan mengekspor PNG via html-to-image pixelRatio 2', async () => {
-        const { toPng } = await import('html-to-image');
-
-        const wrapper = mount(ApbdesBannerCanvas, {
-            props: {
-                dokumen: {
-                    id: 1,
-                    tahun_anggaran: 2026,
-                    jenis_dokumen: 'murni',
-                    nomor_perdes: 'Perdes No 02/2026',
-                    rincian: sampleRincian,
-                },
-                ringkasan: sampleSummary,
-            },
-        });
-
-        const canvasEl = wrapper.find('[data-testid="apbdes-banner-canvas"]');
-        expect(canvasEl.exists()).toBe(true);
-        expect(canvasEl.attributes('style')).toContain('width: 1920px');
-        expect(canvasEl.attributes('style')).toContain('height: 1080px');
-        expect(canvasEl.text()).toContain('INFOGRAFIS APBDes DESA Tamarenja TAHUN ANGGARAN 2026');
-
-        await wrapper.find('[data-testid="download-apbdes-banner-btn"]').trigger('click');
-
-        expect(toPng).toHaveBeenCalledTimes(1);
-        expect(toPng.mock.calls[0][1]).toMatchObject({
-            width: 1920,
-            height: 1080,
-            pixelRatio: 2,
-        });
     });
 
     it('Apbdes/Index menampilkan baris bidang_2_fisik secara read-only dan mengunci dokumen Murni saat Perubahan ada', async () => {
@@ -395,6 +370,60 @@ describe('Sub-Fase 6.3: Komponen Peta, Baliho APBDes, Pembangunan & APBDes Pages
         expect(wrapper.find('[data-testid="error-pos-bidang_1_pemerintahan"]').exists()).toBe(false);
     });
 
+    it('Apbdes/Index menampilkan empty-state periode jelas saat tahun terpilih belum punya dokumen APBDes (cegah auto-create Rp 0)', async () => {
+        const postSpy = vi.spyOn(router, 'post').mockImplementation(() => {});
+
+        const wrapperOperator = mount(ApbdesIndex, {
+            props: {
+                tahun_anggaran: 2027,
+                periode_tahun: {
+                    tahun: 2027,
+                    periode_label: '1 Jan – 31 Des 2027',
+                    periode_lengkap: '1 Januari 2027 s/d 31 Desember 2027',
+                },
+                has_dokumen: false,
+                dokumen_aktif: null,
+                dokumen_murni: null,
+                dokumen_perubahan: null,
+                has_perubahan: false,
+                ringkasan: sampleSummary,
+                perbandingan_lintas_tahun: [],
+            },
+        });
+
+        expect(wrapperOperator.find('[data-testid="apbdes-empty-state"]').exists()).toBe(true);
+        expect(wrapperOperator.text()).toContain('Dokumen APBDes TA 2027 Belum Disiapkan');
+        expect(wrapperOperator.text()).toContain('1 Januari 2027 s/d 31 Desember 2027');
+        expect(wrapperOperator.find('[data-testid="btn-cetak-pdf-apbdes"]').exists()).toBe(false);
+        expect(wrapperOperator.find('[data-testid="btn-buat-perubahan"]').exists()).toBe(false);
+
+        await wrapperOperator.get('[data-testid="btn-init-apbdes-murni"]').trigger('click');
+        expect(postSpy).toHaveBeenCalledWith(
+            '/panel/apbdes',
+            { tahun_anggaran: 2027, jenis_dokumen: 'murni' },
+            expect.objectContaining({ preserveScroll: true }),
+        );
+
+        // Kepala Desa melihat empty-state read-only tanpa tombol inisialisasi
+        usePage().props.auth = {
+            user: { id: 2, name: 'Kepala Desa', role: 'kepala_desa' },
+        };
+        const wrapperKades = mount(ApbdesIndex, {
+            props: {
+                tahun_anggaran: 2027,
+                has_dokumen: false,
+                dokumen_aktif: null,
+                dokumen_murni: null,
+                dokumen_perubahan: null,
+                has_perubahan: false,
+                ringkasan: sampleSummary,
+                perbandingan_lintas_tahun: [],
+            },
+        });
+        expect(wrapperKades.find('[data-testid="apbdes-empty-state"]').exists()).toBe(true);
+        expect(wrapperKades.find('[data-testid="btn-init-apbdes-murni"]').exists()).toBe(false);
+    });
+
     it('Pembangunan/Index dan Apbdes/Index menyembunyikan aksi edit/hapus bagi kepala_desa serta membuka drawer foto & konfirmasi hapus bagi operator', async () => {
         const sampleProjects = [
             {
@@ -484,9 +513,9 @@ describe('Sub-Fase 6.3: Komponen Peta, Baliho APBDes, Pembangunan & APBDes Pages
     it('ProyekModal merender form modal tambah proyek, mendukung input identitas, dan memicu penutupan saat dibatalkan', async () => {
         usePage().props.auth = {
             user: {
-                id: 1,
-                name: 'Operator Desa',
-                role: 'operator',
+                id: 3,
+                name: 'Kaur Keuangan & Pembangunan',
+                role: 'kaur_keuangan',
             },
         };
 
@@ -502,10 +531,15 @@ describe('Sub-Fase 6.3: Komponen Peta, Baliho APBDes, Pembangunan & APBDes Pages
             },
         });
 
-        // 1. Memastikan judul dan field modal tampil
+        // 1. Memastikan judul dan field modal tampil (termasuk dropdown Tahun Anggaran dari master periode)
         expect(wrapper.text()).toContain('Tambah Proyek Pembangunan Fisik');
         expect(wrapper.find('[data-testid="input-nama-kegiatan-modal"]').exists()).toBe(true);
-        expect(wrapper.find('[data-testid="input-tahun-anggaran-modal"]').exists()).toBe(true);
+        const selectTahunProyek = wrapper.find('[data-testid="input-tahun-anggaran-modal"]');
+        expect(selectTahunProyek.exists()).toBe(true);
+        expect(selectTahunProyek.element.tagName).toBe('SELECT');
+        expect(selectTahunProyek.text()).toContain('TA 2026 (1 Jan – 31 Des 2026) • Aktif');
+        expect(selectTahunProyek.text()).toContain('TA 2025 (1 Jan – 31 Des 2025)');
+        expect(wrapper.find('[data-testid="link-kelola-tahun-proyek"]').exists()).toBe(false);
         expect(wrapper.find('[data-testid="select-sumber-dana-modal"]').exists()).toBe(true);
         expect(wrapper.find('[data-testid="btn-submit-proyek-modal"]').exists()).toBe(true);
 

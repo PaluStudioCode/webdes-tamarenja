@@ -46,21 +46,21 @@ class PdfService
             if (Storage::disk('public')->exists($relativePath)) {
                 $bytes = Storage::disk('public')->get($relativePath);
                 if (! empty($bytes)) {
-                    return 'data:image/png;base64,' . base64_encode($bytes);
+                    return 'data:image/png;base64,'.base64_encode($bytes);
                 }
             }
         }
 
         $fallbackFiles = [
-            storage_path('app/public/' . self::DEFAULT_GARUDA_LOGO_PATH),
-            base_path('database/seeders/assets/' . self::DEFAULT_GARUDA_LOGO_PATH),
+            storage_path('app/public/'.self::DEFAULT_GARUDA_LOGO_PATH),
+            base_path('database/seeders/assets/'.self::DEFAULT_GARUDA_LOGO_PATH),
         ];
 
         foreach ($fallbackFiles as $filePath) {
             if (is_file($filePath) && is_readable($filePath)) {
                 $bytes = @file_get_contents($filePath);
                 if ($bytes !== false && $bytes !== '') {
-                    return 'data:image/png;base64,' . base64_encode($bytes);
+                    return 'data:image/png;base64,'.base64_encode($bytes);
                 }
             }
         }
@@ -71,10 +71,7 @@ class PdfService
     /**
      * Buat wrapper PDF DomPDF dari HTML/View dengan kertas F4.
      *
-     * @param string $view
-     * @param array $data
-     * @param string $orientation 'portrait'|'landscape'
-     * @return DomPdfWrapper
+     * @param  string  $orientation  'portrait'|'landscape'
      */
     public static function createF4Pdf(string $view, array $data = [], string $orientation = 'portrait'): DomPdfWrapper
     {
@@ -90,25 +87,11 @@ class PdfService
     /**
      * Buat wrapper PDF DomPDF langsung dari string HTML dengan kertas F4.
      *
-     * @param string $html
-     * @param string $orientation 'portrait'|'landscape'
-     * @return DomPdfWrapper
+     * @param  string  $orientation  'portrait'|'landscape'
      */
     public static function createF4FromHtml(string $html, string $orientation = 'portrait'): DomPdfWrapper
     {
         return Pdf::loadHTML($html)
             ->setPaper(self::f4Paper(), $orientation);
-    }
-
-    /**
-     * Terapkan ukuran F4 pada wrapper DomPDF yang sudah ada.
-     *
-     * @param DomPdfWrapper $pdf
-     * @param string $orientation
-     * @return DomPdfWrapper
-     */
-    public static function setF4(DomPdfWrapper $pdf, string $orientation = 'portrait'): DomPdfWrapper
-    {
-        return $pdf->setPaper(self::f4Paper(), $orientation);
     }
 }

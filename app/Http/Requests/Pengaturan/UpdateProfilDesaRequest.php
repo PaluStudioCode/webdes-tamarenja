@@ -85,15 +85,8 @@ class UpdateProfilDesaRequest extends FormRequest
             'indikator_desa.sdgs.goals.*.nomor' => ['nullable', 'integer', 'between:1,18'],
             'indikator_desa.sdgs.goals.*.judul' => ['nullable', 'string', 'max:150'],
             'indikator_desa.sdgs.goals.*.skor' => ['nullable', 'string', 'max:30'],
-            'tahun_anggaran_aktif' => ['required', 'integer', 'between:2020,2100'],
+            'tahun_anggaran_aktif' => ['required', 'integer', 'between:2000,2100'],
             'logo_desa' => [
-                'nullable',
-                'file',
-                'mimes:jpg,jpeg,png,webp',
-                'mimetypes:image/jpeg,image/png,image/webp',
-                'max:3072',
-            ],
-            'foto_kepala_desa' => [
                 'nullable',
                 'file',
                 'mimes:jpg,jpeg,png,webp',
@@ -122,13 +115,10 @@ class UpdateProfilDesaRequest extends FormRequest
             'nama_kepala_desa.required' => 'Nama lengkap Kepala Desa aktif wajib diisi.',
             'nama_sekdes.required' => 'Nama lengkap Sekretaris Desa aktif wajib diisi.',
             'tahun_anggaran_aktif.required' => 'Tahun anggaran aktif default wajib diisi.',
-            'tahun_anggaran_aktif.between' => 'Tahun anggaran aktif harus berada di antara tahun 2020 hingga 2100.',
+            'tahun_anggaran_aktif.between' => 'Tahun anggaran aktif harus berada di antara tahun 2000 hingga 2100.',
             'logo_desa.mimes' => 'Logo desa wajib berformat gambar JPG, JPEG, PNG, atau WEBP.',
             'logo_desa.mimetypes' => 'Logo desa wajib berupa berkas gambar yang valid (JPG/PNG/WEBP).',
             'logo_desa.max' => 'Ukuran berkas Logo Desa maksimal 3 MB.',
-            'foto_kepala_desa.mimes' => 'Foto Kepala Desa wajib berformat gambar JPG, JPEG, PNG, atau WEBP.',
-            'foto_kepala_desa.mimetypes' => 'Foto Kepala Desa wajib berupa berkas gambar yang valid (JPG/PNG/WEBP).',
-            'foto_kepala_desa.max' => 'Ukuran berkas Foto Kepala Desa maksimal 3 MB.',
         ];
     }
 }

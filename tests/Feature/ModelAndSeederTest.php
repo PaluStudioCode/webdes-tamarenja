@@ -2,8 +2,6 @@
 
 namespace Tests\Feature;
 
-use App\Enums\JenisDokumenApbdes;
-use App\Enums\KelompokPosApbdes;
 use App\Enums\StatusKependudukan;
 use App\Enums\StatusKesejahteraan;
 use App\Enums\StatusPesertaBansos;
@@ -24,11 +22,14 @@ use App\Models\ProfilDesa;
 use App\Models\ProyekPembangunan;
 use App\Models\SuratKeluar;
 use App\Models\SuratMasuk;
+use App\Models\TahunAnggaran;
 use App\Models\User;
 use App\Support\ApbdesPosCatalog;
 use Database\Seeders\DatabaseSeeder;
 use Database\Seeders\EssentialDesaSeeder;
+use Database\Seeders\MasterDesaSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class ModelAndSeederTest extends TestCase
@@ -57,32 +58,46 @@ class ModelAndSeederTest extends TestCase
             'penyertaan_modal',
         ], ApbdesPosCatalog::codes());
 
-        $otomatis = array_values(array_filter($katalog, fn (array $p) => ($p['is_otomatis_modul_1'] ?? false) === true));
-        // Pasca pembaruan Modul Pembangunan mandiri, seluruh pos diinput mandiri tanpa kunci otomatis modul 1
-        $this->assertCount(0, $otomatis);
+        foreach ($katalog as $pos) {
+            $this->assertArrayNotHasKey('is_otomatis_modul_1', $pos);
+        }
     }
 
-    public function test_essential_desa_seeder_is_idempotent_on_repeated_runs(): void
+    public function test_master_desa_seeder_is_idempotent_and_seeds_only_four_master_entities(): void
     {
-        // Jalankan 3 kali berturut-turut (termasuk via DatabaseSeeder di env testing)
+        Storage::fake('public');
+
+        // Jalankan 3 kali berturut-turut (via DatabaseSeeder, MasterDesaSeeder, dan alias EssentialDesaSeeder)
         $this->seed(DatabaseSeeder::class);
-        $this->seed(EssentialDesaSeeder::class);
+        $this->seed(MasterDesaSeeder::class);
         $this->seed(EssentialDesaSeeder::class);
 
-        $this->assertSame(2, User::count());
+        // 1. Tepat 4 akun peran resmi RBAC
+        $this->assertSame(4, User::count());
 
-        $operator = User::where('email', 'operator@desa.id')->firstOrFail();
+        $sekdes = User::where('email', 'sekdes@desa.id')->firstOrFail();
+        $keuangan = User::where('email', 'keuangan@desa.id')->firstOrFail();
+        $pelayanan = User::where('email', 'pelayanan@desa.id')->firstOrFail();
         $kades = User::where('email', 'kades@desa.id')->firstOrFail();
 
-        $this->assertSame(UserRole::Operator, $operator->role);
-        $this->assertTrue($operator->isOperator());
-        $this->assertFalse($operator->isKepalaDesa());
-        $this->assertTrue($operator->is_active);
+        $this->assertSame(UserRole::Sekdes, $sekdes->role);
+        $this->assertTrue($sekdes->isSekdes());
+        $this->assertFalse($sekdes->isKepalaDesa());
+        $this->assertTrue($sekdes->is_active);
+
+        $this->assertSame(UserRole::KaurKeuangan, $keuangan->role);
+        $this->assertTrue($keuangan->isKaurKeuangan());
+        $this->assertTrue($keuangan->is_active);
+
+        $this->assertSame(UserRole::OperatorPelayanan, $pelayanan->role);
+        $this->assertTrue($pelayanan->isOperatorPelayanan());
+        $this->assertTrue($pelayanan->is_active);
 
         $this->assertSame(UserRole::KepalaDesa, $kades->role);
         $this->assertTrue($kades->isKepalaDesa());
         $this->assertTrue($kades->is_active);
 
+        // 2. Profil & Kop Desa beserta logo
         $this->assertSame(1, ProfilDesa::count());
         $profil = ProfilDesa::singleton();
         $this->assertNotNull($profil);
@@ -91,26 +106,36 @@ class ModelAndSeederTest extends TestCase
         $this->assertIsArray($profil->misi);
         $this->assertNotEmpty($profil->misi);
         $this->assertSame('DS-TMR', $profil->kode_desa_surat);
+        Storage::disk('public')->assertExists((string) $profil->logo_desa_path);
 
-        $this->assertSame(1, Apbdes::count());
-        $apbdes = Apbdes::aktif()->tahun($profil->tahun_anggaran_aktif)->firstOrFail();
-        $this->assertSame(JenisDokumenApbdes::Murni, $apbdes->jenis_dokumen);
-        $this->assertFalse($apbdes->is_terkunci);
+        // 3. Master Periode Tahun Anggaran aktif
+        $this->assertSame(1, TahunAnggaran::count());
+        $tahunAktif = TahunAnggaran::query()->where('tahun', $profil->tahun_anggaran_aktif)->firstOrFail();
+        $this->assertTrue($tahunAktif->is_aktif);
 
-        $this->assertSame(14, ApbdesRincian::count());
-        $this->assertCount(14, $apbdes->rincian);
+        // 4. SOTK 13 Perangkat Desa & BPD berfoto seragam
+        $this->assertSame(13, PerangkatDesa::count());
+        Storage::disk('public')->assertExists('sotk/profile.jpeg');
+        foreach (PerangkatDesa::all() as $perangkat) {
+            $this->assertSame('sotk/profile.jpeg', $perangkat->foto_path);
+        }
 
-        $posFisik = $apbdes->rincian->firstWhere('kode_pos', 'bidang_2_fisik');
-        $this->assertNotNull($posFisik);
-        $this->assertSame(KelompokPosApbdes::Belanja, $posFisik->kelompok);
-        $this->assertFalse($posFisik->is_otomatis_modul_1);
-        $this->assertSame(0, $posFisik->pagu_anggaran);
-        $this->assertSame(0, $posFisik->total_realisasi);
+        // 5. Pastikan tidak ada data transaksional / APBDes Rp 0 yang dibuat otomatis
+        $this->assertSame(0, Apbdes::count());
+        $this->assertSame(0, ApbdesRincian::count());
+        $this->assertSame(0, KartuKeluarga::count());
+        $this->assertSame(0, Penduduk::count());
+        $this->assertSame(0, ProyekPembangunan::count());
+        $this->assertSame(0, SuratKeluar::count());
+        $this->assertSame(0, SuratMasuk::count());
+        $this->assertSame(0, PenerimaBansos::count());
+        $this->assertSame(0, KegiatanDesa::count());
+        $this->assertSame(0, DokumenPpid::count());
     }
 
     public function test_all_eloquent_models_factories_relations_soft_deletes_and_scopes(): void
     {
-        $operator = User::factory()->operator()->create();
+        $operator = User::factory()->sekdes()->create();
 
         // Kependudukan: KK + Penduduk berbagai state & scopes
         $kkAktif = KartuKeluarga::factory()->create();

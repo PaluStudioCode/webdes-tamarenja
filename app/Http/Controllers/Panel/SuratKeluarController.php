@@ -13,11 +13,11 @@ use App\Services\BansosKkHistoryService;
 use App\Services\PdfService;
 use App\Services\PhoneNormalizerService;
 use App\Services\SuratKeluarService;
+use App\Services\TahunAnggaranService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response as HttpResponse;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -329,10 +329,12 @@ class SuratKeluarController extends Controller
             ->get();
 
         $logoBase64 = $this->resolveLogoBase64($profilDesa);
+        $periodeTahun = app(TahunAnggaranService::class)->resolvePeriodeLengkap($tahun);
         $filename = sprintf('Buku_Agenda_Surat_Keluar_TA_%d.pdf', $tahun);
 
         $pdf = PdfService::createF4Pdf('pdf.agenda-surat-keluar', [
             'tahun' => $tahun,
+            'periodeTahun' => $periodeTahun,
             'suratList' => $suratList,
             'profilDesa' => $profilDesa,
             'logoBase64' => $logoBase64,
@@ -423,13 +425,13 @@ class SuratKeluarController extends Controller
         return [
             [
                 'value' => 'kepala_desa',
-                'label' => 'Kepala Desa (' . ($profilDesa?->nama_kepala_desa ?? 'Kepala Desa') . ')',
+                'label' => 'Kepala Desa ('.($profilDesa?->nama_kepala_desa ?? 'Kepala Desa').')',
                 'nama' => (string) ($profilDesa?->nama_kepala_desa ?? 'Kepala Desa'),
                 'jabatan' => 'Kepala Desa',
             ],
             [
                 'value' => 'sekdes_an',
-                'label' => 'a.n. Kepala Desa - Sekretaris Desa (' . ($profilDesa?->nama_sekdes ?? 'Sekretaris Desa') . ')',
+                'label' => 'a.n. Kepala Desa - Sekretaris Desa ('.($profilDesa?->nama_sekdes ?? 'Sekretaris Desa').')',
                 'nama' => (string) ($profilDesa?->nama_sekdes ?? 'Sekretaris Desa'),
                 'jabatan' => 'a.n. Kepala Desa - Sekretaris Desa',
             ],

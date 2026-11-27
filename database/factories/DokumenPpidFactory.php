@@ -18,7 +18,7 @@ class DokumenPpidFactory extends Factory
         $tahun = (int) date('Y');
 
         return [
-            'judul_dokumen' => 'Peraturan Desa Nomor ' . fake()->numberBetween(1, 10) . ' Tahun ' . $tahun,
+            'judul_dokumen' => 'Peraturan Desa Nomor '.fake()->numberBetween(1, 10).' Tahun '.$tahun,
             'kategori' => fake()->randomElement([
                 'perdes_apbdes',
                 'lpj',

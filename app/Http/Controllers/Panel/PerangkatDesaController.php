@@ -196,7 +196,9 @@ class PerangkatDesaController extends Controller
         });
 
         if (($newFotoPath !== null && $oldFotoPath && $oldFotoPath !== $newFotoPath) || ($shouldRemoveFoto && $oldFotoPath)) {
-            $this->imageUploadService->deleteIfExists($oldFotoPath, 'public');
+            if (! $this->isFotoPathStillReferenced($oldFotoPath)) {
+                $this->imageUploadService->deleteIfExists($oldFotoPath, 'public');
+            }
         }
 
         return back()->with('notification', [
@@ -237,7 +239,7 @@ class PerangkatDesaController extends Controller
 
         $perangkatDesa->delete();
 
-        if ($fotoPath) {
+        if ($fotoPath && ! $this->isFotoPathStillReferenced($fotoPath)) {
             $this->imageUploadService->deleteIfExists($fotoPath, 'public');
         }
 
@@ -245,5 +247,10 @@ class PerangkatDesaController extends Controller
             'type' => 'success',
             'message' => "Data perangkat SOTK {$nama} berhasil dihapus.",
         ]);
+    }
+
+    private function isFotoPathStillReferenced(string $path): bool
+    {
+        return PerangkatDesa::query()->where('foto_path', $path)->exists();
     }
 }

@@ -3,7 +3,6 @@
 namespace App\Http\Controllers\Publik;
 
 use App\Enums\KategoriKegiatan;
-use App\Enums\StatusKependudukan;
 use App\Enums\StatusProyek;
 use App\Enums\SumberDanaProyek;
 use App\Http\Controllers\Controller;
@@ -17,7 +16,7 @@ use App\Models\PerangkatDesa;
 use App\Models\ProfilDesa;
 use App\Models\ProyekPembangunan;
 use App\Services\PdfService;
-use Carbon\Carbon;
+use App\Services\TahunAnggaranService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response as HttpResponse;
@@ -124,9 +123,6 @@ class PortalPublikController extends Controller
             'sambutan' => [
                 'nama_kepala_desa' => $profil?->nama_kepala_desa ?? 'Kepala Desa Tamarenja',
                 'sambutan_kepala_desa' => $profil?->sambutan_kepala_desa ?? 'Selamat datang di Portal Resmi Pemerintah Desa Tamarenja.',
-                'foto_kepala_desa_url' => $profil?->foto_kepala_desa_path
-                    ? Storage::disk('public')->url($profil->foto_kepala_desa_path)
-                    : null,
             ],
             'profil' => [
                 'nama_desa' => $profil?->nama_desa ?? 'Tamarenja',
@@ -206,14 +202,16 @@ class PortalPublikController extends Controller
         if ($profilDesa && ! empty($profilDesa->logo_desa_path) && Storage::disk('public')->exists($profilDesa->logo_desa_path)) {
             $bytes = Storage::disk('public')->get($profilDesa->logo_desa_path);
             if ($bytes) {
-                $logoBase64 = 'data:image/png;base64,' . base64_encode($bytes);
+                $logoBase64 = 'data:image/png;base64,'.base64_encode($bytes);
             }
         }
 
+        $periodeTahun = app(TahunAnggaranService::class)->resolvePeriodeLengkap($tahun);
         $filename = sprintf('Rekapitulasi_Proyek_Pembangunan_TA_%d.pdf', $tahun);
 
         $pdf = PdfService::createF4Pdf('pdf.proyek-rekap', [
             'tahun' => $tahun,
+            'periodeTahun' => $periodeTahun,
             'proyekList' => $proyekList,
             'profilDesa' => $profilDesa,
             'logoBase64' => $logoBase64,
@@ -380,7 +378,7 @@ class PortalPublikController extends Controller
 
         $dokumenPpid->increment('jumlah_unduhan');
 
-        $safeName = Str::slug($dokumenPpid->judul_dokumen ?: 'dokumen-ppid') . '.pdf';
+        $safeName = Str::slug($dokumenPpid->judul_dokumen ?: 'dokumen-ppid').'.pdf';
 
         if ($dokumenPpid->file_pdf_path && Storage::disk('public')->exists($dokumenPpid->file_pdf_path)) {
             return Storage::disk('public')->download($dokumenPpid->file_pdf_path, $safeName, [
@@ -390,7 +388,7 @@ class PortalPublikController extends Controller
 
         return response('%PDF-1.4 Dokumen Resmi PPID Pemerintah Desa', 200, [
             'Content-Type' => 'application/pdf',
-            'Content-Disposition' => 'attachment; filename="' . $safeName . '"',
+            'Content-Disposition' => 'attachment; filename="'.$safeName.'"',
         ]);
     }
 

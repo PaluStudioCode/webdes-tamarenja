@@ -4,10 +4,10 @@ namespace App\Http\Middleware;
 
 use App\Enums\StatusSuratKeluar;
 use App\Enums\UserRole;
-use App\Models\Apbdes;
 use App\Models\ProfilDesa;
-use App\Models\ProyekPembangunan;
 use App\Models\SuratKeluar;
+use App\Models\TahunAnggaran;
+use App\Services\TahunAnggaranService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Middleware;
@@ -39,6 +39,9 @@ class HandleInertiaRequests extends Middleware
         $user = $request->user();
         $profilDesa = $this->resolveProfilDesa();
         $tahunAktif = (int) ($profilDesa?->tahun_anggaran_aktif ?? now()->year);
+        $sessionTahun = $request->hasSession()
+            ? (int) $request->session()->get('filter_tahun', $tahunAktif)
+            : $tahunAktif;
 
         return [
             ...parent::share($request),
@@ -50,8 +53,8 @@ class HandleInertiaRequests extends Middleware
                     'role' => $user->role instanceof UserRole ? $user->role->value : (string) $user->role,
                     'role_label' => $user->role instanceof UserRole ? $user->role->label() : (string) $user->role,
                     'is_active' => (bool) $user->is_active,
-                    'email_verified_at' => $user->email_verified_at,
                 ] : null,
+                'permissions' => $user ? $user->permissions() : [],
             ],
             'profil_desa' => $profilDesa ? [
                 'nama_desa' => $profilDesa->nama_desa,
@@ -72,7 +75,9 @@ class HandleInertiaRequests extends Middleware
                 'tahun_anggaran_aktif' => $tahunAktif,
                 'daftar_dusun' => $profilDesa->daftar_dusun ?? [],
             ] : null,
-            'antrean_surat_count' => fn (): int => $user ? $this->resolveAntreanSuratCount() : 0,
+            'antrean_surat_count' => fn (): int => ($user && $user->hasPermission('view_persuratan'))
+                ? $this->resolveAntreanSuratCount()
+                : 0,
             'flash' => [
                 'notification' => fn () => $request->hasSession()
                     ? $request->session()->get('notification')
@@ -87,12 +92,14 @@ class HandleInertiaRequests extends Middleware
                     ? $request->session()->get('kepala_keluarga_reminder')
                     : null,
             ],
-            'filter_tahun' => fn (): int => $request->hasSession()
-                ? (int) $request->session()->get('filter_tahun', $tahunAktif)
-                : $tahunAktif,
+            'filter_tahun' => fn (): int => $sessionTahun,
+            'filter_tahun_detail' => fn (): array => $this->resolveFilterTahunDetail($sessionTahun),
             'available_tahun' => fn (): array => $user
                 ? $this->resolveAvailableTahun($tahunAktif)
                 : [$tahunAktif],
+            'tahun_anggaran_list' => fn (): array => $user
+                ? $this->resolveTahunAnggaranList($tahunAktif)
+                : [],
         ];
     }
 
@@ -117,38 +124,63 @@ class HandleInertiaRequests extends Middleware
     }
 
     /**
+     * Daftar angka tahun terdaftar pada master `tahun_anggaran` (tanpa menyuntikkan TA+1 kosong).
+     *
      * @return list<int>
      */
     private function resolveAvailableTahun(int $tahunAktif): array
     {
         try {
-            $apbdesYears = Apbdes::query()
-                ->select('tahun_anggaran')
-                ->distinct()
-                ->pluck('tahun_anggaran')
-                ->map(fn ($yr) => (int) $yr)
-                ->all();
-
-            $proyekYears = ProyekPembangunan::query()
-                ->select('tahun_anggaran')
-                ->distinct()
-                ->pluck('tahun_anggaran')
-                ->map(fn ($yr) => (int) $yr)
-                ->all();
-
-            $years = array_unique([
-                $tahunAktif + 1,
-                $tahunAktif,
-                $tahunAktif - 1,
-                ...$apbdesYears,
-                ...$proyekYears,
-            ]);
-
-            rsort($years);
-
-            return array_values($years);
+            return app(TahunAnggaranService::class)->availableYears($tahunAktif);
         } catch (\Throwable) {
-            return [$tahunAktif + 1, $tahunAktif, $tahunAktif - 1];
+            return [$tahunAktif];
+        }
+    }
+
+    /**
+     * Daftar lengkap periode Tahun Anggaran untuk Topbar dan Pengaturan.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function resolveTahunAnggaranList(int $tahunAktif): array
+    {
+        try {
+            $service = app(TahunAnggaranService::class);
+            $rows = $service->allOrdered();
+
+            if ($rows->isEmpty()) {
+                return [$service->resolveDetailForYear($tahunAktif)];
+            }
+
+            return $rows
+                ->map(fn (TahunAnggaran $row): array => $service->toFrontendArray($row))
+                ->values()
+                ->all();
+        } catch (\Throwable) {
+            return [];
+        }
+    }
+
+    /**
+     * Detail periode tanggal (mulai–selesai) untuk tahun sesi terpilih.
+     *
+     * @return array<string, mixed>
+     */
+    private function resolveFilterTahunDetail(int $tahun): array
+    {
+        try {
+            return app(TahunAnggaranService::class)->resolveDetailForYear($tahun);
+        } catch (\Throwable) {
+            return [
+                'id' => null,
+                'tahun' => $tahun,
+                'tanggal_mulai' => sprintf('%04d-01-01', $tahun),
+                'tanggal_selesai' => sprintf('%04d-12-31', $tahun),
+                'periode_label' => "1 Jan – 31 Des {$tahun}",
+                'periode_lengkap' => "1 Januari {$tahun} s/d 31 Desember {$tahun}",
+                'is_aktif' => true,
+                'keterangan' => null,
+            ];
         }
     }
 }

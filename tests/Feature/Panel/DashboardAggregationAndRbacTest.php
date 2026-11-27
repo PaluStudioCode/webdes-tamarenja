@@ -28,6 +28,10 @@ class DashboardAggregationAndRbacTest extends TestCase
 
     private User $operator;
 
+    private User $keuangan;
+
+    private User $pelayanan;
+
     private User $kades;
 
     protected function setUp(): void
@@ -36,7 +40,9 @@ class DashboardAggregationAndRbacTest extends TestCase
 
         $this->seed(EssentialDesaSeeder::class);
 
-        $this->operator = User::query()->where('email', 'operator@desa.id')->firstOrFail();
+        $this->operator = User::query()->where('email', 'sekdes@desa.id')->firstOrFail();
+        $this->keuangan = User::query()->where('email', 'keuangan@desa.id')->firstOrFail();
+        $this->pelayanan = User::query()->where('email', 'pelayanan@desa.id')->firstOrFail();
         $this->kades = User::query()->where('email', 'kades@desa.id')->firstOrFail();
     }
 
@@ -206,6 +212,31 @@ class DashboardAggregationAndRbacTest extends TestCase
             ->assertInertia(fn (Assert $page) => $page
                 ->where('tahun_anggaran', 2025)
                 ->where('apbdes.total_pagu_belanja', 210000000)
+            );
+
+        // Kaur Keuangan melihat data APBDes 2025, tetapi data persuratan & sosial tidak dibocorkan
+        $this->actingAs($this->keuangan)
+            ->withSession(['filter_tahun' => 2025])
+            ->get('/panel/dashboard')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('tahun_anggaran', 2025)
+                ->where('apbdes.total_pagu_belanja', 210000000)
+                ->where('persuratan.antrean_menunggu_count', 0)
+                ->where('sosial.penduduk_aktif_count', 0)
+            );
+
+        // Operator Pelayanan tidak menerima data APBDes & daftar proyek pembangunan
+        $this->actingAs($this->pelayanan)
+            ->withSession(['filter_tahun' => 2025])
+            ->get('/panel/dashboard')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('tahun_anggaran', 2025)
+                ->where('apbdes.id', null)
+                ->where('apbdes.total_pagu_belanja', 0)
+                ->where('apbdes.lima_bidang', [])
+                ->where('pembangunan.total_proyek', 0)
             );
     }
 }

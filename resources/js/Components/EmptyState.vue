@@ -1,8 +1,8 @@
 <script setup>
 import { computed } from 'vue';
-import { usePage } from '@inertiajs/vue3';
 import { Inbox } from 'lucide-vue-next';
 import BaseButton from '@/Components/BaseButton.vue';
+import { usePermissions } from '@/Composables/usePermissions';
 
 const props = defineProps({
     title: {
@@ -25,23 +25,30 @@ const props = defineProps({
         type: Boolean,
         default: true,
     },
+    permission: {
+        type: String,
+        default: '',
+    },
 });
 
 const emit = defineEmits(['action']);
 
-const page = usePage();
+const { can, hasAnyWritePermission } = usePermissions();
 
 const canShowAction = computed(() => {
     if (!props.actionLabel) {
         return false;
     }
 
+    if (props.permission) {
+        return can(props.permission);
+    }
+
     if (!props.operatorOnly) {
         return true;
     }
 
-    const role = page.props?.auth?.user?.role;
-    return role === 'operator';
+    return hasAnyWritePermission.value;
 });
 </script>
 

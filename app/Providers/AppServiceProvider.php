@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use App\Models\User;
+use Illuminate\Foundation\Console\ServeCommand;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Vite;
 use Illuminate\Support\ServiceProvider;
@@ -24,9 +25,9 @@ class AppServiceProvider extends ServiceProvider
     {
         Vite::prefetch(concurrency: 3);
 
-        if (class_exists(\Illuminate\Foundation\Console\ServeCommand::class)) {
-            \Illuminate\Foundation\Console\ServeCommand::$passthroughVariables = array_merge(
-                \Illuminate\Foundation\Console\ServeCommand::$passthroughVariables,
+        if (class_exists(ServeCommand::class)) {
+            ServeCommand::$passthroughVariables = array_merge(
+                ServeCommand::$passthroughVariables,
                 ['Path', 'PATH', 'SystemRoot', 'SYSTEMROOT', 'windir', 'TEMP', 'TMP', 'LOCALAPPDATA', 'APPDATA', 'USERPROFILE']
             );
         }
@@ -35,23 +36,38 @@ class AppServiceProvider extends ServiceProvider
     }
 
     /**
-     * Daftarkan 6 Gate khusus sesuai PRD 03 Seksi 2.6.
+     * Daftarkan seluruh Gate hak akses berbasis kapabilitas 4 role RBAC.
      */
     private function registerAuthorizationGates(): void
     {
-        Gate::define('manage-master-penduduk', fn (User $user): bool => $user->is_active && $user->isOperator());
+        // Gate granular per modul (baca & kelola)
+        $capabilityGates = [
+            'view-kependudukan' => 'view_kependudukan',
+            'manage-kependudukan' => 'manage_kependudukan',
+            'view-pembangunan' => 'view_pembangunan',
+            'manage-pembangunan' => 'manage_pembangunan',
+            'view-apbdes' => 'view_apbdes',
+            'manage-apbdes' => 'manage_apbdes',
+            'view-persuratan' => 'view_persuratan',
+            'manage-persuratan' => 'manage_persuratan',
+            'view-bansos' => 'view_bansos',
+            'manage-bansos' => 'manage_bansos',
+            'view-kegiatan' => 'view_kegiatan',
+            'manage-kegiatan' => 'manage_kegiatan',
+            'manage-village-settings' => 'manage_settings',
+            'print-official-reports' => 'print_reports',
+        ];
 
-        Gate::define('issue-official-letter', fn (User $user): bool => $user->is_active && $user->isOperator());
+        foreach ($capabilityGates as $gateName => $permissionKey) {
+            Gate::define($gateName, fn (User $user): bool => $user->hasPermission($permissionKey));
+        }
 
-        Gate::define('manage-budget-and-projects', fn (User $user): bool => $user->is_active && $user->isOperator());
-
+        // Alias Gate domain untuk keterbacaan & kompatibilitas pengujian
+        Gate::define('manage-master-penduduk', fn (User $user): bool => $user->hasPermission('manage_kependudukan'));
+        Gate::define('issue-official-letter', fn (User $user): bool => $user->hasPermission('manage_persuratan'));
         Gate::define(
-            'print-official-reports',
-            fn (User $user): bool => $user->is_active && ($user->isOperator() || $user->isKepalaDesa()),
+            'manage-budget-and-projects',
+            fn (User $user): bool => $user->hasPermission('manage_apbdes') && $user->hasPermission('manage_pembangunan'),
         );
-
-        Gate::define('manage-village-settings', fn (User $user): bool => $user->is_active && $user->isOperator());
-
-        Gate::define('execute-system-backup', fn (User $user): bool => $user->is_active && $user->isOperator());
     }
 }

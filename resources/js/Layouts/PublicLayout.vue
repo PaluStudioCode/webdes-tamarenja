@@ -91,17 +91,6 @@ function closeMenus() {
     isMobileMenuOpen.value = false;
 }
 
-function triggerSectionHighlight(el) {
-    if (!el) return;
-    el.classList.remove('section-scroll-highlight');
-    // Force DOM reflow to re-trigger CSS animation
-    void el.offsetWidth;
-    el.classList.add('section-scroll-highlight');
-    setTimeout(() => {
-        el.classList.remove('section-scroll-highlight');
-    }, 1600);
-}
-
 function handleBerandaClick(event) {
     closeMenus();
     const isHome = currentPath.value === '/' || currentPath.value === '';
@@ -137,7 +126,6 @@ function handleNavClick(event, targetHash) {
                 behavior: 'smooth',
                 block: 'start',
             });
-            triggerSectionHighlight(targetEl);
         }
     }
 }

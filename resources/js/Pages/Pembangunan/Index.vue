@@ -1,6 +1,6 @@
 <script setup>
 import { computed, ref } from 'vue';
-import { Head, Link, router, usePage } from '@inertiajs/vue3';
+import { Head, router, usePage } from '@inertiajs/vue3';
 import {
     CheckCircle2,
     Clock,
@@ -19,11 +19,11 @@ import StatCard from '@/Components/StatCard.vue';
 import UnifiedFilterBar from '@/Components/UnifiedFilterBar.vue';
 import DataTable from '@/Components/DataTable.vue';
 import StatusBadge from '@/Components/StatusBadge.vue';
-import BaseButton from '@/Components/BaseButton.vue';
 import ProyekModal from '@/Components/ProyekModal.vue';
 import ProyekDetailModal from '@/Components/ProyekDetailModal.vue';
 import { useConfirm } from '@/Composables/useConfirm';
-import { formatPercentage, formatRupiah } from '@/Utils/formatters';
+import { usePermissions } from '@/Composables/usePermissions';
+import { formatRupiah } from '@/Utils/formatters';
 
 const props = defineProps({
     tahun_anggaran: {
@@ -62,10 +62,9 @@ const props = defineProps({
 
 const page = usePage();
 const confirm = useConfirm();
+const { can } = usePermissions();
 
-const isOperator = computed(
-    () => page.props?.auth?.user?.role === 'operator',
-);
+const isOperator = computed(() => can('manage_pembangunan'));
 
 // State Modal Tambah & Edit Proyek
 const isProyekModalOpen = ref(false);

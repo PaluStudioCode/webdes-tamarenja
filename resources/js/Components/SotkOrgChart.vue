@@ -1,7 +1,8 @@
 <script setup>
 import { computed } from 'vue';
-import { Pencil, Plus, User } from 'lucide-vue-next';
+import { Plus } from 'lucide-vue-next';
 import { buildSotkHierarchy } from '@/Utils/sotkHierarchy';
+import SotkNodeCard from '@/Components/Sotk/SotkNodeCard.vue';
 
 const props = defineProps({
     pemerintah: {
@@ -51,6 +52,39 @@ const showBpdWing = computed(
     () => props.interactive || Boolean(bpdLeader.value),
 );
 
+const staffTiers = computed(() => [
+    {
+        key: 'kaur',
+        title: 'Kepala Urusan (Kaur)',
+        emptyText: 'Belum ada Kepala Urusan (Kaur) aktif.',
+        items: kaurList.value,
+        preset: {
+            kelompok_sotk: 'sekretariat',
+            jabatan: 'Kepala Urusan ',
+        },
+    },
+    {
+        key: 'kasi',
+        title: 'Kepala Seksi (Kasi)',
+        emptyText: 'Belum ada Kepala Seksi (Kasi) aktif.',
+        items: kasiList.value,
+        preset: {
+            kelompok_sotk: 'pelaksana_teknis',
+            jabatan: 'Kepala Seksi ',
+        },
+    },
+    {
+        key: 'kadus',
+        title: 'Kepala Dusun (Kadus)',
+        emptyText: 'Belum ada Kepala Dusun (Kadus) aktif.',
+        items: kadusList.value,
+        preset: {
+            kelompok_sotk: 'kewilayahan_dusun',
+            jabatan: 'Kepala Dusun ',
+        },
+    },
+]);
+
 function handleCardClick(person) {
     if (!props.interactive || !person) {
         return;
@@ -63,6 +97,12 @@ function handleAddSlot(preset) {
         return;
     }
     emit('add', preset);
+}
+
+function branchLineClass(idx, length) {
+    if (idx === 0) return 'left-1/2 -right-0.5';
+    if (idx === length - 1) return '-left-0.5 right-1/2';
+    return '-left-0.5 -right-0.5';
 }
 </script>
 
@@ -89,90 +129,20 @@ function handleAddSlot(preset) {
             class="relative overflow-x-auto rounded-lg border border-slate-200 bg-slate-100/60 p-6 sm:p-8"
         >
             <div class="mx-auto flex min-w-[960px] flex-col items-center">
-                <!-- ================= BAGIAN 1: KEPALA DESA, BPD BESERTA TURUNANNYA, & SEKDES ================= -->
+                <!-- BAGIAN 1: KEPALA DESA, BPD BESERTA TURUNANNYA, & SEKDES -->
                 <div class="flex items-start justify-center">
-                    <!-- PENYEIMBANG KIRI: Ukuran simetris dengan Sayap Kanan (Garis + BPD) agar Kades & Sekdes tepat di sumbu tengah -->
                     <div v-if="showBpdWing" class="w-72 shrink-0"></div>
 
-                    <!-- POROS TENGAH: EKSEKUTIF UTAMA (KEPALA DESA & SEKRETARIS DESA) -->
+                    <!-- POROS TENGAH: EKSEKUTIF UTAMA -->
                     <div class="flex flex-col items-center">
-                        <!-- KARTU KEPALA DESA (APEX) -->
-                        <article
+                        <SotkNodeCard
                             v-if="kades"
-                            :data-testid="
-                                interactive
-                                    ? `sotk-chart-card-${kades.id}`
-                                    : 'beranda-sotk-card'
-                            "
-                            :class="[
-                                'group relative w-60 overflow-hidden rounded-lg border-2 border-blue-700 bg-white shadow-sm transition-all hover:shadow-md',
-                                interactive
-                                    ? 'cursor-pointer hover:ring-2 hover:ring-blue-400 hover:ring-offset-1'
-                                    : '',
-                            ]"
-                            @click="handleCardClick(kades)"
-                        >
-                            <div
-                                class="bg-blue-700 py-1.5 text-center text-xs font-bold uppercase tracking-wider text-white"
-                            >
-                                Kepala Desa
-                            </div>
-                            <span
-                                v-if="interactive"
-                                class="absolute left-2 top-9 z-10 rounded bg-white/90 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-slate-600 ring-1 ring-slate-200"
-                            >
-                                #{{ kades.urutan }}
-                            </span>
-                            <span
-                                v-if="interactive"
-                                class="absolute right-2 top-9 z-10 inline-flex items-center gap-1 rounded bg-white/95 px-1.5 py-0.5 text-[10px] font-semibold text-blue-700 opacity-0 shadow-xs ring-1 ring-slate-200 transition-opacity group-hover:opacity-100"
-                            >
-                                <Pencil class="h-2.5 w-2.5" />
-                                Edit
-                            </span>
-                            <div
-                                class="relative flex h-48 w-full items-end justify-center overflow-hidden bg-gradient-to-t from-slate-100 via-slate-50 to-white px-3 pt-3"
-                            >
-                                <img
-                                    v-if="kades.foto_url"
-                                    :src="kades.foto_url"
-                                    :alt="kades.nama_lengkap"
-                                    class="h-full w-auto object-contain object-bottom drop-shadow-md transition-transform duration-300 group-hover:scale-105"
-                                />
-                                <div
-                                    v-else
-                                    class="flex h-full w-full items-center justify-center text-slate-300"
-                                >
-                                    <div
-                                        class="flex h-16 w-16 items-center justify-center rounded-full bg-slate-100 text-slate-400"
-                                    >
-                                        <User class="h-8 w-8" />
-                                    </div>
-                                </div>
-                            </div>
-                            <div
-                                class="border-t border-slate-100 bg-white p-3.5 text-center"
-                            >
-                                <p
-                                    class="text-sm font-bold leading-tight text-slate-900"
-                                >
-                                    {{ kades.nama_lengkap }}
-                                </p>
-                                <p
-                                    class="mt-0.5 text-xs font-semibold text-blue-700"
-                                >
-                                    {{ kades.jabatan }}
-                                </p>
-                                <p
-                                    v-if="kades.nip_niap"
-                                    class="mt-0.5 font-mono text-[10px] text-slate-400"
-                                >
-                                    NIP: {{ kades.nip_niap }}
-                                </p>
-                            </div>
-                        </article>
+                            :person="kades"
+                            variant="kades"
+                            :interactive="interactive"
+                            @select="handleCardClick"
+                        />
 
-                        <!-- SLOT KOSONG KEPALA DESA (ADMIN INTERAKTIF) -->
                         <button
                             v-else-if="interactive"
                             type="button"
@@ -201,90 +171,19 @@ function handleAddSlot(preset) {
                             </div>
                         </button>
 
-                        <!-- GARIS KOMANDO VERTIKAL KADES -> SEKDES -->
                         <div
                             v-if="(kades || interactive) && hasBelowKades"
                             class="h-8 w-0.5 bg-slate-400"
                         ></div>
 
-                        <!-- KARTU SEKRETARIS DESA -->
-                        <article
+                        <SotkNodeCard
                             v-if="sekdes"
-                            :data-testid="
-                                interactive
-                                    ? `sotk-chart-card-${sekdes.id}`
-                                    : 'beranda-sotk-card'
-                            "
-                            :class="[
-                                'group relative w-56 overflow-hidden rounded-lg border border-slate-300 bg-white shadow-sm transition-all hover:border-blue-400 hover:shadow-md',
-                                interactive
-                                    ? 'cursor-pointer hover:ring-2 hover:ring-blue-400 hover:ring-offset-1'
-                                    : '',
-                            ]"
-                            @click="handleCardClick(sekdes)"
-                        >
-                            <div
-                                class="bg-slate-100 py-1 text-center text-xs font-bold uppercase tracking-wider text-slate-700"
-                            >
-                                Sekretaris Desa
-                            </div>
-                            <span
-                                v-if="interactive"
-                                class="absolute left-2 top-8 z-10 rounded bg-white/90 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-slate-600 ring-1 ring-slate-200"
-                            >
-                                #{{ sekdes.urutan }}
-                            </span>
-                            <span
-                                v-if="interactive"
-                                class="absolute right-2 top-8 z-10 inline-flex items-center gap-1 rounded bg-white/95 px-1.5 py-0.5 text-[10px] font-semibold text-blue-700 opacity-0 shadow-xs ring-1 ring-slate-200 transition-opacity group-hover:opacity-100"
-                            >
-                                <Pencil class="h-2.5 w-2.5" />
-                                Edit
-                            </span>
-                            <div
-                                class="relative flex h-40 w-full items-end justify-center overflow-hidden bg-gradient-to-t from-slate-100 via-slate-50 to-white px-2 pt-2"
-                            >
-                                <img
-                                    v-if="sekdes.foto_url"
-                                    :src="sekdes.foto_url"
-                                    :alt="sekdes.nama_lengkap"
-                                    class="h-full w-auto object-contain object-bottom drop-shadow-sm transition-transform duration-300 group-hover:scale-105"
-                                />
-                                <div
-                                    v-else
-                                    class="flex h-full w-full items-center justify-center text-slate-300"
-                                >
-                                    <div
-                                        class="flex h-12 w-12 items-center justify-center rounded-full bg-slate-100 text-slate-400"
-                                    >
-                                        <User class="h-6 w-6" />
-                                    </div>
-                                </div>
-                            </div>
-                            <div
-                                class="border-t border-slate-100 bg-white p-2.5 text-center"
-                            >
-                                <p
-                                    class="truncate text-xs font-bold text-slate-900 sm:text-sm"
-                                    :title="sekdes.nama_lengkap"
-                                >
-                                    {{ sekdes.nama_lengkap }}
-                                </p>
-                                <p
-                                    class="mt-0.5 text-[11px] font-semibold text-blue-700"
-                                >
-                                    {{ sekdes.jabatan }}
-                                </p>
-                                <p
-                                    v-if="sekdes.nip_niap"
-                                    class="mt-0.5 font-mono text-[10px] text-slate-400"
-                                >
-                                    NIP: {{ sekdes.nip_niap }}
-                                </p>
-                            </div>
-                        </article>
+                            :person="sekdes"
+                            variant="sekdes"
+                            :interactive="interactive"
+                            @select="handleCardClick"
+                        />
 
-                        <!-- SLOT KOSONG SEKRETARIS DESA (ADMIN INTERAKTIF) -->
                         <button
                             v-else-if="interactive"
                             type="button"
@@ -310,88 +209,17 @@ function handleAddSlot(preset) {
                         v-if="showBpdWing"
                         class="flex w-72 shrink-0 items-start"
                     >
-                        <!-- GARIS PENGHUBUNG SOLID TEGAS LANGSUNG MENEMPEL DI ANTARA KADES & KETUA BPD -->
                         <div class="mt-32 h-0.5 w-16 shrink-0 bg-slate-400"></div>
 
-                        <!-- STRUKTUR BPD (KETUA & TURUNAN BPD) -->
                         <div class="flex w-56 flex-col items-center">
-                            <!-- KARTU KETUA BPD -->
-                            <article
+                            <SotkNodeCard
                                 v-if="bpdLeader"
-                                :data-testid="
-                                    interactive
-                                        ? `sotk-chart-card-${bpdLeader.id}`
-                                        : 'beranda-sotk-card'
-                                "
-                                :class="[
-                                    'group relative w-56 overflow-hidden rounded-lg border-2 border-slate-700 bg-white shadow-sm transition-all hover:shadow-md',
-                                    interactive
-                                        ? 'cursor-pointer hover:ring-2 hover:ring-blue-400 hover:ring-offset-1'
-                                        : '',
-                                ]"
-                                @click="handleCardClick(bpdLeader)"
-                            >
-                                <div
-                                    class="bg-slate-800 py-1.5 text-center text-xs font-bold uppercase tracking-wider text-white"
-                                >
-                                    Badan Permusyawaratan Desa
-                                </div>
-                                <span
-                                    v-if="interactive"
-                                    class="absolute left-2 top-9 z-10 rounded bg-white/90 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-slate-600 ring-1 ring-slate-200"
-                                >
-                                    #{{ bpdLeader.urutan }}
-                                </span>
-                                <span
-                                    v-if="interactive"
-                                    class="absolute right-2 top-9 z-10 inline-flex items-center gap-1 rounded bg-white/95 px-1.5 py-0.5 text-[10px] font-semibold text-blue-700 opacity-0 shadow-xs ring-1 ring-slate-200 transition-opacity group-hover:opacity-100"
-                                >
-                                    <Pencil class="h-2.5 w-2.5" />
-                                    Edit
-                                </span>
-                                <div
-                                    class="relative flex h-48 w-full items-end justify-center overflow-hidden bg-gradient-to-t from-slate-100 via-slate-50 to-white px-3 pt-3"
-                                >
-                                    <img
-                                        v-if="bpdLeader.foto_url"
-                                        :src="bpdLeader.foto_url"
-                                        :alt="bpdLeader.nama_lengkap"
-                                        class="h-full w-auto object-contain object-bottom drop-shadow-md transition-transform duration-300 group-hover:scale-105"
-                                    />
-                                    <div
-                                        v-else
-                                        class="flex h-full w-full items-center justify-center text-slate-300"
-                                    >
-                                        <div
-                                            class="flex h-16 w-16 items-center justify-center rounded-full bg-slate-100 text-slate-400"
-                                        >
-                                            <User class="h-8 w-8" />
-                                        </div>
-                                    </div>
-                                </div>
-                                <div
-                                    class="border-t border-slate-100 bg-white p-3.5 text-center"
-                                >
-                                    <p
-                                        class="text-sm font-bold leading-tight text-slate-900"
-                                    >
-                                        {{ bpdLeader.nama_lengkap }}
-                                    </p>
-                                    <p
-                                        class="mt-0.5 text-xs font-semibold text-slate-700"
-                                    >
-                                        {{ bpdLeader.jabatan }}
-                                    </p>
-                                    <p
-                                        v-if="bpdLeader.nip_niap"
-                                        class="mt-0.5 font-mono text-[10px] text-slate-400"
-                                    >
-                                        NIP: {{ bpdLeader.nip_niap }}
-                                    </p>
-                                </div>
-                            </article>
+                                :person="bpdLeader"
+                                variant="bpd-leader"
+                                :interactive="interactive"
+                                @select="handleCardClick"
+                            />
 
-                            <!-- SLOT KOSONG KETUA BPD (ADMIN INTERAKTIF) -->
                             <button
                                 v-else-if="interactive"
                                 type="button"
@@ -419,7 +247,7 @@ function handleAddSlot(preset) {
                                 </div>
                             </button>
 
-                            <!-- TURUNAN BPD (SEKRETARIS & ANGGOTA BPD) -->
+                            <!-- TURUNAN BPD -->
                             <div
                                 v-if="bpdAnggotaList.length > 0"
                                 class="flex flex-col items-center"
@@ -436,17 +264,10 @@ function handleAddSlot(preset) {
                                             v-if="bpdAnggotaList.length > 1"
                                             :class="[
                                                 'absolute top-0 h-0.5 bg-slate-400',
-                                                idx === 0
-                                                    ? 'left-1/2 -right-0.5'
-                                                    : '',
-                                                idx ===
-                                                bpdAnggotaList.length - 1
-                                                    ? '-left-0.5 right-1/2'
-                                                    : '',
-                                                idx > 0 &&
-                                                idx < bpdAnggotaList.length - 1
-                                                    ? '-left-0.5 -right-0.5'
-                                                    : '',
+                                                branchLineClass(
+                                                    idx,
+                                                    bpdAnggotaList.length,
+                                                ),
                                             ]"
                                         ></div>
                                         <div
@@ -454,72 +275,12 @@ function handleAddSlot(preset) {
                                             class="h-4 w-0.5 bg-slate-400"
                                         ></div>
 
-                                        <article
-                                            :data-testid="
-                                                interactive
-                                                    ? `sotk-chart-card-${anggota.id}`
-                                                    : 'beranda-sotk-card'
-                                            "
-                                            :class="[
-                                                'group relative w-48 overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm transition-all hover:border-blue-300 hover:shadow-md sm:w-52',
-                                                interactive
-                                                    ? 'cursor-pointer hover:ring-2 hover:ring-blue-400 hover:ring-offset-1'
-                                                    : '',
-                                            ]"
-                                            @click="handleCardClick(anggota)"
-                                        >
-                                            <span
-                                                v-if="interactive"
-                                                class="absolute left-2 top-2 z-10 rounded bg-white/90 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-slate-600 ring-1 ring-slate-200"
-                                            >
-                                                #{{ anggota.urutan }}
-                                            </span>
-                                            <span
-                                                v-if="interactive"
-                                                class="absolute right-2 top-2 z-10 inline-flex items-center gap-1 rounded bg-white/95 px-1.5 py-0.5 text-[10px] font-semibold text-blue-700 opacity-0 shadow-xs ring-1 ring-slate-200 transition-opacity group-hover:opacity-100"
-                                            >
-                                                <Pencil class="h-2.5 w-2.5" />
-                                                Edit
-                                            </span>
-                                            <div
-                                                class="relative flex h-36 w-full items-end justify-center overflow-hidden bg-gradient-to-t from-slate-100 via-slate-50 to-white px-2 pt-2"
-                                            >
-                                                <img
-                                                    v-if="anggota.foto_url"
-                                                    :src="anggota.foto_url"
-                                                    :alt="anggota.nama_lengkap"
-                                                    class="h-full w-auto object-contain object-bottom drop-shadow-sm transition-transform duration-200 group-hover:scale-105"
-                                                />
-                                                <div
-                                                    v-else
-                                                    class="flex h-full w-full items-center justify-center text-slate-300"
-                                                >
-                                                    <div
-                                                        class="flex h-10 w-10 items-center justify-center rounded-full bg-slate-100 text-slate-400"
-                                                    >
-                                                        <User class="h-5 w-5" />
-                                                    </div>
-                                                </div>
-                                            </div>
-                                            <div
-                                                class="border-t border-slate-100 p-2.5 text-center"
-                                            >
-                                                <p
-                                                    class="truncate text-xs font-bold text-slate-900"
-                                                    :title="
-                                                        anggota.nama_lengkap
-                                                    "
-                                                >
-                                                    {{ anggota.nama_lengkap }}
-                                                </p>
-                                                <p
-                                                    class="mt-0.5 truncate text-[11px] font-medium text-slate-600"
-                                                    :title="anggota.jabatan"
-                                                >
-                                                    {{ anggota.jabatan }}
-                                                </p>
-                                            </div>
-                                        </article>
+                                        <SotkNodeCard
+                                            :person="anggota"
+                                            variant="bpd-member"
+                                            :interactive="interactive"
+                                            @select="handleCardClick"
+                                        />
                                     </div>
                                 </div>
                             </div>
@@ -542,394 +303,68 @@ function handleAddSlot(preset) {
                     </div>
                 </div>
 
-                <!-- GARIS KOMANDO VERTIKAL PENGHUBUNG SEKDES -> BATANG DISTRIBUTOR KAUR -->
-                <div
-                    v-if="kaurList.length > 0 || interactive"
-                    class="relative flex flex-col items-center"
-                >
-                    <div class="h-8 w-0.5 bg-slate-400"></div>
+                <!-- BAGIAN 2, 3, 4: KAUR, KASI, KADUS -->
+                <template v-for="tier in staffTiers" :key="tier.key">
                     <div
-                        class="absolute left-4 top-1/2 flex -translate-y-1/2 items-center gap-2 whitespace-nowrap"
+                        v-if="tier.items.length > 0 || interactive"
+                        class="relative flex flex-col items-center"
                     >
-                        <span
-                            class="text-[10px] font-bold uppercase tracking-wider text-slate-400"
+                        <div class="h-8 w-0.5 bg-slate-400"></div>
+                        <div
+                            class="absolute left-4 top-1/2 flex -translate-y-1/2 items-center gap-2 whitespace-nowrap"
                         >
-                            Kepala Urusan (Kaur)
-                        </span>
-                        <button
-                            v-if="interactive"
-                            type="button"
-                            class="inline-flex items-center gap-0.5 rounded border border-slate-300 bg-white px-1.5 py-0.5 text-[10px] font-semibold text-blue-700 hover:border-blue-400 hover:bg-blue-50"
-                            @click="
-                                handleAddSlot({
-                                    kelompok_sotk: 'sekretariat',
-                                    jabatan: 'Kepala Urusan ',
-                                })
-                            "
-                        >
-                            <Plus class="h-2.5 w-2.5" />
-                            Tambah
-                        </button>
+                            <span
+                                class="text-[10px] font-bold uppercase tracking-wider text-slate-400"
+                            >
+                                {{ tier.title }}
+                            </span>
+                            <button
+                                v-if="interactive"
+                                type="button"
+                                class="inline-flex items-center gap-0.5 rounded border border-slate-300 bg-white px-1.5 py-0.5 text-[10px] font-semibold text-blue-700 hover:border-blue-400 hover:bg-blue-50"
+                                @click="handleAddSlot(tier.preset)"
+                            >
+                                <Plus class="h-2.5 w-2.5" />
+                                Tambah
+                            </button>
+                        </div>
                     </div>
-                </div>
 
-                <!-- ================= BAGIAN 2: UNSUR STAF PEMBANTU (KAUR) ================= -->
-                <div
-                    v-if="kaurList.length > 0"
-                    class="flex items-start justify-center"
-                >
                     <div
-                        v-for="(kaur, idx) in kaurList"
-                        :key="kaur.id"
-                        class="relative flex flex-col items-center px-3 sm:px-4"
+                        v-if="tier.items.length > 0"
+                        class="flex items-start justify-center"
                     >
                         <div
-                            v-if="kaurList.length > 1"
-                            :class="[
-                                'absolute top-0 h-0.5 bg-slate-400',
-                                idx === 0 ? 'left-1/2 -right-0.5' : '',
-                                idx === kaurList.length - 1
-                                    ? '-left-0.5 right-1/2'
-                                    : '',
-                                idx > 0 && idx < kaurList.length - 1
-                                    ? '-left-0.5 -right-0.5'
-                                    : '',
-                            ]"
-                        ></div>
-                        <div class="h-6 w-0.5 bg-slate-400"></div>
-
-                        <article
-                            :data-testid="
-                                interactive
-                                    ? `sotk-chart-card-${kaur.id}`
-                                    : 'beranda-sotk-card'
-                            "
-                            :class="[
-                                'group relative flex h-[216px] w-48 flex-col justify-between overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm transition-all hover:border-blue-300 hover:shadow-md sm:w-52',
-                                interactive
-                                    ? 'cursor-pointer hover:ring-2 hover:ring-blue-400 hover:ring-offset-1'
-                                    : '',
-                            ]"
-                            @click="handleCardClick(kaur)"
+                            v-for="(person, idx) in tier.items"
+                            :key="person.id"
+                            class="relative flex flex-col items-center px-3 sm:px-4"
                         >
-                            <span
-                                v-if="interactive"
-                                class="absolute left-2 top-2 z-10 rounded bg-white/90 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-slate-600 ring-1 ring-slate-200"
-                            >
-                                #{{ kaur.urutan }}
-                            </span>
-                            <span
-                                v-if="interactive"
-                                class="absolute right-2 top-2 z-10 inline-flex items-center gap-1 rounded bg-white/95 px-1.5 py-0.5 text-[10px] font-semibold text-blue-700 opacity-0 shadow-xs ring-1 ring-slate-200 transition-opacity group-hover:opacity-100"
-                            >
-                                <Pencil class="h-2.5 w-2.5" />
-                                Edit
-                            </span>
                             <div
-                                class="relative flex h-36 w-full items-end justify-center overflow-hidden bg-gradient-to-t from-slate-100 via-slate-50 to-white px-2 pt-2"
-                            >
-                                <img
-                                    v-if="kaur.foto_url"
-                                    :src="kaur.foto_url"
-                                    :alt="kaur.nama_lengkap"
-                                    class="h-full w-auto object-contain object-bottom drop-shadow-sm transition-transform duration-200 group-hover:scale-105"
-                                />
-                                <div
-                                    v-else
-                                    class="flex h-full w-full items-center justify-center text-slate-300"
-                                >
-                                    <div
-                                        class="flex h-10 w-10 items-center justify-center rounded-full bg-slate-100 text-slate-400"
-                                    >
-                                        <User class="h-5 w-5" />
-                                    </div>
-                                </div>
-                            </div>
-                            <div
-                                class="border-t border-slate-100 p-2.5 text-center"
-                            >
-                                <p
-                                    class="truncate text-xs font-bold text-slate-900"
-                                    :title="kaur.nama_lengkap"
-                                >
-                                    {{ kaur.nama_lengkap }}
-                                </p>
-                                <p
-                                    class="mt-0.5 truncate text-[11px] font-medium text-slate-600"
-                                    :title="kaur.jabatan"
-                                >
-                                    {{ kaur.jabatan }}
-                                </p>
-                            </div>
-                        </article>
-                    </div>
-                </div>
-                <div
-                    v-else-if="interactive"
-                    class="rounded-md border border-dashed border-slate-300 bg-white/70 px-5 py-3 text-xs text-slate-500"
-                >
-                    Belum ada Kepala Urusan (Kaur) aktif.
-                </div>
+                                v-if="tier.items.length > 1"
+                                :class="[
+                                    'absolute top-0 h-0.5 bg-slate-400',
+                                    branchLineClass(idx, tier.items.length),
+                                ]"
+                            ></div>
+                            <div class="h-6 w-0.5 bg-slate-400"></div>
 
-                <!-- GARIS KOMANDO VERTIKAL PENGHUBUNG KAUR -> BATANG DISTRIBUTOR KASI -->
-                <div
-                    v-if="kasiList.length > 0 || interactive"
-                    class="relative flex flex-col items-center"
-                >
-                    <div class="h-8 w-0.5 bg-slate-400"></div>
+                            <SotkNodeCard
+                                :person="person"
+                                variant="staff-row"
+                                :interactive="interactive"
+                                @select="handleCardClick"
+                            />
+                        </div>
+                    </div>
                     <div
-                        class="absolute left-4 top-1/2 flex -translate-y-1/2 items-center gap-2 whitespace-nowrap"
+                        v-else-if="interactive"
+                        class="rounded-md border border-dashed border-slate-300 bg-white/70 px-5 py-3 text-xs text-slate-500"
                     >
-                        <span
-                            class="text-[10px] font-bold uppercase tracking-wider text-slate-400"
-                        >
-                            Kepala Seksi (Kasi)
-                        </span>
-                        <button
-                            v-if="interactive"
-                            type="button"
-                            class="inline-flex items-center gap-0.5 rounded border border-slate-300 bg-white px-1.5 py-0.5 text-[10px] font-semibold text-blue-700 hover:border-blue-400 hover:bg-blue-50"
-                            @click="
-                                handleAddSlot({
-                                    kelompok_sotk: 'pelaksana_teknis',
-                                    jabatan: 'Kepala Seksi ',
-                                })
-                            "
-                        >
-                            <Plus class="h-2.5 w-2.5" />
-                            Tambah
-                        </button>
+                        {{ tier.emptyText }}
                     </div>
-                </div>
+                </template>
 
-                <!-- ================= BAGIAN 3: UNSUR PELAKSANA TEKNIS (KASI) ================= -->
-                <div
-                    v-if="kasiList.length > 0"
-                    class="flex items-start justify-center"
-                >
-                    <div
-                        v-for="(kasi, idx) in kasiList"
-                        :key="kasi.id"
-                        class="relative flex flex-col items-center px-3 sm:px-4"
-                    >
-                        <div
-                            v-if="kasiList.length > 1"
-                            :class="[
-                                'absolute top-0 h-0.5 bg-slate-400',
-                                idx === 0 ? 'left-1/2 -right-0.5' : '',
-                                idx === kasiList.length - 1
-                                    ? '-left-0.5 right-1/2'
-                                    : '',
-                                idx > 0 && idx < kasiList.length - 1
-                                    ? '-left-0.5 -right-0.5'
-                                    : '',
-                            ]"
-                        ></div>
-                        <div class="h-6 w-0.5 bg-slate-400"></div>
-
-                        <article
-                            :data-testid="
-                                interactive
-                                    ? `sotk-chart-card-${kasi.id}`
-                                    : 'beranda-sotk-card'
-                            "
-                            :class="[
-                                'group relative flex h-[216px] w-48 flex-col justify-between overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm transition-all hover:border-blue-300 hover:shadow-md sm:w-52',
-                                interactive
-                                    ? 'cursor-pointer hover:ring-2 hover:ring-blue-400 hover:ring-offset-1'
-                                    : '',
-                            ]"
-                            @click="handleCardClick(kasi)"
-                        >
-                            <span
-                                v-if="interactive"
-                                class="absolute left-2 top-2 z-10 rounded bg-white/90 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-slate-600 ring-1 ring-slate-200"
-                            >
-                                #{{ kasi.urutan }}
-                            </span>
-                            <span
-                                v-if="interactive"
-                                class="absolute right-2 top-2 z-10 inline-flex items-center gap-1 rounded bg-white/95 px-1.5 py-0.5 text-[10px] font-semibold text-blue-700 opacity-0 shadow-xs ring-1 ring-slate-200 transition-opacity group-hover:opacity-100"
-                            >
-                                <Pencil class="h-2.5 w-2.5" />
-                                Edit
-                            </span>
-                            <div
-                                class="relative flex h-36 w-full items-end justify-center overflow-hidden bg-gradient-to-t from-slate-100 via-slate-50 to-white px-2 pt-2"
-                            >
-                                <img
-                                    v-if="kasi.foto_url"
-                                    :src="kasi.foto_url"
-                                    :alt="kasi.nama_lengkap"
-                                    class="h-full w-auto object-contain object-bottom drop-shadow-sm transition-transform duration-200 group-hover:scale-105"
-                                />
-                                <div
-                                    v-else
-                                    class="flex h-full w-full items-center justify-center text-slate-300"
-                                >
-                                    <div
-                                        class="flex h-10 w-10 items-center justify-center rounded-full bg-slate-100 text-slate-400"
-                                    >
-                                        <User class="h-5 w-5" />
-                                    </div>
-                                </div>
-                            </div>
-                            <div
-                                class="border-t border-slate-100 p-2.5 text-center"
-                            >
-                                <p
-                                    class="truncate text-xs font-bold text-slate-900"
-                                    :title="kasi.nama_lengkap"
-                                >
-                                    {{ kasi.nama_lengkap }}
-                                </p>
-                                <p
-                                    class="mt-0.5 truncate text-[11px] font-medium text-slate-600"
-                                    :title="kasi.jabatan"
-                                >
-                                    {{ kasi.jabatan }}
-                                </p>
-                            </div>
-                        </article>
-                    </div>
-                </div>
-                <div
-                    v-else-if="interactive"
-                    class="rounded-md border border-dashed border-slate-300 bg-white/70 px-5 py-3 text-xs text-slate-500"
-                >
-                    Belum ada Kepala Seksi (Kasi) aktif.
-                </div>
-
-                <!-- GARIS KOMANDO VERTIKAL PENGHUBUNG KASI -> BATANG DISTRIBUTOR KADUS -->
-                <div
-                    v-if="kadusList.length > 0 || interactive"
-                    class="relative flex flex-col items-center"
-                >
-                    <div class="h-8 w-0.5 bg-slate-400"></div>
-                    <div
-                        class="absolute left-4 top-1/2 flex -translate-y-1/2 items-center gap-2 whitespace-nowrap"
-                    >
-                        <span
-                            class="text-[10px] font-bold uppercase tracking-wider text-slate-400"
-                        >
-                            Kepala Dusun (Kadus)
-                        </span>
-                        <button
-                            v-if="interactive"
-                            type="button"
-                            class="inline-flex items-center gap-0.5 rounded border border-slate-300 bg-white px-1.5 py-0.5 text-[10px] font-semibold text-blue-700 hover:border-blue-400 hover:bg-blue-50"
-                            @click="
-                                handleAddSlot({
-                                    kelompok_sotk: 'kewilayahan_dusun',
-                                    jabatan: 'Kepala Dusun ',
-                                })
-                            "
-                        >
-                            <Plus class="h-2.5 w-2.5" />
-                            Tambah
-                        </button>
-                    </div>
-                </div>
-
-                <!-- ================= BAGIAN 4: UNSUR PELAKSANA KEWILAYAHAN (KADUS) ================= -->
-                <div
-                    v-if="kadusList.length > 0"
-                    class="flex items-start justify-center"
-                >
-                    <div
-                        v-for="(kadus, idx) in kadusList"
-                        :key="kadus.id"
-                        class="relative flex flex-col items-center px-3 sm:px-4"
-                    >
-                        <div
-                            v-if="kadusList.length > 1"
-                            :class="[
-                                'absolute top-0 h-0.5 bg-slate-400',
-                                idx === 0 ? 'left-1/2 -right-0.5' : '',
-                                idx === kadusList.length - 1
-                                    ? '-left-0.5 right-1/2'
-                                    : '',
-                                idx > 0 && idx < kadusList.length - 1
-                                    ? '-left-0.5 -right-0.5'
-                                    : '',
-                            ]"
-                        ></div>
-                        <div class="h-6 w-0.5 bg-slate-400"></div>
-
-                        <article
-                            :data-testid="
-                                interactive
-                                    ? `sotk-chart-card-${kadus.id}`
-                                    : 'beranda-sotk-card'
-                            "
-                            :class="[
-                                'group relative flex h-[216px] w-48 flex-col justify-between overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm transition-all hover:border-blue-300 hover:shadow-md sm:w-52',
-                                interactive
-                                    ? 'cursor-pointer hover:ring-2 hover:ring-blue-400 hover:ring-offset-1'
-                                    : '',
-                            ]"
-                            @click="handleCardClick(kadus)"
-                        >
-                            <span
-                                v-if="interactive"
-                                class="absolute left-2 top-2 z-10 rounded bg-white/90 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-slate-600 ring-1 ring-slate-200"
-                            >
-                                #{{ kadus.urutan }}
-                            </span>
-                            <span
-                                v-if="interactive"
-                                class="absolute right-2 top-2 z-10 inline-flex items-center gap-1 rounded bg-white/95 px-1.5 py-0.5 text-[10px] font-semibold text-blue-700 opacity-0 shadow-xs ring-1 ring-slate-200 transition-opacity group-hover:opacity-100"
-                            >
-                                <Pencil class="h-2.5 w-2.5" />
-                                Edit
-                            </span>
-                            <div
-                                class="relative flex h-36 w-full items-end justify-center overflow-hidden bg-gradient-to-t from-slate-100 via-slate-50 to-white px-2 pt-2"
-                            >
-                                <img
-                                    v-if="kadus.foto_url"
-                                    :src="kadus.foto_url"
-                                    :alt="kadus.nama_lengkap"
-                                    class="h-full w-auto object-contain object-bottom drop-shadow-sm transition-transform duration-200 group-hover:scale-105"
-                                />
-                                <div
-                                    v-else
-                                    class="flex h-full w-full items-center justify-center text-slate-300"
-                                >
-                                    <div
-                                        class="flex h-10 w-10 items-center justify-center rounded-full bg-slate-100 text-slate-400"
-                                    >
-                                        <User class="h-5 w-5" />
-                                    </div>
-                                </div>
-                            </div>
-                            <div
-                                class="border-t border-slate-100 p-2.5 text-center"
-                            >
-                                <p
-                                    class="truncate text-xs font-bold text-slate-900"
-                                    :title="kadus.nama_lengkap"
-                                >
-                                    {{ kadus.nama_lengkap }}
-                                </p>
-                                <p
-                                    class="mt-0.5 truncate text-[11px] font-medium text-slate-600"
-                                    :title="kadus.jabatan"
-                                >
-                                    {{ kadus.jabatan }}
-                                </p>
-                            </div>
-                        </article>
-                    </div>
-                </div>
-                <div
-                    v-else-if="interactive"
-                    class="rounded-md border border-dashed border-slate-300 bg-white/70 px-5 py-3 text-xs text-slate-500"
-                >
-                    Belum ada Kepala Dusun (Kadus) aktif.
-                </div>
-
-                <!-- ================= BAGIAN 5: STAF LAINNYA JIKA ADA ================= -->
+                <!-- BAGIAN 5: STAF LAINNYA JIKA ADA -->
                 <div
                     v-if="stafLainList.length > 0"
                     class="relative flex flex-col items-center"
@@ -945,29 +380,14 @@ function handleAddSlot(preset) {
                     v-if="stafLainList.length > 0"
                     class="flex flex-wrap items-center justify-center gap-4 pt-2"
                 >
-                    <article
+                    <SotkNodeCard
                         v-for="staf in stafLainList"
                         :key="staf.id"
-                        :data-testid="
-                            interactive
-                                ? `sotk-chart-card-${staf.id}`
-                                : 'beranda-sotk-card'
-                        "
-                        :class="[
-                            'group relative w-48 overflow-hidden rounded-lg border border-slate-200 bg-white p-3 text-center shadow-sm',
-                            interactive
-                                ? 'cursor-pointer border-amber-300 hover:ring-2 hover:ring-amber-400'
-                                : '',
-                        ]"
-                        @click="handleCardClick(staf)"
-                    >
-                        <p class="truncate text-xs font-bold text-slate-900">
-                            {{ staf.nama_lengkap }}
-                        </p>
-                        <p class="truncate text-[11px] text-slate-500">
-                            {{ staf.jabatan }}
-                        </p>
-                    </article>
+                        :person="staf"
+                        variant="staf-compact"
+                        :interactive="interactive"
+                        @select="handleCardClick"
+                    />
                 </div>
             </div>
         </div>

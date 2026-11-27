@@ -8,7 +8,7 @@ class SaveSuratMasukRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return $this->user()?->isOperator() ?? false;
+        return $this->user()?->hasPermission('manage_persuratan') ?? false;
     }
 
     /**

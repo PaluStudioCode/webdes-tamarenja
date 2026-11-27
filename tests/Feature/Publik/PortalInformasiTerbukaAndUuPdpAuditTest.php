@@ -36,7 +36,7 @@ class PortalInformasiTerbukaAndUuPdpAuditTest extends TestCase
 
         $this->seed(EssentialDesaSeeder::class);
 
-        $this->operator = User::query()->where('email', 'operator@desa.id')->firstOrFail();
+        $this->operator = User::query()->where('email', 'sekdes@desa.id')->firstOrFail();
     }
 
     public function test_strict_uu_pdp_audit_ensures_no_nik_kk_birthdate_or_resident_names_leak_across_all_public_routes(): void

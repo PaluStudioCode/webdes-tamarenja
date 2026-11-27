@@ -11,16 +11,18 @@ vi.mock('vue-chartjs', () => ({
     },
 }));
 
-function setupAuthRole(role = 'operator') {
+const ROLE_FIXTURES = {
+    sekdes: { id: 1, name: 'Sekretaris Desa', email: 'sekdes@desa.id', role: 'sekdes' },
+    kepala_desa: { id: 2, name: 'Kepala Desa', email: 'kades@desa.id', role: 'kepala_desa' },
+    kaur_keuangan: { id: 3, name: 'Kaur Keuangan', email: 'keuangan@desa.id', role: 'kaur_keuangan' },
+    operator_pelayanan: { id: 4, name: 'Operator Pelayanan', email: 'pelayanan@desa.id', role: 'operator_pelayanan' },
+};
+
+function setupAuthRole(role = 'sekdes') {
     const page = usePage();
     page.url = '/panel/dashboard';
     page.props.auth = {
-        user: {
-            id: role === 'operator' ? 1 : 2,
-            name: role === 'operator' ? 'Operator Desa' : 'Kepala Desa',
-            email: role === 'operator' ? 'operator@desa.id' : 'kades@desa.id',
-            role,
-        },
+        user: ROLE_FIXTURES[role] || ROLE_FIXTURES.sekdes,
     };
     page.props.profil_desa = {
         nama_desa: 'Tamarenja',
@@ -101,7 +103,7 @@ const sampleDashboardProps = {
 describe('Dashboard (/panel/dashboard)', () => {
     beforeEach(() => {
         vi.clearAllMocks();
-        setupAuthRole('operator');
+        setupAuthRole('sekdes');
     });
 
     it('merender 4 kartu ringkasan statistik interaktif beserta tautan modul masing-masing', () => {
@@ -110,7 +112,8 @@ describe('Dashboard (/panel/dashboard)', () => {
         });
 
         expect(wrapper.get('[data-testid="dashboard-title"]').text()).toBe('Dashboard');
-        expect(wrapper.get('[data-testid="dashboard-year-badge"]').text()).toBe('TA 2026');
+        expect(wrapper.get('[data-testid="dashboard-year-badge"]').text()).toContain('TA 2026');
+        expect(wrapper.get('[data-testid="dashboard-year-badge"]').text()).toContain('1 Jan – 31 Des 2026');
 
         const statCards = wrapper.findAll('[data-testid="stat-card"]');
         expect(statCards).toHaveLength(4);
@@ -229,5 +232,40 @@ describe('Dashboard (/panel/dashboard)', () => {
             },
         });
         expect(emptyWrapper.find('[data-testid="dashboard-projects-empty"]').exists()).toBe(true);
+    });
+
+    it('mengadaptasi StatCard, grafik, tabel proyek, dan pintasan PDF secara ketat untuk kaur_keuangan dan operator_pelayanan', () => {
+        // 1. Kaur Keuangan: 2 StatCard (APBDes + Pembangunan), grafik & tabel proyek tampil, hanya 2 PDF shortcut
+        setupAuthRole('kaur_keuangan');
+        const keuanganWrap = mount(Dashboard, { props: sampleDashboardProps });
+
+        const keuanganCards = keuanganWrap.findAll('[data-testid="stat-card"]');
+        expect(keuanganCards).toHaveLength(2);
+        expect(keuanganCards[0].attributes('href')).toBe('/panel/apbdes');
+        expect(keuanganCards[1].attributes('href')).toBe('/panel/pembangunan');
+        expect(keuanganWrap.find('[data-testid="apbdes-chart-container"]').exists()).toBe(true);
+        expect(keuanganWrap.find('[data-testid="dashboard-projects-section"]').exists()).toBe(true);
+        expect(keuanganWrap.find('[data-testid="pdf-shortcut-apbdes"]').exists()).toBe(true);
+        expect(keuanganWrap.find('[data-testid="pdf-shortcut-pembangunan"]').exists()).toBe(true);
+        expect(keuanganWrap.find('[data-testid="pdf-shortcut-surat-keluar"]').exists()).toBe(false);
+        expect(keuanganWrap.find('[data-testid="pdf-shortcut-surat-masuk"]').exists()).toBe(false);
+        expect(keuanganWrap.find('[data-testid="pdf-shortcut-bansos"]').exists()).toBe(false);
+
+        // 2. Operator Pelayanan: 3 StatCard (Kependudukan + Surat + Bansos), tanpa grafik APBDes & tanpa tabel proyek, hanya 3 PDF shortcut
+        setupAuthRole('operator_pelayanan');
+        const pelayananWrap = mount(Dashboard, { props: sampleDashboardProps });
+
+        const pelayananCards = pelayananWrap.findAll('[data-testid="stat-card"]');
+        expect(pelayananCards).toHaveLength(3);
+        expect(pelayananCards[0].attributes('href')).toBe('/panel/kependudukan');
+        expect(pelayananCards[1].attributes('href')).toBe('/panel/persuratan/antrean');
+        expect(pelayananCards[2].attributes('href')).toBe('/panel/sosial/bansos');
+        expect(pelayananWrap.find('[data-testid="apbdes-chart-container"]').exists()).toBe(false);
+        expect(pelayananWrap.find('[data-testid="dashboard-projects-section"]').exists()).toBe(false);
+        expect(pelayananWrap.find('[data-testid="pdf-shortcut-apbdes"]').exists()).toBe(false);
+        expect(pelayananWrap.find('[data-testid="pdf-shortcut-pembangunan"]').exists()).toBe(false);
+        expect(pelayananWrap.find('[data-testid="pdf-shortcut-surat-keluar"]').exists()).toBe(true);
+        expect(pelayananWrap.find('[data-testid="pdf-shortcut-surat-masuk"]').exists()).toBe(true);
+        expect(pelayananWrap.find('[data-testid="pdf-shortcut-bansos"]').exists()).toBe(true);
     });
 });

@@ -62,7 +62,6 @@ describe('Portal Publik Pages (Sub-Fase 10.1)', () => {
                 sambutan: {
                     nama_kepala_desa: 'Moh. Rizal, S.AP',
                     sambutan_kepala_desa: 'Selamat datang di website resmi Desa Tamarenja.',
-                    foto_kepala_desa_url: null,
                 },
                 profil: {
                     nama_desa: 'Tamarenja',
@@ -104,6 +103,29 @@ describe('Portal Publik Pages (Sub-Fase 10.1)', () => {
         expect(wrapper.find('#kegiatan').exists()).toBe(true);
         expect(wrapper.find('#ppid').exists()).toBe(true);
         expect(wrapper.find('#layanan-mandiri').exists()).toBe(true);
+        expect(wrapper.find('#peta').exists()).toBe(true);
+
+        // Section Peta Wilayah Desa Tamarenja (Kanvas Leaflet bersih tanpa iframe place-card + toggle Peta/Satelit + tombol Rute)
+        const petaSection = wrapper.find('[data-testid="beranda-peta-section"]');
+        expect(petaSection.exists()).toBe(true);
+        expect(petaSection.text()).toContain('Peta Wilayah Desa Tamarenja');
+        expect(petaSection.text()).toContain('Jl. Hi. Paggaru No. 80 Tamarenja Kode Pos 94353');
+        expect(petaSection.text()).toContain('Senin - Jumat, 08.00 - 15.30 WITA');
+        expect(petaSection.find('iframe').exists()).toBe(false);
+        const mapCanvas = petaSection.get('[data-testid="beranda-peta-canvas"]');
+        expect(mapCanvas.attributes('data-map-mode')).toBe('m');
+        expect(mapCanvas.attributes('data-has-boundary')).toBe('true');
+        expect(petaSection.get('[data-testid="btn-peta-petunjuk-arah"]').attributes('href')).toContain(
+            'https://www.google.com/maps/dir/?api=1&destination=',
+        );
+        expect(petaSection.get('[data-testid="btn-peta-buka-maps"]').attributes('href')).toContain(
+            'https://www.google.com/maps/search/?api=1&query=',
+        );
+
+        await petaSection.get('[data-testid="btn-map-satellite"]').trigger('click');
+        expect(mapCanvas.attributes('data-map-mode')).toBe('k');
+        await petaSection.get('[data-testid="btn-map-roadmap"]').trigger('click');
+        expect(mapCanvas.attributes('data-map-mode')).toBe('m');
 
         // Section Potensi & Komoditas Desa dan Section Dokumen Publik PPID tampil rapi
         const potensiSection = wrapper.find('[data-testid="beranda-potensi-section"]');

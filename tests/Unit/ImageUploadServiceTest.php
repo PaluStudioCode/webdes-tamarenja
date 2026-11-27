@@ -13,7 +13,7 @@ class ImageUploadServiceTest extends TestCase
     {
         Storage::fake('public');
 
-        $service = new ImageUploadService();
+        $service = new ImageUploadService;
 
         // Unggah gambar berformat JPEG
         $uploadedJpeg = UploadedFile::fake()->image('logo_desa.jpg', 400, 400);
@@ -32,7 +32,7 @@ class ImageUploadServiceTest extends TestCase
     {
         Storage::fake('public');
 
-        $service = new ImageUploadService();
+        $service = new ImageUploadService;
 
         // Buat gambar lebar 2000px
         $uploadedPhoto = UploadedFile::fake()->image('proyek_awal.jpg', 2000, 1000);
@@ -47,7 +47,7 @@ class ImageUploadServiceTest extends TestCase
     {
         Storage::fake('public');
 
-        $service = new ImageUploadService();
+        $service = new ImageUploadService;
         $uploaded = UploadedFile::fake()->image('test.png', 100, 100);
         $path = $service->uploadLogo($uploaded, 'public');
 

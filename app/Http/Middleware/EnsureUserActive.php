@@ -34,7 +34,7 @@ class EnsureUserActive
                 ->route('login')
                 ->with('notification', [
                     'type' => 'error',
-                    'message' => 'Akun Anda telah dinonaktifkan. Silakan hubungi Operator Desa.',
+                    'message' => 'Akun Anda telah dinonaktifkan. Silakan hubungi Sekretaris Desa (Admin).',
                 ]);
         }
 

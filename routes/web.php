@@ -2,7 +2,6 @@
 
 use App\Http\Controllers\Auth\PasswordController;
 use App\Http\Controllers\Panel\ApbdesController;
-use App\Http\Controllers\Panel\BackupController;
 use App\Http\Controllers\Panel\DashboardController;
 use App\Http\Controllers\Panel\DokumenPpidController;
 use App\Http\Controllers\Panel\FilterTahunController;
@@ -16,11 +15,11 @@ use App\Http\Controllers\Panel\ProfilDesaController;
 use App\Http\Controllers\Panel\ProyekPembangunanController;
 use App\Http\Controllers\Panel\SuratKeluarController;
 use App\Http\Controllers\Panel\SuratMasukController;
+use App\Http\Controllers\Panel\TahunAnggaranController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\Publik\LayananMandiriController;
 use App\Http\Controllers\Publik\PortalPublikController;
 use Illuminate\Support\Facades\Route;
-use Inertia\Inertia;
 
 // Rute Portal Halaman Publik Desa (Tanpa Login — Patuh UU PDP No. 27/2022)
 Route::get('/', [PortalPublikController::class, 'beranda'])
@@ -81,8 +80,8 @@ Route::prefix('panel')
     ->name('panel.')
     ->middleware(['auth', 'active'])
     ->group(function () {
-        // Rute Baca, Profil Akun Pribadi & Sesi Bersama (Operator Desa & Kepala Desa)
-        Route::middleware('role:operator,kepala_desa')->group(function () {
+        // Rute Dasar Panel, Profil Akun Pribadi & Sesi Bersama (Seluruh 4 Role Aktif)
+        Route::middleware('role:sekdes,kaur_keuangan,operator_pelayanan,kepala_desa')->group(function () {
             Route::get('/dashboard', [DashboardController::class, 'index'])
                 ->name('dashboard');
 
@@ -98,9 +97,10 @@ Route::prefix('panel')
             Route::put('/akun/password', [PasswordController::class, 'update'])
                 ->name('akun.password.update');
 
-            // Master Data Kependudukan — Rute Baca & Autocomplete (Operator & Kepala Desa)
+            // Master Data Kependudukan — Rute Baca & Autocomplete (Sekdes, Operator Pelayanan, Kepala Desa)
             Route::prefix('kependudukan')
                 ->name('kependudukan.')
+                ->middleware('can:view-kependudukan')
                 ->group(function () {
                     Route::get('/', [PendudukController::class, 'index'])
                         ->name('index');
@@ -115,9 +115,10 @@ Route::prefix('panel')
                         ->name('penduduk.show');
                 });
 
-            // Modul 1: Monitoring Pembangunan Fisik — Rute Baca & Cetak PDF F4 Landscape (Operator & Kepala Desa)
+            // Modul 1: Monitoring Pembangunan Fisik — Rute Baca & Cetak PDF F4 Landscape (Sekdes, Kaur Keuangan, Kepala Desa)
             Route::prefix('pembangunan')
                 ->name('pembangunan.')
+                ->middleware('can:view-pembangunan')
                 ->group(function () {
                     Route::get('/', [ProyekPembangunanController::class, 'index'])
                         ->name('index');
@@ -126,9 +127,10 @@ Route::prefix('panel')
                         ->name('cetak-pdf');
                 });
 
-            // Modul 2: APBDes Multi-Tahun — Rute Baca & Cetak PDF F4 Portrait (Operator & Kepala Desa)
+            // Modul 2: APBDes Multi-Tahun — Rute Baca & Cetak PDF F4 Portrait (Sekdes, Kaur Keuangan, Kepala Desa)
             Route::prefix('apbdes')
                 ->name('apbdes.')
+                ->middleware('can:view-apbdes')
                 ->group(function () {
                     Route::get('/', [ApbdesController::class, 'index'])
                         ->name('index');
@@ -140,9 +142,10 @@ Route::prefix('panel')
                         ->name('dokumen.cetak-pdf');
                 });
 
-            // Modul 3: Administrasi & Persuratan — Rute Baca & Cetak PDF F4 (Operator & Kepala Desa)
+            // Modul 3: Administrasi & Persuratan — Rute Baca & Cetak PDF F4 (Sekdes, Operator Pelayanan, Kepala Desa)
             Route::prefix('persuratan')
                 ->name('persuratan.')
+                ->middleware('can:view-persuratan')
                 ->group(function () {
                     Route::get('/antrean', [SuratKeluarController::class, 'antrean'])
                         ->name('antrean');
@@ -172,77 +175,76 @@ Route::prefix('panel')
                         ->name('surat-masuk.berkas');
                 });
 
-            // Modul 4: Data Sosial (Bansos) & Kegiatan Desa — Rute Baca & Cetak Daftar Hadir F4 Landscape (Operator & Kepala Desa)
+            // Modul 4: Data Sosial (Bansos) & Kegiatan Desa — Rute Baca & Cetak PDF (Sekdes, Operator Pelayanan, Kepala Desa)
             Route::prefix('sosial')
                 ->name('sosial.')
                 ->group(function () {
-                    Route::get('/bansos', [PenerimaBansosController::class, 'index'])
-                        ->name('bansos.index');
+                    Route::middleware('can:view-bansos')->group(function () {
+                        Route::get('/bansos', [PenerimaBansosController::class, 'index'])
+                            ->name('bansos.index');
 
-                    Route::get('/bansos/cetak-pdf', [PenerimaBansosController::class, 'cetakDaftarHadirPdf'])
-                        ->name('bansos.cetak-pdf');
+                        Route::get('/bansos/cetak-pdf', [PenerimaBansosController::class, 'cetakDaftarHadirPdf'])
+                            ->name('bansos.cetak-pdf');
 
-                    Route::get('/bansos/cek-kk/{penduduk}', [PenerimaBansosController::class, 'cekBansosKk'])
-                        ->whereNumber('penduduk')
-                        ->name('bansos.cek-kk');
+                        Route::get('/bansos/cek-kk/{penduduk}', [PenerimaBansosController::class, 'cekBansosKk'])
+                            ->whereNumber('penduduk')
+                            ->name('bansos.cek-kk');
+                    });
 
                     Route::get('/kegiatan', [KegiatanDesaController::class, 'index'])
+                        ->middleware('can:view-kegiatan')
                         ->name('kegiatan.index');
                 });
         });
 
-        // Modul 4: Data Sosial (Bansos) & Kegiatan Desa — Rute Tulis & Import/Export Excel (Khusus Operator Desa)
+        // Modul 4: Data Sosial (Bansos) & Kegiatan Desa — Rute Tulis & Import/Export Excel (Sekdes & Operator Pelayanan)
         Route::prefix('sosial')
             ->name('sosial.')
-            ->middleware('role:operator')
             ->group(function () {
-                Route::post('/bansos', [PenerimaBansosController::class, 'store'])
-                    ->name('bansos.store');
+                Route::middleware('can:manage-bansos')->group(function () {
+                    Route::post('/bansos', [PenerimaBansosController::class, 'store'])
+                        ->name('bansos.store');
 
-                Route::put('/bansos/{bansos}', [PenerimaBansosController::class, 'update'])
-                    ->whereNumber('bansos')
-                    ->name('bansos.update');
+                    Route::put('/bansos/{bansos}', [PenerimaBansosController::class, 'update'])
+                        ->whereNumber('bansos')
+                        ->name('bansos.update');
 
-                Route::delete('/bansos/{bansos}', [PenerimaBansosController::class, 'destroy'])
-                    ->whereNumber('bansos')
-                    ->name('bansos.destroy');
+                    Route::delete('/bansos/{bansos}', [PenerimaBansosController::class, 'destroy'])
+                        ->whereNumber('bansos')
+                        ->name('bansos.destroy');
 
-                Route::get('/bansos/template-excel', [PenerimaBansosController::class, 'downloadTemplate'])
-                    ->name('bansos.template-excel');
+                    Route::get('/bansos/template-excel', [PenerimaBansosController::class, 'downloadTemplate'])
+                        ->name('bansos.template-excel');
 
-                Route::get('/bansos/export-excel', [PenerimaBansosController::class, 'exportExcel'])
-                    ->name('bansos.export-excel');
+                    Route::get('/bansos/export-excel', [PenerimaBansosController::class, 'exportExcel'])
+                        ->name('bansos.export-excel');
 
-                Route::post('/bansos/import-excel', [PenerimaBansosController::class, 'importExcel'])
-                    ->name('bansos.import-excel');
+                    Route::post('/bansos/import-excel', [PenerimaBansosController::class, 'importExcel'])
+                        ->name('bansos.import-excel');
+                });
 
-                Route::get('/kegiatan/buat', [KegiatanDesaController::class, 'create'])
-                    ->name('kegiatan.create');
+                Route::middleware('can:manage-kegiatan')->group(function () {
+                    Route::post('/kegiatan', [KegiatanDesaController::class, 'store'])
+                        ->name('kegiatan.store');
 
-                Route::post('/kegiatan', [KegiatanDesaController::class, 'store'])
-                    ->name('kegiatan.store');
+                    Route::match(['put', 'post'], '/kegiatan/{kegiatan}', [KegiatanDesaController::class, 'update'])
+                        ->whereNumber('kegiatan')
+                        ->name('kegiatan.update');
 
-                Route::get('/kegiatan/{kegiatan}/edit', [KegiatanDesaController::class, 'edit'])
-                    ->whereNumber('kegiatan')
-                    ->name('kegiatan.edit');
+                    Route::patch('/kegiatan/{kegiatan}/publikasi', [KegiatanDesaController::class, 'togglePublikasi'])
+                        ->whereNumber('kegiatan')
+                        ->name('kegiatan.toggle-publikasi');
 
-                Route::match(['put', 'post'], '/kegiatan/{kegiatan}', [KegiatanDesaController::class, 'update'])
-                    ->whereNumber('kegiatan')
-                    ->name('kegiatan.update');
-
-                Route::patch('/kegiatan/{kegiatan}/publikasi', [KegiatanDesaController::class, 'togglePublikasi'])
-                    ->whereNumber('kegiatan')
-                    ->name('kegiatan.toggle-publikasi');
-
-                Route::delete('/kegiatan/{kegiatan}', [KegiatanDesaController::class, 'destroy'])
-                    ->whereNumber('kegiatan')
-                    ->name('kegiatan.destroy');
+                    Route::delete('/kegiatan/{kegiatan}', [KegiatanDesaController::class, 'destroy'])
+                        ->whereNumber('kegiatan')
+                        ->name('kegiatan.destroy');
+                });
             });
 
-        // Modul 3: Administrasi & Persuratan — Rute Tulis / Verifikasi / Pembatalan (Khusus Operator Desa)
+        // Modul 3: Administrasi & Persuratan — Rute Tulis / Verifikasi / Pembatalan (Sekdes & Operator Pelayanan)
         Route::prefix('persuratan')
             ->name('persuratan.')
-            ->middleware('role:operator')
+            ->middleware('can:manage-persuratan')
             ->group(function () {
                 Route::get('/surat-keluar/buat', [SuratKeluarController::class, 'create'])
                     ->name('surat-keluar.create');
@@ -278,19 +280,13 @@ Route::prefix('panel')
                     ->name('surat-masuk.destroy');
             });
 
-        // Modul 1: Monitoring Pembangunan Fisik — Rute Tulis & Sinkronisasi APBDes (Khusus Operator Desa)
+        // Modul 1: Monitoring Pembangunan Fisik — Rute Tulis (Sekdes & Kaur Keuangan)
         Route::prefix('pembangunan')
             ->name('pembangunan.')
-            ->middleware('role:operator')
+            ->middleware('can:manage-pembangunan')
             ->group(function () {
-                Route::get('/tambah', [ProyekPembangunanController::class, 'create'])
-                    ->name('create');
-
                 Route::post('/', [ProyekPembangunanController::class, 'store'])
                     ->name('store');
-
-                Route::get('/{proyek}/edit', [ProyekPembangunanController::class, 'edit'])
-                    ->name('edit');
 
                 Route::match(['put', 'post'], '/{proyek}', [ProyekPembangunanController::class, 'update'])
                     ->name('update');
@@ -299,10 +295,10 @@ Route::prefix('panel')
                     ->name('destroy');
             });
 
-        // Modul 2: APBDes Multi-Tahun — Rute Tulis / Clone & Freeze (Khusus Operator Desa)
+        // Modul 2: APBDes Multi-Tahun — Rute Tulis / Clone & Freeze (Sekdes & Kaur Keuangan)
         Route::prefix('apbdes')
             ->name('apbdes.')
-            ->middleware('role:operator')
+            ->middleware('can:manage-apbdes')
             ->group(function () {
                 Route::post('/', [ApbdesController::class, 'store'])
                     ->name('store');
@@ -317,10 +313,10 @@ Route::prefix('panel')
                     ->name('rincian.update');
             });
 
-        // Master Data Kependudukan — Rute Tulis / Mutasi (Khusus Operator Desa)
+        // Master Data Kependudukan — Rute Tulis / Mutasi (Sekdes & Operator Pelayanan)
         Route::prefix('kependudukan')
             ->name('kependudukan.')
-            ->middleware('role:operator')
+            ->middleware('can:manage-kependudukan')
             ->group(function () {
                 Route::post('/kartu-keluarga', [KartuKeluargaController::class, 'store'])
                     ->name('kk.store');
@@ -353,10 +349,10 @@ Route::prefix('panel')
                     ->name('import-excel');
             });
 
-        // Rute Pengaturan Sistem (Khusus Operator Desa)
+        // Rute Pengaturan Sistem (Khusus Sekretaris Desa / Admin)
         Route::prefix('pengaturan')
             ->name('pengaturan.')
-            ->middleware('role:operator')
+            ->middleware('can:manage-village-settings')
             ->group(function () {
                 Route::redirect('/', '/panel/pengaturan/profil-desa')
                     ->name('index');
@@ -368,7 +364,26 @@ Route::prefix('panel')
                 Route::match(['put', 'post'], '/profil-desa', [ProfilDesaController::class, 'update'])
                     ->name('profil-desa.update');
 
-                // Tab 2: Struktur Organisasi & Tata Kerja (SOTK & BPD)
+                // Tab 2: Master Periode Tahun Anggaran
+                Route::get('/tahun-anggaran', [TahunAnggaranController::class, 'index'])
+                    ->name('tahun-anggaran.index');
+
+                Route::post('/tahun-anggaran', [TahunAnggaranController::class, 'store'])
+                    ->name('tahun-anggaran.store');
+
+                Route::put('/tahun-anggaran/{tahunAnggaran}', [TahunAnggaranController::class, 'update'])
+                    ->whereNumber('tahunAnggaran')
+                    ->name('tahun-anggaran.update');
+
+                Route::patch('/tahun-anggaran/{tahunAnggaran}/aktifkan', [TahunAnggaranController::class, 'activate'])
+                    ->whereNumber('tahunAnggaran')
+                    ->name('tahun-anggaran.activate');
+
+                Route::delete('/tahun-anggaran/{tahunAnggaran}', [TahunAnggaranController::class, 'destroy'])
+                    ->whereNumber('tahunAnggaran')
+                    ->name('tahun-anggaran.destroy');
+
+                // Tab 3: Struktur Organisasi & Tata Kerja (SOTK & BPD)
                 Route::get('/sotk', [PerangkatDesaController::class, 'index'])
                     ->name('sotk.index');
 
@@ -421,16 +436,6 @@ Route::prefix('panel')
 
                 Route::delete('/pengguna/{pengguna}', [PenggunaController::class, 'destroy'])
                     ->name('pengguna.destroy');
-
-                // Tab 5: Backup Data 1x Klik (.sql & .xlsx 8 Sheet)
-                Route::get('/backup', [BackupController::class, 'index'])
-                    ->name('backup.index');
-
-                Route::match(['get', 'post'], '/backup/sql', [BackupController::class, 'downloadSql'])
-                    ->name('backup.sql');
-
-                Route::match(['get', 'post'], '/backup/excel', [BackupController::class, 'downloadExcel'])
-                    ->name('backup.excel');
             });
     });
 

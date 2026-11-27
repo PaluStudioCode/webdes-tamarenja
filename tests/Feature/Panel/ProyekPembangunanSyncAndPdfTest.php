@@ -2,7 +2,6 @@
 
 namespace Tests\Feature\Panel;
 
-use App\Enums\JenisDokumenApbdes;
 use App\Enums\StatusProyek;
 use App\Enums\SumberDanaProyek;
 use App\Enums\UserRole;
@@ -45,7 +44,7 @@ class ProyekPembangunanSyncAndPdfTest extends TestCase
         ]);
 
         $this->operator = User::factory()->create([
-            'role' => UserRole::Operator,
+            'role' => UserRole::KaurKeuangan,
             'is_active' => true,
         ]);
 
@@ -85,7 +84,7 @@ class ProyekPembangunanSyncAndPdfTest extends TestCase
     public function test_validasi_realisasi_melebihi_pagu_dan_koordinat_di_luar_batas_ditolak(): void
     {
         $response = $this->actingAs($this->operator)
-            ->from(route('panel.pembangunan.create'))
+            ->from(route('panel.pembangunan.index'))
             ->post(route('panel.pembangunan.store'), [
                 'tahun_anggaran' => 2026,
                 'nama_kegiatan' => 'Drainase Dusun II',
@@ -98,7 +97,7 @@ class ProyekPembangunanSyncAndPdfTest extends TestCase
                 'progres_fisik' => 0,
             ]);
 
-        $response->assertRedirect(route('panel.pembangunan.create'));
+        $response->assertRedirect(route('panel.pembangunan.index'));
         $response->assertSessionHasErrors(['realisasi_anggaran', 'latitude', 'longitude']);
     }
 
@@ -297,10 +296,6 @@ class ProyekPembangunanSyncAndPdfTest extends TestCase
 
         // Kepala Desa ditolak 403 untuk tambah/simpan proyek
         $this->actingAs($this->kepalaDesa)
-            ->get(route('panel.pembangunan.create'))
-            ->assertForbidden();
-
-        $this->actingAs($this->kepalaDesa)
             ->post(route('panel.pembangunan.store'), [
                 'tahun_anggaran' => 2026,
                 'nama_kegiatan' => 'Proyek Ilegal',
@@ -311,5 +306,22 @@ class ProyekPembangunanSyncAndPdfTest extends TestCase
                 'progres_fisik' => 0,
             ])
             ->assertForbidden();
+    }
+
+    public function test_menolak_proyek_dengan_tahun_anggaran_tidak_terdaftar_di_master_periode(): void
+    {
+        $this->actingAs($this->operator)
+            ->from(route('panel.pembangunan.index'))
+            ->post(route('panel.pembangunan.store'), [
+                'tahun_anggaran' => 2030,
+                'nama_kegiatan' => 'Proyek Tahun Tidak Terdaftar',
+                'lokasi_dusun' => 'Dusun I',
+                'pagu_anggaran' => 100_000_000,
+                'realisasi_anggaran' => 0,
+                'sumber_dana' => SumberDanaProyek::Dds->value,
+                'progres_fisik' => 0,
+            ])
+            ->assertRedirect(route('panel.pembangunan.index'))
+            ->assertSessionHasErrors('tahun_anggaran');
     }
 }

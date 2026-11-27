@@ -20,7 +20,7 @@ class KartuKeluargaFactory extends Factory
             'dusun' => fake()->randomElement(['Dusun I', 'Dusun II', 'Dusun III', 'Dusun IV']),
             'rt' => str_pad((string) fake()->numberBetween(1, 5), 3, '0', STR_PAD_LEFT),
             'rw' => str_pad((string) fake()->numberBetween(1, 3), 3, '0', STR_PAD_LEFT),
-            'alamat' => 'Jl. Poros Desa Tamarenja No. ' . fake()->numberBetween(1, 120),
+            'alamat' => 'Jl. Poros Desa Tamarenja No. '.fake()->numberBetween(1, 120),
             'status_kesejahteraan' => StatusKesejahteraan::NonPrioritas,
             'status_kepemilikan_rumah' => fake()->randomElement(['Milik Sendiri', 'Menumpang', 'Sewa/Kontrak']),
             'kondisi_rumah' => fake()->randomElement(['Permanen', 'Semi Permanen', 'Rumah Panggung', 'Rumah Kayu']),

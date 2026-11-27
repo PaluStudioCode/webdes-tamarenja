@@ -1,6 +1,6 @@
 <script setup>
 import { computed, onMounted, onUnmounted, ref } from 'vue';
-import { Link, usePage } from '@inertiajs/vue3';
+import { Link } from '@inertiajs/vue3';
 import {
     ArrowDown,
     ArrowUp,
@@ -10,6 +10,7 @@ import {
     MoreHorizontal,
 } from 'lucide-vue-next';
 import EmptyState from '@/Components/EmptyState.vue';
+import { usePermissions } from '@/Composables/usePermissions';
 import { formatNumber, formatRupiah } from '@/Utils/formatters';
 
 const MAX_PRIMARY_COLUMNS = 7;
@@ -83,12 +84,11 @@ const props = defineProps({
 
 const emit = defineEmits(['sort', 'page-change', 'action', 'empty-action']);
 
-const page = usePage();
+const { can, hasAnyWritePermission } = usePermissions();
 const openMenuRowId = ref(null);
 const tableRootRef = ref(null);
 
-const userRole = computed(() => page.props?.auth?.user?.role || null);
-const isOperator = computed(() => userRole.value === 'operator');
+const isOperator = hasAnyWritePermission;
 
 // Disiplin anti-penumpukan kolom: maksimal 7 kolom utama
 const visibleColumns = computed(() =>
@@ -124,6 +124,10 @@ function getRowId(row, index) {
 }
 
 function isActionAllowedForRole(action) {
+    if (action.permission) {
+        return can(action.permission);
+    }
+
     const keyLower = String(action.key || '').toLowerCase();
     const requiresOperator =
         typeof action.operatorOnly === 'boolean'

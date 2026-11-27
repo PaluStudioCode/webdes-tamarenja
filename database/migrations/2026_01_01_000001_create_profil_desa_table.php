@@ -27,7 +27,6 @@ return new class extends Migration
             $table->string('logo_desa_path', 255)->nullable();
             $table->string('nama_kepala_desa', 150);
             $table->string('nip_kepala_desa', 50)->nullable();
-            $table->string('foto_kepala_desa_path', 255)->nullable();
             $table->text('sambutan_kepala_desa')->nullable();
             $table->string('nama_sekdes', 150);
             $table->string('nip_sekdes', 50)->nullable();

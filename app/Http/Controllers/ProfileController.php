@@ -36,9 +36,6 @@ class ProfileController extends Controller
         $user->name = $validated['name'];
 
         if (array_key_exists('email', $validated) && $validated['email'] !== null) {
-            if ($user->email !== $validated['email']) {
-                $user->email_verified_at = null;
-            }
             $user->email = $validated['email'];
         }
 

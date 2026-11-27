@@ -169,6 +169,7 @@
     <div class="judul-blok">
         <h1>LAPORAN REALISASI PELAKSANAAN APBDes</h1>
         <p><strong>TAHUN ANGGARAN {{ $apbdes->tahun_anggaran }} &mdash; {{ strtoupper($jenisLabel) }}</strong></p>
+        <p>Periode: {{ $periodeTahun ?? "1 Januari {$apbdes->tahun_anggaran} s/d 31 Desember {$apbdes->tahun_anggaran}" }}</p>
         @if($apbdes->nomor_perdes)
             <p>Nomor Perdes: {{ $apbdes->nomor_perdes }} @if($apbdes->tanggal_penetapan) ({{ $apbdes->tanggal_penetapan->format('d/m/Y') }}) @endif</p>
         @endif
@@ -224,12 +225,7 @@
             @foreach($belanja as $row)
                 <tr>
                     <td class="text-center">{{ $loop->iteration }}</td>
-                    <td>
-                        {{ $row->nama_pos }}
-                        @if($row->is_otomatis_modul_1)
-                            <em>(Otomatis Modul 1)</em>
-                        @endif
-                    </td>
+                    <td>{{ $row->nama_pos }}</td>
                     <td class="text-right">{{ $rp($row->pagu_anggaran) }}</td>
                     <td class="text-right">{{ $rp($row->realisasi_tahap_1) }}</td>
                     <td class="text-right">{{ $rp($row->realisasi_tahap_2) }}</td>

@@ -4,7 +4,6 @@ namespace App\Services;
 
 use App\Enums\StatusProyek;
 use App\Enums\SumberDanaProyek;
-use App\Models\Apbdes;
 use App\Models\ProyekPembangunan;
 use App\Models\User;
 use Illuminate\Http\UploadedFile;
@@ -13,7 +12,6 @@ use Illuminate\Support\Facades\DB;
 class ProyekSyncService
 {
     public function __construct(
-        protected ApbdesService $apbdesService,
         protected ImageUploadService $imageUploadService
     ) {}
 
@@ -37,16 +35,7 @@ class ProyekSyncService
     }
 
     /**
-     * Hitung ulang total Pagu & Realisasi bidang_2_fisik pada dokumen APBDes sasaran tahun T
-     * (mengarah ke Perubahan jika sudah ada, selain itu Murni — termasuk auto-init Murni bila tahun T belum ada).
-     */
-    public function syncTahun(int $tahunAnggaran, ?int $actorId = null): Apbdes
-    {
-        return $this->apbdesService->syncBidang2FisikFromProjects($tahunAnggaran, $actorId);
-    }
-
-    /**
-     * Buat proyek pembangunan fisik baru dalam DB::transaction() dan sinkronkan ke APBDes Bidang 2 Fisik.
+     * Buat proyek pembangunan fisik baru dalam DB::transaction().
      *
      * @param  array<string, mixed>  $data
      * @param  array{foto_0?: ?UploadedFile, foto_50?: ?UploadedFile, foto_100?: ?UploadedFile}  $photoFiles
@@ -57,20 +46,11 @@ class ProyekSyncService
         $tahun = (int) $data['tahun_anggaran'];
         $progres = (int) ($data['progres_fisik'] ?? 0);
         $status = $this->resolveStatusProyek($progres);
-
         $directory = "proyek/{$tahun}";
 
-        $foto0Path = isset($photoFiles['foto_0']) && $photoFiles['foto_0'] instanceof UploadedFile
-            ? $this->imageUploadService->uploadFieldPhoto($photoFiles['foto_0'], $directory)
-            : ($data['foto_0_path'] ?? null);
-
-        $foto50Path = isset($photoFiles['foto_50']) && $photoFiles['foto_50'] instanceof UploadedFile
-            ? $this->imageUploadService->uploadFieldPhoto($photoFiles['foto_50'], $directory)
-            : ($data['foto_50_path'] ?? null);
-
-        $foto100Path = isset($photoFiles['foto_100']) && $photoFiles['foto_100'] instanceof UploadedFile
-            ? $this->imageUploadService->uploadFieldPhoto($photoFiles['foto_100'], $directory)
-            : ($data['foto_100_path'] ?? null);
+        $foto0Path = $this->resolveCheckpointPhoto($data, $photoFiles, 'foto_0', $directory);
+        $foto50Path = $this->resolveCheckpointPhoto($data, $photoFiles, 'foto_50', $directory);
+        $foto100Path = $this->resolveCheckpointPhoto($data, $photoFiles, 'foto_100', $directory);
 
         return DB::transaction(function () use ($data, $tahun, $progres, $status, $foto0Path, $foto50Path, $foto100Path, $userId) {
             $sumberDana = $data['sumber_dana'] instanceof SumberDanaProyek
@@ -103,7 +83,7 @@ class ProyekSyncService
     }
 
     /**
-     * Perbarui proyek pembangunan fisik dalam DB::transaction(), sinkronkan APBDes, dan bersihkan foto lama yang diganti.
+     * Perbarui proyek pembangunan fisik dalam DB::transaction() dan bersihkan foto lama yang diganti.
      *
      * @param  array<string, mixed>  $data
      * @param  array{foto_0?: ?UploadedFile, foto_50?: ?UploadedFile, foto_100?: ?UploadedFile}  $photoFiles
@@ -111,59 +91,28 @@ class ProyekSyncService
     public function updateProject(
         ProyekPembangunan $proyek,
         array $data,
-        array $photoFiles = [],
-        ?int $actorId = null
+        array $photoFiles = []
     ): ProyekPembangunan {
-        $userId = $actorId ?? auth()->id() ?? User::query()->value('id');
-        $oldTahun = (int) $proyek->tahun_anggaran;
-        $newTahun = isset($data['tahun_anggaran']) ? (int) $data['tahun_anggaran'] : $oldTahun;
+        $newTahun = isset($data['tahun_anggaran']) ? (int) $data['tahun_anggaran'] : (int) $proyek->tahun_anggaran;
         $progres = isset($data['progres_fisik']) ? (int) $data['progres_fisik'] : (int) $proyek->progres_fisik;
         $status = $this->resolveStatusProyek($progres);
 
         $directory = "proyek/{$newTahun}";
         $oldPhotosToDelete = [];
 
-        $foto0Path = $proyek->foto_0_path;
-        if (isset($photoFiles['foto_0']) && $photoFiles['foto_0'] instanceof UploadedFile) {
-            if ($proyek->foto_0_path) {
-                $oldPhotosToDelete[] = $proyek->foto_0_path;
-            }
-            $foto0Path = $this->imageUploadService->uploadFieldPhoto($photoFiles['foto_0'], $directory);
-        } elseif (array_key_exists('foto_0_path', $data) && $data['foto_0_path'] !== null) {
-            $foto0Path = $data['foto_0_path'];
-        }
-
-        $foto50Path = $proyek->foto_50_path;
-        if (isset($photoFiles['foto_50']) && $photoFiles['foto_50'] instanceof UploadedFile) {
-            if ($proyek->foto_50_path) {
-                $oldPhotosToDelete[] = $proyek->foto_50_path;
-            }
-            $foto50Path = $this->imageUploadService->uploadFieldPhoto($photoFiles['foto_50'], $directory);
-        } elseif (array_key_exists('foto_50_path', $data) && $data['foto_50_path'] !== null) {
-            $foto50Path = $data['foto_50_path'];
-        }
-
-        $foto100Path = $proyek->foto_100_path;
-        if (isset($photoFiles['foto_100']) && $photoFiles['foto_100'] instanceof UploadedFile) {
-            if ($proyek->foto_100_path) {
-                $oldPhotosToDelete[] = $proyek->foto_100_path;
-            }
-            $foto100Path = $this->imageUploadService->uploadFieldPhoto($photoFiles['foto_100'], $directory);
-        } elseif (array_key_exists('foto_100_path', $data) && $data['foto_100_path'] !== null) {
-            $foto100Path = $data['foto_100_path'];
-        }
+        $foto0Path = $this->resolveCheckpointPhoto($data, $photoFiles, 'foto_0', $directory, $proyek->foto_0_path, $oldPhotosToDelete);
+        $foto50Path = $this->resolveCheckpointPhoto($data, $photoFiles, 'foto_50', $directory, $proyek->foto_50_path, $oldPhotosToDelete);
+        $foto100Path = $this->resolveCheckpointPhoto($data, $photoFiles, 'foto_100', $directory, $proyek->foto_100_path, $oldPhotosToDelete);
 
         $updated = DB::transaction(function () use (
             $proyek,
             $data,
-            $oldTahun,
             $newTahun,
             $progres,
             $status,
             $foto0Path,
             $foto50Path,
-            $foto100Path,
-            $userId
+            $foto100Path
         ) {
             $sumberDana = isset($data['sumber_dana'])
                 ? ($data['sumber_dana'] instanceof SumberDanaProyek ? $data['sumber_dana']->value : (string) $data['sumber_dana'])
@@ -207,10 +156,41 @@ class ProyekSyncService
     /**
      * Soft-delete proyek pembangunan fisik dalam DB::transaction().
      */
-    public function deleteProject(ProyekPembangunan $proyek, ?int $actorId = null): void
+    public function deleteProject(ProyekPembangunan $proyek): void
     {
         DB::transaction(function () use ($proyek) {
             $proyek->delete();
         });
+    }
+
+    /**
+     * Unggah foto checkpoint (0%, 50%, 100%) bila ada berkas baru, atau pertahankan/pakai path yang dikirim.
+     *
+     * @param  array<string, mixed>  $data
+     * @param  array<string, mixed>  $photoFiles
+     * @param  list<string>  $oldPhotosToDelete
+     */
+    protected function resolveCheckpointPhoto(
+        array $data,
+        array $photoFiles,
+        string $key,
+        string $directory,
+        ?string $existingPath = null,
+        array &$oldPhotosToDelete = []
+    ): ?string {
+        if (isset($photoFiles[$key]) && $photoFiles[$key] instanceof UploadedFile) {
+            if ($existingPath !== null && $existingPath !== '') {
+                $oldPhotosToDelete[] = $existingPath;
+            }
+
+            return $this->imageUploadService->uploadFieldPhoto($photoFiles[$key], $directory);
+        }
+
+        $pathKey = "{$key}_path";
+        if (array_key_exists($pathKey, $data) && $data[$pathKey] !== null) {
+            return $data[$pathKey];
+        }
+
+        return $existingPath;
     }
 }

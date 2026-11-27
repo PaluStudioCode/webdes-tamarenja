@@ -10,10 +10,10 @@ use App\Models\ApbdesRincian;
 use App\Models\ProfilDesa;
 use App\Services\ApbdesService;
 use App\Services\PdfService;
+use App\Services\TahunAnggaranService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response as HttpResponse;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -21,11 +21,13 @@ use Inertia\Response;
 class ApbdesController extends Controller
 {
     public function __construct(
-        protected ApbdesService $apbdesService
+        protected ApbdesService $apbdesService,
+        protected TahunAnggaranService $tahunAnggaranService,
     ) {}
 
     /**
      * Halaman pengelolaan APBDes Multi-Tahun (/panel/apbdes).
+     * Tidak lagi membuat dokumen APBDes Rp 0 otomatis saat hanya membuka/ganti tahun sesi.
      */
     public function index(Request $request): Response
     {
@@ -38,8 +40,12 @@ class ApbdesController extends Controller
             $request->session()->put('filter_tahun', $tahunAnggaran);
         }
 
-        // Pastikan minimal dokumen Murni pada tahun terpilih telah terinisialisasi beserta 14 pos baku
-        $murni = $this->apbdesService->initializeMurni($tahunAnggaran, $request->user()?->id);
+        $murni = Apbdes::query()
+            ->with('rincian')
+            ->where('tahun_anggaran', $tahunAnggaran)
+            ->where('jenis_dokumen', JenisDokumenApbdes::Murni)
+            ->first();
+
         $perubahan = Apbdes::query()
             ->with('rincian')
             ->where('tahun_anggaran', $tahunAnggaran)
@@ -47,7 +53,7 @@ class ApbdesController extends Controller
             ->first();
 
         $requestedJenis = $request->input('jenis_dokumen');
-        if ($requestedJenis === JenisDokumenApbdes::Murni->value) {
+        if ($requestedJenis === JenisDokumenApbdes::Murni->value && $murni !== null) {
             $selectedDoc = $murni;
         } elseif ($requestedJenis === JenisDokumenApbdes::Perubahan->value && $perubahan !== null) {
             $selectedDoc = $perubahan;
@@ -56,8 +62,13 @@ class ApbdesController extends Controller
             $selectedDoc = $perubahan ?? $murni;
         }
 
-        $selectedDoc->load('rincian');
-        $summary = $this->apbdesService->calculateSummaryAndBalance($selectedDoc);
+        if ($selectedDoc !== null) {
+            $this->apbdesService->ensureFourteenStandardRows($selectedDoc);
+            $selectedDoc->load('rincian');
+            $summary = $this->apbdesService->calculateSummaryAndBalance($selectedDoc);
+        } else {
+            $summary = $this->emptySummary();
+        }
 
         // Data perbandingan lintas tahun untuk Tab Grafik Multi-Tahun
         $allActiveDocs = Apbdes::query()
@@ -86,8 +97,10 @@ class ApbdesController extends Controller
 
         return Inertia::render('Apbdes/Index', [
             'tahun_anggaran' => $tahunAnggaran,
-            'dokumen_aktif' => $this->transformDocument($selectedDoc),
-            'dokumen_murni' => $this->transformDocument($murni),
+            'periode_tahun' => $this->tahunAnggaranService->resolveDetailForYear($tahunAnggaran),
+            'has_dokumen' => $selectedDoc !== null,
+            'dokumen_aktif' => $selectedDoc ? $this->transformDocument($selectedDoc) : null,
+            'dokumen_murni' => $murni ? $this->transformDocument($murni) : null,
             'dokumen_perubahan' => $perubahan ? $this->transformDocument($perubahan) : null,
             'has_perubahan' => $perubahan !== null,
             'ringkasan' => $summary,
@@ -102,14 +115,14 @@ class ApbdesController extends Controller
     {
         $validated = $request->validate(
             [
-                'tahun_anggaran' => ['required', 'integer', 'between:2020,2100'],
+                'tahun_anggaran' => ['required', 'integer', 'between:2000,2100'],
                 'jenis_dokumen' => ['required', Rule::in(['murni', 'perubahan'])],
                 'nomor_perdes' => ['nullable', 'string', 'max:100'],
                 'tanggal_penetapan' => ['nullable', 'date'],
             ],
             [
                 'tahun_anggaran.required' => 'Tahun anggaran wajib diisi.',
-                'tahun_anggaran.between' => 'Tahun anggaran harus berada di antara 2020 dan 2100.',
+                'tahun_anggaran.between' => 'Tahun anggaran harus berada di antara 2000 dan 2100.',
                 'jenis_dokumen.required' => 'Jenis dokumen APBDes wajib dipilih.',
                 'jenis_dokumen.in' => 'Jenis dokumen harus murni atau perubahan.',
             ]
@@ -151,7 +164,7 @@ class ApbdesController extends Controller
     public function createPerubahan(Request $request): RedirectResponse
     {
         $validated = $request->validate([
-            'tahun_anggaran' => ['required', 'integer', 'between:2020,2100'],
+            'tahun_anggaran' => ['required', 'integer', 'between:2000,2100'],
             'nomor_perdes' => ['nullable', 'string', 'max:100'],
             'tanggal_penetapan' => ['nullable', 'date'],
         ]);
@@ -235,7 +248,7 @@ class ApbdesController extends Controller
      * Cetak / Unduh PDF Laporan Realisasi APBDes ukuran Kertas F4 Portrait.
      * Dapat diakses oleh Operator Desa maupun Kepala Desa.
      */
-    public function cetakPdf(Request $request, ?Apbdes $apbdes = null): HttpResponse
+    public function cetakPdf(Request $request, ?Apbdes $apbdes = null): HttpResponse|RedirectResponse
     {
         $profilDesa = ProfilDesa::singleton();
 
@@ -252,13 +265,23 @@ class ApbdesController extends Controller
                 $query->orderByDesc('is_aktif_publik');
             }
 
-            $apbdes = $query->first() ?? $this->apbdesService->initializeMurni($tahun, $request->user()?->id);
+            $apbdes = $query->first();
+
+            if ($apbdes === null) {
+                return redirect()
+                    ->route('panel.apbdes.index', ['tahun' => $tahun])
+                    ->with('notification', [
+                        'type' => 'warning',
+                        'message' => "Dokumen APBDes TA {$tahun} belum disiapkan sehingga laporan PDF belum dapat dicetak.",
+                    ]);
+            }
         } else {
             $apbdes->load('rincian');
         }
 
         $summary = $this->apbdesService->calculateSummaryAndBalance($apbdes);
         $logoBase64 = $this->resolveLogoBase64($profilDesa);
+        $periodeTahun = $this->tahunAnggaranService->resolvePeriodeLengkap((int) $apbdes->tahun_anggaran);
 
         $jenisVal = $apbdes->jenis_dokumen instanceof JenisDokumenApbdes
             ? $apbdes->jenis_dokumen->value
@@ -271,9 +294,40 @@ class ApbdesController extends Controller
             'summary' => $summary,
             'profilDesa' => $profilDesa,
             'logoBase64' => $logoBase64,
+            'periodeTahun' => $periodeTahun,
         ], 'portrait');
 
         return $pdf->download($filename);
+    }
+
+    /**
+     * Ringkasan kosong ketika tahun terpilih belum memiliki dokumen APBDes.
+     *
+     * @return array<string, mixed>
+     */
+    protected function emptySummary(): array
+    {
+        return [
+            'total_pagu_pendapatan' => 0,
+            'total_realisasi_pendapatan' => 0,
+            'persentase_realisasi_pendapatan' => 0.0,
+            'total_pagu_belanja' => 0,
+            'total_realisasi_belanja' => 0,
+            'sisa_anggaran_belanja' => 0,
+            'persentase_serapan_belanja' => 0.0,
+            'pagu_pembiayaan_penerimaan' => 0,
+            'realisasi_pembiayaan_penerimaan' => 0,
+            'pagu_pembiayaan_pengeluaran' => 0,
+            'realisasi_pembiayaan_pengeluaran' => 0,
+            'pembiayaan_netto_pagu' => 0,
+            'pembiayaan_netto_realisasi' => 0,
+            'ketersediaan_dana_pagu' => 0,
+            'selisih_keseimbangan' => 0,
+            'selisih_keseimbangan_pagu' => 0,
+            'is_seimbang' => true,
+            'is_pagu_seimbang' => true,
+            'lima_bidang' => [],
+        ];
     }
 
     /**
@@ -312,7 +366,6 @@ class ApbdesController extends Controller
                     'kelompok' => $kelompokVal,
                     'kode_pos' => $r->kode_pos,
                     'nama_pos' => $r->nama_pos,
-                    'is_otomatis_modul_1' => (bool) $r->is_otomatis_modul_1,
                     'pagu_anggaran' => (int) $r->pagu_anggaran,
                     'realisasi_tahap_1' => (int) $r->realisasi_tahap_1,
                     'realisasi_tahap_2' => (int) $r->realisasi_tahap_2,

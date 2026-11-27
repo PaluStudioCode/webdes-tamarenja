@@ -1,7 +1,7 @@
 <script setup>
 import { computed, watch } from 'vue';
-import { useForm, usePage } from '@inertiajs/vue3';
-import { Save, X } from 'lucide-vue-next';
+import { Link, useForm, usePage } from '@inertiajs/vue3';
+import { Save } from 'lucide-vue-next';
 import BaseModal from '@/Components/BaseModal.vue';
 import BaseButton from '@/Components/BaseButton.vue';
 import CurrencyInput from '@/Components/CurrencyInput.vue';
@@ -9,6 +9,7 @@ import DusunCombobox from '@/Components/DusunCombobox.vue';
 import LeafletMapPicker from '@/Components/LeafletMapPicker.vue';
 import ProjectPhotoCheckpoints from '@/Components/ProjectPhotoCheckpoints.vue';
 import StatusBadge from '@/Components/StatusBadge.vue';
+import { usePermissions } from '@/Composables/usePermissions';
 
 const props = defineProps({
     show: {
@@ -44,9 +45,9 @@ const props = defineProps({
 const emit = defineEmits(['close']);
 
 const page = usePage();
-const isOperator = computed(
-    () => page.props?.auth?.user?.role === 'operator',
-);
+const { can } = usePermissions();
+const isOperator = computed(() => can('manage_pembangunan'));
+const canManagePengaturan = computed(() => can('manage_pengaturan'));
 
 const form = useForm({
     tahun_anggaran: props.tahunAnggaran,
@@ -65,6 +66,43 @@ const form = useForm({
     foto_0: null,
     foto_50: null,
     foto_100: null,
+});
+
+const tahunAnggaranOptions = computed(() => {
+    const source =
+        Array.isArray(page.props?.tahun_anggaran_list) &&
+        page.props.tahun_anggaran_list.length > 0
+            ? page.props.tahun_anggaran_list
+            : [
+                  {
+                      tahun: Number(props.tahunAnggaran),
+                      periode_label: `1 Jan – 31 Des ${props.tahunAnggaran}`,
+                      is_aktif: true,
+                  },
+              ];
+
+    const map = new Map();
+    for (const item of source) {
+        const yr = Number(item.tahun);
+        if (!Number.isNaN(yr) && yr > 0) {
+            map.set(yr, {
+                tahun: yr,
+                periode_label: item.periode_label || `1 Jan – 31 Des ${yr}`,
+                is_aktif: Boolean(item.is_aktif),
+            });
+        }
+    }
+
+    const currentYr = Number(form.tahun_anggaran);
+    if (currentYr && !map.has(currentYr)) {
+        map.set(currentYr, {
+            tahun: currentYr,
+            periode_label: `1 Jan – 31 Des ${currentYr}`,
+            is_aktif: false,
+        });
+    }
+
+    return Array.from(map.values()).sort((a, b) => b.tahun - a.tahun);
 });
 
 function initFormData() {
@@ -241,22 +279,39 @@ function submitForm() {
                     </div>
 
                     <div class="space-y-1.5">
-                        <label
-                            for="modal_tahun_anggaran"
-                            class="block text-sm font-medium text-slate-700"
-                        >
-                            Tahun Anggaran <span class="text-red-600">*</span>
-                        </label>
-                        <input
+                        <div class="flex items-center justify-between gap-2">
+                            <label
+                                for="modal_tahun_anggaran"
+                                class="block text-sm font-medium text-slate-700"
+                            >
+                                Tahun Anggaran <span class="text-red-600">*</span>
+                            </label>
+                            <Link
+                                v-if="canManagePengaturan"
+                                href="/panel/pengaturan/tahun-anggaran"
+                                data-testid="link-kelola-tahun-proyek"
+                                class="text-xs font-medium text-blue-700 hover:underline"
+                            >
+                                Kelola Periode &rarr;
+                            </Link>
+                        </div>
+                        <select
                             id="modal_tahun_anggaran"
                             v-model.number="form.tahun_anggaran"
-                            type="number"
-                            min="2020"
-                            max="2100"
                             required
                             data-testid="input-tahun-anggaran-modal"
                             class="h-10 w-full rounded-md border border-slate-300 bg-white px-3 text-sm tabular-nums text-slate-900 focus:border-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-700/20"
-                        />
+                        >
+                            <option
+                                v-for="opt in tahunAnggaranOptions"
+                                :key="opt.tahun"
+                                :value="opt.tahun"
+                            >
+                                TA {{ opt.tahun }} ({{ opt.periode_label }}){{
+                                    opt.is_aktif ? ' • Aktif' : ''
+                                }}
+                            </option>
+                        </select>
                         <p v-if="form.errors.tahun_anggaran" class="text-xs font-medium text-red-600">
                             {{ form.errors.tahun_anggaran }}
                         </p>

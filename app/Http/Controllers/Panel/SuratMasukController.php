@@ -9,6 +9,7 @@ use App\Models\ProfilDesa;
 use App\Models\SuratKeluar;
 use App\Models\SuratMasuk;
 use App\Services\PdfService;
+use App\Services\TahunAnggaranService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response as HttpResponse;
@@ -225,10 +226,12 @@ class SuratMasukController extends Controller
             ->get();
 
         $logoBase64 = $this->resolveLogoBase64($profilDesa);
+        $periodeTahun = app(TahunAnggaranService::class)->resolvePeriodeLengkap($tahun);
         $filename = sprintf('Buku_Agenda_Surat_Masuk_TA_%d.pdf', $tahun);
 
         $pdf = PdfService::createF4Pdf('pdf.agenda-surat-masuk', [
             'tahun' => $tahun,
+            'periodeTahun' => $periodeTahun,
             'suratMasukList' => $suratMasukList,
             'profilDesa' => $profilDesa,
             'logoBase64' => $logoBase64,
@@ -244,7 +247,7 @@ class SuratMasukController extends Controller
             $ext = 'jpg';
         }
 
-        $filename = Str::uuid()->toString() . '.' . $ext;
+        $filename = Str::uuid()->toString().'.'.$ext;
         $directory = "surat-masuk/{$tahun}";
 
         return $file->storeAs($directory, $filename, 'private');

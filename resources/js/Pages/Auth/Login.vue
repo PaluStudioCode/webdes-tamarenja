@@ -57,7 +57,7 @@ function submit() {
                     autofocus
                     required
                     data-testid="login-email-input"
-                    placeholder="Contoh: operator@desa.id"
+                    placeholder="Contoh: sekdes@desa.id"
                     :aria-invalid="Boolean(form.errors.email) || undefined"
                     :class="[
                         'h-10 w-full rounded-md border bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 transition-colors focus:outline-none focus:ring-2',

@@ -12,7 +12,6 @@ import EmptyState from '@/Components/EmptyState.vue';
 import FileDropzone from '@/Components/FileDropzone.vue';
 import NikSearchAutocomplete from '@/Components/NikSearchAutocomplete.vue';
 import ProjectPhotoCheckpoints from '@/Components/ProjectPhotoCheckpoints.vue';
-import SlideOverDrawer from '@/Components/SlideOverDrawer.vue';
 import StatCard from '@/Components/StatCard.vue';
 import StatusBadge from '@/Components/StatusBadge.vue';
 import UnifiedFilterBar from '@/Components/UnifiedFilterBar.vue';
@@ -26,7 +25,7 @@ describe('Sub-Fase 3.3: Komponen UI Dasar, Tabel Anti-Penumpukan & Input Khusus 
         vi.useRealTimers();
     });
 
-    describe('BaseCard, BaseButton, StatCard, BaseModal & SlideOverDrawer', () => {
+    describe('BaseCard, BaseButton, StatCard & BaseModal', () => {
         it('mencegah border dan shadow ganda pada nested BaseCard', () => {
             const NestedHarness = defineComponent({
                 components: { BaseCard },
@@ -71,7 +70,7 @@ describe('Sub-Fase 3.3: Komponen UI Dasar, Tabel Anti-Penumpukan & Input Khusus 
             expect(loadingBtn.find('[data-testid="button-spinner"]').exists()).toBe(true);
         });
 
-        it('merender StatCard tabular-nums serta menutup BaseModal dan SlideOverDrawer dengan Escape', async () => {
+        it('merender StatCard tabular-nums serta menutup BaseModal dengan Escape', async () => {
             const stat = mount(StatCard, {
                 props: {
                     label: 'Total Pagu APBDes',
@@ -90,14 +89,6 @@ describe('Sub-Fase 3.3: Komponen UI Dasar, Tabel Anti-Penumpukan & Input Khusus 
             expect(modal.get('[data-testid="base-modal"]').text()).toContain('Tambah Perangkat SOTK');
             window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
             expect(modal.emitted('close')).toBeTruthy();
-
-            const drawer = mount(SlideOverDrawer, {
-                props: { show: true, title: 'Detail Anggota KK' },
-                slots: { default: '<p>Daftar Anggota</p>' },
-            });
-            expect(drawer.get('[data-testid="slide-over-drawer"]').text()).toContain('Detail Anggota KK');
-            await drawer.get('[data-testid="drawer-close-btn"]').trigger('click');
-            expect(drawer.emitted('close')).toBeTruthy();
         });
     });
 
@@ -137,9 +128,9 @@ describe('Sub-Fase 3.3: Komponen UI Dasar, Tabel Anti-Penumpukan & Input Khusus 
     });
 
     describe('EmptyState, DataTable & UnifiedFilterBar (Visibilitas Role & Anti-Penumpukan)', () => {
-        it('menyembunyikan tombol tambah pada EmptyState bagi kepala_desa dan menampilkannya bagi operator', async () => {
+        it('menyembunyikan tombol tambah pada EmptyState bagi kepala_desa dan menampilkannya bagi sekdes', async () => {
             const page = usePage();
-            page.props.auth.user = { id: 1, name: 'Operator', role: 'operator' };
+            page.props.auth.user = { id: 1, name: 'Sekretaris Desa', role: 'sekdes' };
 
             const wrapper = mount(EmptyState, {
                 props: {
@@ -157,7 +148,7 @@ describe('Sub-Fase 3.3: Komponen UI Dasar, Tabel Anti-Penumpukan & Input Khusus 
 
         it('membatasi DataTable maks 7 kolom, meratakan kanan Rupiah tabular-nums, serta menyembunyikan aksi edit/hapus bagi kepala_desa', async () => {
             const page = usePage();
-            page.props.auth.user = { id: 1, name: 'Operator', role: 'operator' };
+            page.props.auth.user = { id: 1, name: 'Sekretaris Desa', role: 'sekdes' };
 
             const eightColumns = Array.from({ length: 8 }, (_, idx) => ({
                 key: idx === 2 ? 'pagu_anggaran' : `col_${idx + 1}`,
@@ -225,7 +216,7 @@ describe('Sub-Fase 3.3: Komponen UI Dasar, Tabel Anti-Penumpukan & Input Khusus 
 
         it('merender aksi responsif pada DataTable ketika responsiveActions=true (inline di desktop, titik tiga di mobile)', async () => {
             const page = usePage();
-            page.props.auth.user = { id: 1, name: 'Operator', role: 'operator' };
+            page.props.auth.user = { id: 1, name: 'Operator Pelayanan', role: 'operator_pelayanan' };
 
             const columns = [
                 { key: 'nomor_kk', label: 'Nomor KK' },

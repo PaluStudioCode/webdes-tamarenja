@@ -5,8 +5,10 @@ namespace App\Http\Controllers\Panel;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Pengaturan\UpdateProfilDesaRequest;
 use App\Models\ProfilDesa;
+use App\Models\TahunAnggaran;
 use App\Services\ImageUploadService;
 use App\Services\PhoneNormalizerService;
+use App\Services\TahunAnggaranService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -18,6 +20,7 @@ class ProfilDesaController extends Controller
 {
     public function __construct(
         private readonly ImageUploadService $imageUploadService,
+        private readonly TahunAnggaranService $tahunAnggaranService,
     ) {}
 
     /**
@@ -49,10 +52,6 @@ class ProfilDesaController extends Controller
                     : null,
                 'nama_kepala_desa' => $profil->nama_kepala_desa,
                 'nip_kepala_desa' => $profil->nip_kepala_desa,
-                'foto_kepala_desa_path' => $profil->foto_kepala_desa_path,
-                'foto_kepala_desa_url' => $profil->foto_kepala_desa_path
-                    ? Storage::disk('public')->url($profil->foto_kepala_desa_path)
-                    : null,
                 'sambutan_kepala_desa' => $profil->sambutan_kepala_desa,
                 'nama_sekdes' => $profil->nama_sekdes,
                 'nip_sekdes' => $profil->nip_sekdes,
@@ -63,11 +62,16 @@ class ProfilDesaController extends Controller
                 'indikator_desa' => $profil->resolvedIndikatorDesa(),
                 'tahun_anggaran_aktif' => (int) $profil->tahun_anggaran_aktif,
             ],
+            'tahun_anggaran_options' => $this->tahunAnggaranService
+                ->allOrdered()
+                ->map(fn (TahunAnggaran $row): array => $this->tahunAnggaranService->toFrontendArray($row))
+                ->values()
+                ->all(),
         ]);
     }
 
     /**
-     * Perbarui identitas desa, daftar dusun, misi, pejabat, tahun aktif, serta logo (.png) & foto Kades.
+     * Perbarui identitas desa, daftar dusun, misi, pejabat, tahun aktif, serta logo (.png).
      */
     public function update(UpdateProfilDesaRequest $request): RedirectResponse
     {
@@ -77,25 +81,12 @@ class ProfilDesaController extends Controller
         $validated = $request->validated();
 
         $oldLogoPath = $profil->logo_desa_path;
-        $oldFotoKadesPath = $profil->foto_kepala_desa_path;
         $newLogoPath = null;
-        $newFotoKadesPath = null;
 
-        DB::transaction(function () use ($request, $profil, $validated, &$newLogoPath, &$newFotoKadesPath): void {
+        DB::transaction(function () use ($request, $profil, $validated, &$newLogoPath): void {
             if ($request->hasFile('logo_desa')) {
                 $newLogoPath = $this->imageUploadService->uploadLogo(
                     $request->file('logo_desa'),
-                    'public'
-                );
-            }
-
-            if ($request->hasFile('foto_kepala_desa')) {
-                $newFotoKadesPath = $this->imageUploadService->uploadFieldPhoto(
-                    $request->file('foto_kepala_desa'),
-                    'sotk',
-                    'webp',
-                    1600,
-                    80,
                     'public'
                 );
             }
@@ -137,20 +128,14 @@ class ProfilDesaController extends Controller
                 $profil->logo_desa_path = $newLogoPath;
             }
 
-            if ($newFotoKadesPath !== null) {
-                $profil->foto_kepala_desa_path = $newFotoKadesPath;
-            }
-
             $profil->save();
+
+            $this->tahunAnggaranService->setActiveYear((int) $validated['tahun_anggaran_aktif']);
         });
 
         // Hapus berkas lama setelah transaksi database berhasil
         if ($newLogoPath !== null && $oldLogoPath && $oldLogoPath !== $newLogoPath) {
             $this->imageUploadService->deleteIfExists($oldLogoPath, 'public');
-        }
-
-        if ($newFotoKadesPath !== null && $oldFotoKadesPath && $oldFotoKadesPath !== $newFotoKadesPath) {
-            $this->imageUploadService->deleteIfExists($oldFotoKadesPath, 'public');
         }
 
         return back()->with('notification', [

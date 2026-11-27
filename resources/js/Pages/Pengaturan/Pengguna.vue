@@ -3,7 +3,6 @@ import { computed, ref } from 'vue';
 import { Head, router, useForm, usePage } from '@inertiajs/vue3';
 import { Pencil, Plus, Power, Trash2 } from 'lucide-vue-next';
 import BaseButton from '@/Components/BaseButton.vue';
-import BaseCallout from '@/Components/BaseCallout.vue';
 import BaseModal from '@/Components/BaseModal.vue';
 import ContextualTabs from '@/Components/ContextualTabs.vue';
 import DataTable from '@/Components/DataTable.vue';
@@ -11,8 +10,14 @@ import PageHeader from '@/Components/PageHeader.vue';
 import StatusBadge from '@/Components/StatusBadge.vue';
 import UnifiedFilterBar from '@/Components/UnifiedFilterBar.vue';
 import { useConfirm } from '@/Composables/useConfirm';
+import {
+    DEFAULT_ROLE_OPTIONS,
+    resolveRoleBadgeClass,
+    resolveRoleLabel,
+} from '@/Composables/usePermissions';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import { formatDateTime } from '@/Utils/formatters';
+import { PENGATURAN_TABS } from '@/Utils/pengaturanTabs';
 
 const props = defineProps({
     users: {
@@ -22,6 +27,14 @@ const props = defineProps({
     filters: {
         type: Object,
         default: () => ({ search: '', role: '' }),
+    },
+    roleOptions: {
+        type: Array,
+        default: () => DEFAULT_ROLE_OPTIONS,
+    },
+    activeAdminCount: {
+        type: Number,
+        default: null,
     },
     activeOperatorCount: {
         type: Number,
@@ -34,21 +47,7 @@ const confirm = useConfirm();
 
 const currentUserId = computed(() => Number(page.props?.auth?.user?.id || 0));
 
-const pengaturanTabs = [
-    {
-        key: 'profil-desa',
-        label: 'Profil & Kop',
-        href: '/panel/pengaturan/profil-desa',
-    },
-    { key: 'sotk', label: 'SOTK', href: '/panel/pengaturan/sotk' },
-    { key: 'ppid', label: 'Dokumen PPID', href: '/panel/pengaturan/ppid' },
-    {
-        key: 'pengguna',
-        label: 'Pengguna',
-        href: '/panel/pengaturan/pengguna',
-    },
-    { key: 'backup', label: 'Backup Data', href: '/panel/pengaturan/backup' },
-];
+const pengaturanTabs = PENGATURAN_TABS;
 
 const columns = [
     { key: 'name', label: 'Nama & Email' },
@@ -60,16 +59,28 @@ const columns = [
 const searchQuery = ref(props.filters?.search || '');
 const roleFilter = ref(props.filters?.role || '');
 
+const resolvedRoleOptions = computed(() =>
+    Array.isArray(props.roleOptions) && props.roleOptions.length > 0
+        ? props.roleOptions
+        : DEFAULT_ROLE_OPTIONS,
+);
+
+const resolvedActiveAdminCount = computed(() =>
+    props.activeAdminCount !== null && props.activeAdminCount !== undefined
+        ? Number(props.activeAdminCount)
+        : Number(props.activeOperatorCount ?? 1),
+);
+
 const filterDefinitions = computed(() => [
     {
         key: 'role',
         label: 'Peran',
         value: roleFilter.value,
         allLabel: 'Semua Peran',
-        options: [
-            { value: 'operator', label: 'Operator Desa' },
-            { value: 'kepala_desa', label: 'Kepala Desa' },
-        ],
+        options: resolvedRoleOptions.value.map((opt) => ({
+            value: opt.value,
+            label: opt.label,
+        })),
     },
 ]);
 
@@ -104,7 +115,7 @@ const editingUser = ref(null);
 const userForm = useForm({
     name: '',
     email: '',
-    role: 'operator',
+    role: 'operator_pelayanan',
     is_active: true,
     password: '',
     password_confirmation: '',
@@ -116,7 +127,7 @@ function openCreateModal() {
     userForm.clearErrors();
     userForm.name = '';
     userForm.email = '';
-    userForm.role = 'operator';
+    userForm.role = 'operator_pelayanan';
     userForm.is_active = true;
     userForm.password = '';
     userForm.password_confirmation = '';
@@ -158,16 +169,16 @@ function isSelfRow(row) {
     return Number(row.id) === currentUserId.value;
 }
 
-function isLastActiveOperatorRow(row) {
+function isLastActiveAdminRow(row) {
     return (
-        row.role === 'operator' &&
+        row.role === 'sekdes' &&
         Boolean(row.is_active) &&
-        props.activeOperatorCount <= 1
+        resolvedActiveAdminCount.value <= 1
     );
 }
 
 function isLockoutProtected(row) {
-    return isSelfRow(row) || isLastActiveOperatorRow(row);
+    return isSelfRow(row) || isLastActiveAdminRow(row);
 }
 
 async function handleToggleStatus(row) {
@@ -224,7 +235,7 @@ async function handleDeleteUser(row) {
 
         <PageHeader
             title="Pengaturan Sistem"
-            description="Kelola akun perangkat desa internal (Operator Desa & Kepala Desa) beserta pemulihan kata sandi."
+            description="Kelola akun perangkat desa internal (Sekretaris Desa, Kaur Keuangan, Operator Pelayanan & Kepala Desa) beserta pemulihan kata sandi."
         >
             <template #actions>
                 <BaseButton
@@ -239,17 +250,6 @@ async function handleDeleteUser(row) {
         </PageHeader>
 
         <ContextualTabs :tabs="pengaturanTabs" />
-
-        <BaseCallout
-            variant="info"
-            title="Proteksi Keamanan Akun & Anti Self-Lockout"
-        >
-            Sistem wajib menyisakan minimal 1 akun
-            <strong>Operator Desa</strong> berstatus aktif dan mengunci tombol
-            nonaktif/hapus pada akun yang sedang Anda gunakan sendiri. Jika
-            seluruh operator lupa kata sandi, gunakan perintah server
-            <code>php artisan desa:reset-password {email}</code>.
-        </BaseCallout>
 
         <UnifiedFilterBar
             v-model="searchQuery"
@@ -286,12 +286,13 @@ async function handleDeleteUser(row) {
             </template>
 
             <template #cell-role="{ row }">
-                <span class="text-sm font-medium text-slate-700">
-                    {{
-                        row.role === 'kepala_desa'
-                            ? 'Kepala Desa'
-                            : 'Operator Desa'
-                    }}
+                <span
+                    :class="[
+                        'inline-flex items-center rounded-md border px-2 py-0.5 text-xs font-medium',
+                        resolveRoleBadgeClass(row.role),
+                    ]"
+                >
+                    {{ resolveRoleLabel(row.role, row.role_label) }}
                 </span>
             </template>
 
@@ -455,11 +456,12 @@ async function handleDeleteUser(row) {
                             "
                             class="h-10 w-full rounded-md border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-700/20 disabled:bg-slate-100"
                         >
-                            <option value="operator">
-                                Operator Desa (Operasional Penuh)
-                            </option>
-                            <option value="kepala_desa">
-                                Kepala Desa / BPD (Read-Only &amp; Cetak PDF)
+                            <option
+                                v-for="opt in resolvedRoleOptions"
+                                :key="opt.value"
+                                :value="opt.value"
+                            >
+                                {{ opt.label }}
                             </option>
                         </select>
                         <p

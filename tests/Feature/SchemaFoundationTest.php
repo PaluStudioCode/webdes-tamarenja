@@ -29,7 +29,7 @@ class SchemaFoundationTest extends TestCase
     public function test_all_13_php_backed_enums_match_prd_values(): void
     {
         $this->assertSame(
-            ['operator', 'kepala_desa'],
+            ['sekdes', 'kaur_keuangan', 'operator_pelayanan', 'kepala_desa'],
             array_column(UserRole::cases(), 'value')
         );
 
@@ -134,15 +134,26 @@ class SchemaFoundationTest extends TestCase
             'id', 'name', 'email', 'password', 'role', 'is_active',
             'last_login_at', 'remember_token', 'created_at', 'updated_at',
         ]));
+        $this->assertFalse(Schema::hasColumn('users', 'email_verified_at'));
+        $this->assertFalse(Schema::hasTable('password_reset_tokens'));
+        $this->assertFalse(Schema::hasTable('jobs'));
+        $this->assertFalse(Schema::hasTable('job_batches'));
+        $this->assertFalse(Schema::hasTable('failed_jobs'));
 
         $this->assertTrue(Schema::hasColumns('profil_desa', [
             'id', 'nama_desa', 'kode_desa_surat', 'kecamatan', 'kabupaten',
             'provinsi', 'kode_wilayah', 'daftar_dusun', 'alamat_kantor',
             'jam_pelayanan', 'email_desa', 'no_wa_pelayanan', 'logo_desa_path',
-            'nama_kepala_desa', 'nip_kepala_desa', 'foto_kepala_desa_path',
+            'nama_kepala_desa', 'nip_kepala_desa',
             'sambutan_kepala_desa', 'nama_sekdes', 'nip_sekdes', 'visi', 'misi',
-            'sejarah_singkat', 'potensi_unggulan', 'tahun_anggaran_aktif',
+            'sejarah_singkat', 'potensi_unggulan', 'indikator_desa', 'tahun_anggaran_aktif',
             'created_at', 'updated_at',
+        ]));
+        $this->assertFalse(Schema::hasColumn('profil_desa', 'foto_kepala_desa_path'));
+
+        $this->assertTrue(Schema::hasColumns('tahun_anggaran', [
+            'id', 'tahun', 'tanggal_mulai', 'tanggal_selesai', 'is_aktif',
+            'keterangan', 'created_at', 'updated_at',
         ]));
 
         $this->assertTrue(Schema::hasColumns('kartu_keluarga', [
@@ -166,12 +177,17 @@ class SchemaFoundationTest extends TestCase
 
     public function test_user_factory_states_and_casts_work_properly(): void
     {
-        $operator = User::factory()->operator()->create();
+        $sekdes = User::factory()->sekdes()->create();
+        $keuangan = User::factory()->kaurKeuangan()->create();
+        $pelayanan = User::factory()->operatorPelayanan()->create();
         $kades = User::factory()->kepalaDesa()->inactive()->create();
 
-        $this->assertSame(UserRole::Operator, $operator->role);
-        $this->assertTrue($operator->is_active);
-        $this->assertNull($operator->last_login_at);
+        $this->assertSame(UserRole::Sekdes, $sekdes->role);
+        $this->assertTrue($sekdes->is_active);
+        $this->assertNull($sekdes->last_login_at);
+
+        $this->assertSame(UserRole::KaurKeuangan, $keuangan->role);
+        $this->assertSame(UserRole::OperatorPelayanan, $pelayanan->role);
 
         $this->assertSame(UserRole::KepalaDesa, $kades->role);
         $this->assertFalse($kades->is_active);

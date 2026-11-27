@@ -43,7 +43,7 @@ class AuthenticationTest extends TestCase
         $profil = ProfilDesa::singleton();
 
         $user = User::factory()->create([
-            'role' => UserRole::Operator,
+            'role' => UserRole::Sekdes,
             'is_active' => true,
             'last_login_at' => null,
         ]);

@@ -17,7 +17,7 @@ class SchemaOperationalTest extends TestCase
     private function createSamplePenduduk(string $kkSuffix = '0001', string $nikSuffix = '0001'): int
     {
         $kkId = DB::table('kartu_keluarga')->insertGetId([
-            'nomor_kk' => '720101123456' . $kkSuffix,
+            'nomor_kk' => '720101123456'.$kkSuffix,
             'dusun' => 'Dusun I',
             'rt' => '001',
             'rw' => '001',
@@ -27,8 +27,8 @@ class SchemaOperationalTest extends TestCase
 
         return DB::table('penduduk')->insertGetId([
             'kartu_keluarga_id' => $kkId,
-            'nik' => '720101010190' . $nikSuffix,
-            'nama_lengkap' => 'Warga Uji ' . $nikSuffix,
+            'nik' => '720101010190'.$nikSuffix,
+            'nama_lengkap' => 'Warga Uji '.$nikSuffix,
             'tempat_lahir' => 'Donggala',
             'tanggal_lahir' => '1990-01-01',
             'jenis_kelamin' => 'L',
@@ -62,10 +62,11 @@ class SchemaOperationalTest extends TestCase
 
         $this->assertTrue(Schema::hasColumns('apbdes_rincian', [
             'id', 'apbdes_id', 'kelompok', 'kode_pos', 'nama_pos',
-            'is_otomatis_modul_1', 'pagu_anggaran', 'realisasi_tahap_1',
+            'pagu_anggaran', 'realisasi_tahap_1',
             'realisasi_tahap_2', 'realisasi_tahap_3', 'total_realisasi',
             'urutan', 'created_at', 'updated_at',
         ]));
+        $this->assertFalse(Schema::hasColumn('apbdes_rincian', 'is_otomatis_modul_1'));
         $this->assertFalse(Schema::hasColumn('apbdes_rincian', 'deleted_at'));
 
         $this->assertTrue(Schema::hasColumns('surat_keluar', [
@@ -85,8 +86,8 @@ class SchemaOperationalTest extends TestCase
         ]));
 
         $this->assertTrue(Schema::hasColumns('penerima_bansos', [
-            'id', 'penduduk_id', 'jenis_bantuan', 'bentuk_nominal',
-            'tahun_anggaran', 'tahap_penyaluran', 'kategori_ekonomi',
+            'id', 'penduduk_id', 'jenis_bantuan', 'kategori_bantuan', 'nama_kelompok',
+            'bentuk_nominal', 'tahun_anggaran', 'tahap_penyaluran', 'kategori_ekonomi',
             'status_kepesertaan', 'keterangan', 'created_by',
             'created_at', 'updated_at', 'deleted_at',
         ]));
@@ -212,7 +213,6 @@ class SchemaOperationalTest extends TestCase
             'kelompok' => 'belanja',
             'kode_pos' => 'bidang_2_fisik',
             'nama_pos' => 'Pelaksanaan Pembangunan Desa - Komponen Fisik',
-            'is_otomatis_modul_1' => true,
             'pagu_anggaran' => 200000000,
             'urutan' => 8,
         ]);

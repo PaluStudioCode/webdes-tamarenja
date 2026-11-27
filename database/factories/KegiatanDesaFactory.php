@@ -18,11 +18,11 @@ class KegiatanDesaFactory extends Factory
 
     public function definition(): array
     {
-        $judul = 'Kegiatan Desa ' . fake()->unique()->words(3, true);
+        $judul = 'Kegiatan Desa '.fake()->unique()->words(3, true);
 
         return [
             'judul' => ucwords($judul),
-            'slug' => Str::slug($judul) . '-' . fake()->unique()->numberBetween(100, 9999),
+            'slug' => Str::slug($judul).'-'.fake()->unique()->numberBetween(100, 9999),
             'kategori' => fake()->randomElement(KategoriKegiatan::cases()),
             'tanggal_kegiatan' => now()->subDays(fake()->numberBetween(1, 30))->format('Y-m-d'),
             'lokasi_dusun' => fake()->randomElement(['Balai Desa Tamarenja', 'Dusun I', 'Dusun II', 'Dusun III']),

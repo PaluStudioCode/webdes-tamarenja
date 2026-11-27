@@ -31,7 +31,7 @@ class KependudukanCrudAndMutasiTest extends TestCase
         parent::setUp();
 
         $this->operator = User::factory()->create([
-            'role' => UserRole::Operator,
+            'role' => UserRole::OperatorPelayanan,
             'is_active' => true,
         ]);
 

@@ -13,9 +13,6 @@ class PhoneNormalizerService
      * - "6281234567890"        -> "6281234567890"
      * - "0812-3456-7890"       -> "6281234567890"
      * - "+62 812-3456-7890"    -> "6281234567890"
-     *
-     * @param string|null $phone
-     * @return string
      */
     public static function normalize(?string $phone): string
     {
@@ -32,12 +29,12 @@ class PhoneNormalizerService
 
         // Jika diawali 08..., ganti 0 dengan 62
         if (str_starts_with($digits, '0')) {
-            return '62' . substr($digits, 1);
+            return '62'.substr($digits, 1);
         }
 
         // Jika diawali 8..., tambahkan 62 di depan
         if (str_starts_with($digits, '8')) {
-            return '62' . $digits;
+            return '62'.$digits;
         }
 
         // Jika sudah diawali 62..., kembalikan langsung
@@ -50,10 +47,6 @@ class PhoneNormalizerService
 
     /**
      * Menghasilkan URL WhatsApp (wa.me) valid beserta pesan opsional yang di-encode.
-     *
-     * @param string $phone
-     * @param string|null $message
-     * @return string
      */
     public static function toWhatsAppUrl(string $phone, ?string $message = null): string
     {
@@ -63,10 +56,10 @@ class PhoneNormalizerService
             return '';
         }
 
-        $url = 'https://wa.me/' . $normalized;
+        $url = 'https://wa.me/'.$normalized;
 
         if ($message !== null && trim($message) !== '') {
-            $url .= '?text=' . rawurlencode($message);
+            $url .= '?text='.rawurlencode($message);
         }
 
         return $url;

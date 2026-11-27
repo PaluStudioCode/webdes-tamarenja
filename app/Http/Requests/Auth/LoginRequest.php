@@ -72,7 +72,7 @@ class LoginRequest extends FormRequest
             RateLimiter::hit($this->throttleKey());
 
             throw ValidationException::withMessages([
-                'email' => 'Akun pengguna ini sedang dinonaktifkan. Silakan hubungi Operator Desa.',
+                'email' => 'Akun pengguna ini sedang dinonaktifkan. Silakan hubungi Sekretaris Desa (Admin).',
             ]);
         }
 

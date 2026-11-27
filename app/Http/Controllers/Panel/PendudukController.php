@@ -22,6 +22,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
@@ -201,7 +202,7 @@ class PendudukController extends Controller
     }
 
     /**
-     * Detail lengkap 1 warga beserta anggota 1 KK & riwayat Bansos untuk SlideOverDrawer.
+     * Detail lengkap 1 warga beserta anggota 1 KK & riwayat Bansos untuk Modal Detail KK.
      */
     public function show(Penduduk $penduduk): JsonResponse
     {
@@ -505,10 +506,10 @@ class PendudukController extends Controller
 
         $isPreview = ($validated['mode'] ?? 'commit') === 'preview';
 
-        /** @var \Illuminate\Http\UploadedFile $uploadedFile */
+        /** @var UploadedFile $uploadedFile */
         $uploadedFile = $validated['file'];
         $ext = strtolower($uploadedFile->getClientOriginalExtension() ?: 'xlsx');
-        $tempRelativePath = 'temp-imports/' . Str::uuid() . '.' . $ext;
+        $tempRelativePath = 'temp-imports/'.Str::uuid().'.'.$ext;
 
         Storage::disk('private')->putFileAs(
             'temp-imports',

@@ -25,7 +25,7 @@ class ApbdesCloneFreezeAndPdfTest extends TestCase
         parent::setUp();
 
         $this->operator = User::factory()->create([
-            'role' => UserRole::Operator,
+            'role' => UserRole::KaurKeuangan,
             'is_active' => true,
         ]);
 
@@ -50,10 +50,35 @@ class ApbdesCloneFreezeAndPdfTest extends TestCase
 
     public function test_initializes_murni_with_14_standard_pos_and_validates_belanja_ceiling_vs_pendapatan_overachievement(): void
     {
-        // 1. Akses GET /panel/apbdes otomatis menginisialisasi Murni TA 2026 beserta 14 pos baku
+        // 1. Akses GET /panel/apbdes pada tahun tanpa dokumen TIDAK boleh otomatis membuat baris APBDes Rp 0
         $this->actingAs($this->operator)
             ->get(route('panel.apbdes.index', ['tahun' => 2026]))
             ->assertOk();
+
+        $this->assertDatabaseMissing('apbdes', [
+            'tahun_anggaran' => 2026,
+            'jenis_dokumen' => JenisDokumenApbdes::Murni->value,
+        ]);
+
+        // Cetak PDF pada tahun tanpa APBDes mengalihkan dengan peringatan tanpa membuat baris Rp 0
+        $this->actingAs($this->operator)
+            ->get(route('panel.apbdes.cetak-pdf', ['tahun' => 2026]))
+            ->assertRedirect(route('panel.apbdes.index', ['tahun' => 2026]))
+            ->assertSessionHas('notification.type', 'warning');
+
+        $this->assertDatabaseMissing('apbdes', [
+            'tahun_anggaran' => 2026,
+            'jenis_dokumen' => JenisDokumenApbdes::Murni->value,
+        ]);
+
+        // 2. Operator menyiapkan APBDes Awal (Murni) TA 2026 secara eksplisit via POST /panel/apbdes
+        $this->actingAs($this->operator)
+            ->post(route('panel.apbdes.store'), [
+                'tahun_anggaran' => 2026,
+                'jenis_dokumen' => JenisDokumenApbdes::Murni->value,
+            ])
+            ->assertRedirect()
+            ->assertSessionHasNoErrors();
 
         $murni = Apbdes::where('tahun_anggaran', 2026)
             ->where('jenis_dokumen', JenisDokumenApbdes::Murni)

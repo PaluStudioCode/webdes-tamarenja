@@ -27,6 +27,7 @@ use App\Models\ProyekPembangunan;
 use App\Models\SuratKeluar;
 use App\Models\SuratMasuk;
 use App\Models\User;
+use App\Services\TahunAnggaranService;
 use App\Support\ApbdesPosCatalog;
 use App\Support\DummyAssetGenerator;
 use Illuminate\Database\Seeder;
@@ -40,27 +41,29 @@ class DummyDesaSeeder extends Seeder
      */
     public function run(): void
     {
-        if (ProfilDesa::query()->count() === 0 || User::query()->where('email', 'operator@desa.id')->doesntExist()) {
-            $this->call(EssentialDesaSeeder::class);
+        if (ProfilDesa::query()->count() === 0 || User::query()->where('email', 'sekdes@desa.id')->doesntExist()) {
+            $this->call(MasterDesaSeeder::class);
         }
 
         $profil = ProfilDesa::singleton();
-        $operator = User::query()->where('email', 'operator@desa.id')->firstOrFail();
+        $operator = User::query()->where('email', 'sekdes@desa.id')->firstOrFail();
         $tahunAktif = $profil->tahun_anggaran_aktif;
         $tahunLalu = $tahunAktif - 1;
 
-        // 1. Aset Logo Desa (.png) & Foto Kades (.jpg)
+        // 1. Aset Logo Desa (.png)
         $logoPath = DummyAssetGenerator::putPng('logo/logo-desa-tamarenja.png', 'public');
-        $fotoKadesPath = DummyAssetGenerator::putJpg('sotk/foto-kades-tamarenja.jpg', 'KEPALA DESA', 'public', 400, 500);
 
         $profil->update([
             'nama_kepala_desa' => $profil->nama_kepala_desa === 'H. Moh. Ridwan, S.Sos.' ? 'Baswan Laramang' : $profil->nama_kepala_desa,
             'nama_sekdes' => $profil->nama_sekdes === 'Andi Saputra, S.AP.' ? 'Arif Sandi' : $profil->nama_sekdes,
             'logo_desa_path' => $logoPath,
-            'foto_kepala_desa_path' => $fotoKadesPath,
         ]);
 
         DB::transaction(function () use ($profil, $operator, $tahunAktif, $tahunLalu): void {
+            $tahunService = app(TahunAnggaranService::class);
+            $tahunService->ensureYearExists($tahunLalu, false, 'Arsip Tahun Anggaran');
+            $tahunService->ensureYearExists($tahunAktif, true, 'Tahun Anggaran Berjalan');
+
             $kkRecords = $this->seedKependudukan($profil->daftar_dusun ?? ['Dusun I', 'Dusun II', 'Dusun III', 'Dusun IV']);
             $this->seedProyekDanApbdes($operator, $tahunLalu, $tahunAktif);
             $this->seedPersuratan($profil, $operator, $kkRecords, $tahunAktif);
@@ -73,7 +76,7 @@ class DummyDesaSeeder extends Seeder
      * 28 KK (~100 penduduk) tersebar di dusun resmi, mencakup 5 kelompok usia,
      * 4 kategori DTSEN, serta sampel mutasi meninggal_dunia dan pindah_keluar.
      *
-     * @param list<string> $daftarDusun
+     * @param  list<string>  $daftarDusun
      * @return array<int, array{kk:KartuKeluarga, kepala:Penduduk, anggota:list<Penduduk>}>
      */
     private function seedKependudukan(array $daftarDusun): array
@@ -123,7 +126,7 @@ class DummyDesaSeeder extends Seeder
             };
 
             $kk = KartuKeluarga::withTrashed()->updateOrCreate(
-                ['nomor_kk' => '720319010126' . $suffixKk],
+                ['nomor_kk' => '720319010126'.$suffixKk],
                 [
                     'dusun' => $dusun,
                     'rt' => str_pad((string) (($idx % 3) + 1), 3, '0', STR_PAD_LEFT),
@@ -186,7 +189,7 @@ class DummyDesaSeeder extends Seeder
             // Anggota 1: Kepala Keluarga (25-59 thn Produktif, atau 60+ Lansia pada KK 25..28)
             $usiaKepala = $i >= 25 ? 66 : 38;
             $kepala = Penduduk::withTrashed()->updateOrCreate(
-                ['nik' => '7203191001' . $suffixKk . '01'],
+                ['nik' => '7203191001'.$suffixKk.'01'],
                 [
                     'kartu_keluarga_id' => $kk->id,
                     'nama_lengkap' => $namaKepala[$idx],
@@ -214,7 +217,7 @@ class DummyDesaSeeder extends Seeder
 
             // Anggota 2: Istri (25-59 thn Produktif)
             $istri = Penduduk::withTrashed()->updateOrCreate(
-                ['nik' => '7203195002' . $suffixKk . '02'],
+                ['nik' => '7203195002'.$suffixKk.'02'],
                 [
                     'kartu_keluarga_id' => $kk->id,
                     'nama_lengkap' => $namaIstri[$idx],
@@ -249,10 +252,10 @@ class DummyDesaSeeder extends Seeder
             };
 
             $anak1 = Penduduk::withTrashed()->updateOrCreate(
-                ['nik' => '7203191503' . $suffixKk . '03'],
+                ['nik' => '7203191503'.$suffixKk.'03'],
                 [
                     'kartu_keluarga_id' => $kk->id,
-                    'nama_lengkap' => 'Putra Pratama ' . $namaKepala[$idx],
+                    'nama_lengkap' => 'Putra Pratama '.$namaKepala[$idx],
                     'tempat_lahir' => 'Tamarenja',
                     'tanggal_lahir' => now()->subYears($usiaAnak1)->subDays($i)->format('Y-m-d'),
                     'jenis_kelamin' => 'L',
@@ -284,10 +287,10 @@ class DummyDesaSeeder extends Seeder
                 $isBalita = $i <= 10;
                 $usiaKe4 = $isBalita ? 2 : 68;
                 $anggota4 = Penduduk::withTrashed()->updateOrCreate(
-                    ['nik' => '7203195504' . $suffixKk . '04'],
+                    ['nik' => '7203195504'.$suffixKk.'04'],
                     [
                         'kartu_keluarga_id' => $kk->id,
-                        'nama_lengkap' => ($isBalita ? 'Alya Zahra ' : 'Hj. Halimah ') . $namaKepala[$idx],
+                        'nama_lengkap' => ($isBalita ? 'Alya Zahra ' : 'Hj. Halimah ').$namaKepala[$idx],
                         'tempat_lahir' => 'Tamarenja',
                         'tanggal_lahir' => now()->subYears($usiaKe4)->subDays($i)->format('Y-m-d'),
                         'jenis_kelamin' => 'P',
@@ -604,7 +607,7 @@ class DummyDesaSeeder extends Seeder
     }
 
     /**
-     * @param array<string, array{0:int, 1:int, 2:int, 3:int}> $nilaiPerKode
+     * @param  array<string, array{0:int, 1:int, 2:int, 3:int}>  $nilaiPerKode
      */
     private function seedApbdesRincian(Apbdes $apbdes, array $nilaiPerKode): void
     {
@@ -619,7 +622,6 @@ class DummyDesaSeeder extends Seeder
                 [
                     'kelompok' => $pos['kelompok'],
                     'nama_pos' => $pos['nama_pos'],
-                    'is_otomatis_modul_1' => $pos['is_otomatis_modul_1'],
                     'urutan' => $pos['urutan'],
                     'pagu_anggaran' => $pagu,
                     'realisasi_tahap_1' => $t1,
@@ -634,7 +636,7 @@ class DummyDesaSeeder extends Seeder
     /**
      * Surat Keluar ber-nomor urut 1..5 utuh tanpa bolong + 3 antrean online + 3 Surat Masuk ber-scan PDF.
      *
-     * @param array<int, array{kk:KartuKeluarga, kepala:Penduduk, anggota:list<Penduduk>}> $kkRecords
+     * @param  array<int, array{kk:KartuKeluarga, kepala:Penduduk, anggota:list<Penduduk>}>  $kkRecords
      */
     private function seedPersuratan(ProfilDesa $profil, User $operator, array $kkRecords, int $tahunAktif): void
     {
@@ -661,7 +663,7 @@ class DummyDesaSeeder extends Seeder
                 'no_wa_pemohon' => '6281245100001',
                 'opsi_penandatangan' => 'kepala_desa',
                 'nama_penandatangan' => $profil->nama_kepala_desa,
-                'jabatan_penandatangan' => 'Kepala Desa ' . $profil->nama_desa,
+                'jabatan_penandatangan' => 'Kepala Desa '.$profil->nama_desa,
                 'nip_penandatangan' => $profil->nip_kepala_desa,
                 'status' => StatusSuratKeluar::Terbit,
                 'alasan_pembatalan' => null,
@@ -682,7 +684,7 @@ class DummyDesaSeeder extends Seeder
                 'no_wa_pemohon' => '6281245100002',
                 'opsi_penandatangan' => 'sekdes_an',
                 'nama_penandatangan' => $profil->nama_sekdes,
-                'jabatan_penandatangan' => 'a.n. Kepala Desa ' . $profil->nama_desa . ' - Sekretaris Desa',
+                'jabatan_penandatangan' => 'a.n. Kepala Desa '.$profil->nama_desa.' - Sekretaris Desa',
                 'nip_penandatangan' => $profil->nip_sekdes,
                 'status' => StatusSuratKeluar::Terbit,
                 'alasan_pembatalan' => null,
@@ -710,7 +712,7 @@ class DummyDesaSeeder extends Seeder
                 'no_wa_pemohon' => '6281245100020',
                 'opsi_penandatangan' => 'kepala_desa',
                 'nama_penandatangan' => $profil->nama_kepala_desa,
-                'jabatan_penandatangan' => 'Kepala Desa ' . $profil->nama_desa,
+                'jabatan_penandatangan' => 'Kepala Desa '.$profil->nama_desa,
                 'nip_penandatangan' => $profil->nip_kepala_desa,
                 'status' => StatusSuratKeluar::Terbit,
                 'alasan_pembatalan' => null,
@@ -732,7 +734,7 @@ class DummyDesaSeeder extends Seeder
                 'no_wa_pemohon' => '6281245100003',
                 'opsi_penandatangan' => 'kepala_desa',
                 'nama_penandatangan' => $profil->nama_kepala_desa,
-                'jabatan_penandatangan' => 'Kepala Desa ' . $profil->nama_desa,
+                'jabatan_penandatangan' => 'Kepala Desa '.$profil->nama_desa,
                 'nip_penandatangan' => $profil->nip_kepala_desa,
                 'status' => StatusSuratKeluar::Dibatalkan,
                 'alasan_pembatalan' => 'Terdapat kekeliruan penulisan nama sekolah tujuan oleh pemohon.',
@@ -753,7 +755,7 @@ class DummyDesaSeeder extends Seeder
                 'no_wa_pemohon' => '6281245100004',
                 'opsi_penandatangan' => 'sekdes_an',
                 'nama_penandatangan' => $profil->nama_sekdes,
-                'jabatan_penandatangan' => 'a.n. Kepala Desa ' . $profil->nama_desa . ' - Sekretaris Desa',
+                'jabatan_penandatangan' => 'a.n. Kepala Desa '.$profil->nama_desa.' - Sekretaris Desa',
                 'nip_penandatangan' => $profil->nip_sekdes,
                 'status' => StatusSuratKeluar::Terbit,
                 'alasan_pembatalan' => null,
@@ -901,7 +903,7 @@ class DummyDesaSeeder extends Seeder
      * Penerima Bansos lintas jenis yang menyisakan 7 KK aktif prioritas DTSEN Desil 1-4
      * (KK 5, 6, 11, 12, 16, 17, 18) tanpa bantuan sama sekali di tahun aktif.
      *
-     * @param array<int, array{kk:KartuKeluarga, kepala:Penduduk, anggota:list<Penduduk>}> $kkRecords
+     * @param  array<int, array{kk:KartuKeluarga, kepala:Penduduk, anggota:list<Penduduk>}>  $kkRecords
      */
     private function seedBansos(User $operator, array $kkRecords, int $tahunAktif): void
     {
@@ -1029,7 +1031,7 @@ class DummyDesaSeeder extends Seeder
                     'uraian' => $item['uraian'],
                     'status_publikasi' => $item['status_publikasi'],
                     'published_at' => $item['status_publikasi'] === StatusPublikasi::Published
-                        ? $item['tanggal_kegiatan'] . ' 10:00:00'
+                        ? $item['tanggal_kegiatan'].' 10:00:00'
                         : null,
                     'created_by' => $operator->id,
                     'deleted_at' => null,
@@ -1038,7 +1040,7 @@ class DummyDesaSeeder extends Seeder
 
             $foto1 = DummyAssetGenerator::putJpg(
                 "kegiatan/{$tahunAktif}/kegiatan-{$idx}-1.jpg",
-                'KEGIATAN DESA ' . ($idx + 1)
+                'KEGIATAN DESA '.($idx + 1)
             );
 
             KegiatanDesaFoto::query()->updateOrCreate(
@@ -1049,7 +1051,7 @@ class DummyDesaSeeder extends Seeder
             if ($item['status_publikasi'] === StatusPublikasi::Published) {
                 $foto2 = DummyAssetGenerator::putJpg(
                     "kegiatan/{$tahunAktif}/kegiatan-{$idx}-2.jpg",
-                    'DOKUMENTASI WARGA ' . ($idx + 1)
+                    'DOKUMENTASI WARGA '.($idx + 1)
                 );
 
                 KegiatanDesaFoto::query()->updateOrCreate(
@@ -1076,15 +1078,15 @@ class DummyDesaSeeder extends Seeder
             ['urutan' => 13, 'nama' => 'Hj. Rostina', 'jabatan' => 'Sekretaris BPD', 'kelompok' => 'bpd', 'nip' => null],
         ];
 
-        foreach ($daftarPerangkat as $p) {
-            $fotoSotk = DummyAssetGenerator::putJpg(
-                "sotk/perangkat-{$p['urutan']}.jpg",
-                strtoupper($p['jabatan']),
-                'public',
-                400,
-                500
-            );
+        $fotoSotk = DummyAssetGenerator::putJpg(
+            'sotk/profile.jpeg',
+            'FOTO PROFIL SOTK',
+            'public',
+            400,
+            500
+        );
 
+        foreach ($daftarPerangkat as $p) {
             PerangkatDesa::query()->updateOrCreate(
                 [
                     'urutan' => $p['urutan'],
@@ -1110,8 +1112,8 @@ class DummyDesaSeeder extends Seeder
                 'is_publik' => true,
             ],
             [
-                'path' => 'ppid/' . ($tahunAktif - 1) . '/lpj-realisasi-apbdes-' . ($tahunAktif - 1) . '.pdf',
-                'judul' => 'Laporan Pertanggungjawaban Realisasi APBDes Tahun ' . ($tahunAktif - 1),
+                'path' => 'ppid/'.($tahunAktif - 1).'/lpj-realisasi-apbdes-'.($tahunAktif - 1).'.pdf',
+                'judul' => 'Laporan Pertanggungjawaban Realisasi APBDes Tahun '.($tahunAktif - 1),
                 'kategori' => 'lpj',
                 'tahun' => $tahunAktif - 1,
                 'is_publik' => true,

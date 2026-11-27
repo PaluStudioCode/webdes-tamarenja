@@ -74,23 +74,6 @@ class KegiatanDesaController extends Controller
     }
 
     /**
-     * Form Buat Dokumentasi Kegiatan Desa (/panel/sosial/kegiatan/buat).
-     */
-    public function create(): Response
-    {
-        $profilDesa = ProfilDesa::singleton();
-
-        return Inertia::render('Sosial/KegiatanForm', [
-            'is_edit' => false,
-            'kegiatan' => null,
-            'daftar_dusun' => $profilDesa?->daftar_dusun ?? ['Dusun I', 'Dusun II', 'Dusun III'],
-            'opsi_kategori' => $this->getKategoriOptions(),
-            'opsi_status_publikasi' => $this->getStatusPublikasiOptions(),
-            'tanggal_hari_ini' => now()->toDateString(),
-        ]);
-    }
-
-    /**
      * Simpan dokumentasi kegiatan desa baru beserta unggahan 1-5 foto terkompresi.
      */
     public function store(SaveKegiatanDesaRequest $request): RedirectResponse
@@ -150,24 +133,6 @@ class KegiatanDesaController extends Controller
                 'type' => 'success',
                 'message' => $msg,
             ]);
-    }
-
-    /**
-     * Form Edit Dokumentasi Kegiatan Desa (/panel/sosial/kegiatan/{kegiatan}/edit).
-     */
-    public function edit(KegiatanDesa $kegiatan): Response
-    {
-        $kegiatan->load('foto');
-        $profilDesa = ProfilDesa::singleton();
-
-        return Inertia::render('Sosial/KegiatanForm', [
-            'is_edit' => true,
-            'kegiatan' => $this->transformKegiatan($kegiatan),
-            'daftar_dusun' => $profilDesa?->daftar_dusun ?? ['Dusun I', 'Dusun II', 'Dusun III'],
-            'opsi_kategori' => $this->getKategoriOptions(),
-            'opsi_status_publikasi' => $this->getStatusPublikasiOptions(),
-            'tanggal_hari_ini' => now()->toDateString(),
-        ]);
     }
 
     /**
@@ -346,7 +311,7 @@ class KegiatanDesaController extends Controller
      * Buat slug ramah SEO yang unik terhadap seluruh rekaman termasuk soft-deleted (`withTrashed()`).
      * Menambahkan sufiks `-2`, `-3`, dst. apabila sudah ada.
      */
-    public function generateUniqueSlug(string $judul, ?int $ignoreId = null): string
+    protected function generateUniqueSlug(string $judul, ?int $ignoreId = null): string
     {
         $baseSlug = Str::slug($judul);
         if ($baseSlug === '') {

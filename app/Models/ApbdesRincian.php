@@ -16,7 +16,6 @@ class ApbdesRincian extends Model
         'kelompok',
         'kode_pos',
         'nama_pos',
-        'is_otomatis_modul_1',
         'pagu_anggaran',
         'realisasi_tahap_1',
         'realisasi_tahap_2',
@@ -29,7 +28,6 @@ class ApbdesRincian extends Model
     {
         return [
             'kelompok' => KelompokPosApbdes::class,
-            'is_otomatis_modul_1' => 'boolean',
             'pagu_anggaran' => 'integer',
             'realisasi_tahap_1' => 'integer',
             'realisasi_tahap_2' => 'integer',
@@ -45,7 +43,7 @@ class ApbdesRincian extends Model
     }
 
     /**
-     * @return list<array{urutan:int, kelompok:string, kode_pos:string, nama_pos:string, is_otomatis_modul_1:bool}>
+     * @return list<array{urutan:int, kelompok:string, kode_pos:string, nama_pos:string}>
      */
     public static function katalogPosBaku(): array
     {

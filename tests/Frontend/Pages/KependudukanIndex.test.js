@@ -217,9 +217,9 @@ describe('Kependudukan/Index.vue Unified Interface', () => {
     it('renders unified KK Master-Detail table with expandable family members, opens SlideOverDrawer with KK members & Kepala Keluarga reminder, and opens KK/Penduduk modals with DusunCombobox', async () => {
         const page = usePage();
         page.props.auth.user = {
-            id: 1,
-            name: 'Operator Desa',
-            role: 'operator',
+            id: 4,
+            name: 'Operator Pelayanan & Sosial',
+            role: 'operator_pelayanan',
         };
 
         const wrapper = mount(KependudukanIndex, {
@@ -375,9 +375,9 @@ describe('Kependudukan/Index.vue Unified Interface', () => {
     it('renders import Excel row error summary table when flash.import_errors contains failed rows', async () => {
         const page = usePage();
         page.props.auth.user = {
-            id: 1,
-            name: 'Operator Desa',
-            role: 'operator',
+            id: 4,
+            name: 'Operator Pelayanan & Sosial',
+            role: 'operator_pelayanan',
         };
         page.props.flash = {
             notification: null,
@@ -460,9 +460,9 @@ describe('Kependudukan/Index.vue Unified Interface', () => {
     it('triggers useConfirm() when mutating status or deleting resident/KK', async () => {
         const page = usePage();
         page.props.auth.user = {
-            id: 1,
-            name: 'Operator Desa',
-            role: 'operator',
+            id: 4,
+            name: 'Operator Pelayanan & Sosial',
+            role: 'operator_pelayanan',
         };
 
         const wrapper = mount(KependudukanIndex, {
@@ -571,9 +571,9 @@ describe('Kependudukan/Index.vue Unified Interface', () => {
     it('keeps main KK table filter focused on KK-level filters only (Dusun & DTSEN) without individual member search badges', async () => {
         const page = usePage();
         page.props.auth.user = {
-            id: 1,
-            name: 'Operator Desa',
-            role: 'operator',
+            id: 4,
+            name: 'Operator Pelayanan & Sosial',
+            role: 'operator_pelayanan',
         };
 
         const props = createSampleProps();
@@ -609,9 +609,9 @@ describe('Kependudukan/Index.vue Unified Interface', () => {
     it('opens Cari Individu modal, supports filter options & realtime search, and highlights the individual row in Modal Detail KK when Lihat KK is clicked', async () => {
         const page = usePage();
         page.props.auth.user = {
-            id: 1,
-            name: 'Operator Desa',
-            role: 'operator',
+            id: 4,
+            name: 'Operator Pelayanan & Sosial',
+            role: 'operator_pelayanan',
         };
 
         const wrapper = mount(KependudukanIndex, {
@@ -698,9 +698,9 @@ describe('Kependudukan/Index.vue Unified Interface', () => {
     it('supports extended hubungan keluarga options (Cucu, Orang Tua, Kakek, Nenek, Famili Lain, Lainnya) and conditionally displays KIP/PIP & Kelas Sekolah for unmarried Anak/Cucu/Famili Lain/Lainnya', async () => {
         const page = usePage();
         page.props.auth.user = {
-            id: 1,
-            name: 'Operator Desa',
-            role: 'operator',
+            id: 4,
+            name: 'Operator Pelayanan & Sosial',
+            role: 'operator_pelayanan',
         };
 
         const wrapper = mount(KependudukanIndex, {
@@ -799,9 +799,9 @@ describe('Kependudukan/Index.vue Unified Interface', () => {
     it('renders expanded 6xl Detail KK modal with subtitle, domisili, explicit asset labels, 10 structured member columns, and auto-calculated age', async () => {
         const page = usePage();
         page.props.auth.user = {
-            id: 1,
-            name: 'Operator Desa',
-            role: 'operator',
+            id: 4,
+            name: 'Operator Pelayanan & Sosial',
+            role: 'operator_pelayanan',
         };
 
         const props = createSampleProps();

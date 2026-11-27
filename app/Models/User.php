@@ -41,7 +41,6 @@ class User extends Authenticatable
     protected function casts(): array
     {
         return [
-            'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'role' => UserRole::class,
             'is_active' => 'boolean',
@@ -54,14 +53,45 @@ class User extends Authenticatable
         return $query->where('is_active', true);
     }
 
-    public function isOperator(): bool
+    public function isSekdes(): bool
     {
-        return $this->role === UserRole::Operator;
+        return $this->role === UserRole::Sekdes;
+    }
+
+    public function isKaurKeuangan(): bool
+    {
+        return $this->role === UserRole::KaurKeuangan;
+    }
+
+    public function isOperatorPelayanan(): bool
+    {
+        return $this->role === UserRole::OperatorPelayanan;
     }
 
     public function isKepalaDesa(): bool
     {
         return $this->role === UserRole::KepalaDesa;
+    }
+
+    /**
+     * @return array<string, bool>
+     */
+    public function permissions(): array
+    {
+        if (! $this->is_active || ! ($this->role instanceof UserRole)) {
+            return [];
+        }
+
+        return $this->role->permissions();
+    }
+
+    public function hasPermission(string $permission): bool
+    {
+        if (! $this->is_active || ! ($this->role instanceof UserRole)) {
+            return false;
+        }
+
+        return $this->role->hasPermission($permission);
     }
 
     public function proyekPembangunan(): HasMany

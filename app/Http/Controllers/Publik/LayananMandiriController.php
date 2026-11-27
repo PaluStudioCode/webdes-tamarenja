@@ -238,8 +238,8 @@ class LayananMandiriController extends Controller
                 : (string) $surat->jenis_surat;
 
             $pejabatDisplay = trim(
-                ($surat->jabatan_penandatangan ? $surat->jabatan_penandatangan . ' — ' : '')
-                . ($surat->nama_penandatangan ?? '')
+                ($surat->jabatan_penandatangan ? $surat->jabatan_penandatangan.' — ' : '')
+                .($surat->nama_penandatangan ?? '')
             );
 
             return Inertia::render('LayananMandiri/VerifikasiSurat', [
@@ -269,8 +269,8 @@ class LayananMandiriController extends Controller
                 : (string) $surat->jenis_surat;
 
             $pejabatDisplay = trim(
-                ($surat->jabatan_penandatangan ? $surat->jabatan_penandatangan . ' — ' : '')
-                . ($surat->nama_penandatangan ?? '')
+                ($surat->jabatan_penandatangan ? $surat->jabatan_penandatangan.' — ' : '')
+                .($surat->nama_penandatangan ?? '')
             );
 
             return Inertia::render('LayananMandiri/VerifikasiSurat', [

@@ -20,8 +20,10 @@ import {
     X,
 } from 'lucide-vue-next';
 import GlobalNotificationHost from '@/Components/GlobalNotificationHost.vue';
+import { usePermissions } from '@/Composables/usePermissions';
 
 const page = usePage();
+const { can, roleLabel: roleBadgeLabel } = usePermissions();
 
 const isSidebarCollapsed = ref(false);
 const isMobileDrawerOpen = ref(false);
@@ -30,12 +32,6 @@ const userMenuRef = ref(null);
 
 const profilDesa = computed(() => page.props?.profil_desa || {});
 const currentUser = computed(() => page.props?.auth?.user || null);
-const userRole = computed(() => currentUser.value?.role || 'operator');
-const isOperator = computed(() => userRole.value === 'operator');
-
-const roleBadgeLabel = computed(() =>
-    userRole.value === 'kepala_desa' ? 'Kepala Desa' : 'Operator Desa',
-);
 
 const namaDesa = computed(() => profilDesa.value.nama_desa || 'Tamarenja');
 
@@ -99,18 +95,64 @@ const selectedTahun = computed(() =>
     ),
 );
 
-const yearOptions = computed(() => {
-    const baseActive = Number(
+const activeDefaultTahun = computed(() =>
+    Number(
         profilDesa.value.tahun_anggaran_aktif || new Date().getFullYear(),
-    );
-    const fromProps = Array.isArray(page.props?.available_tahun)
-        ? page.props.available_tahun.map(Number)
-        : [baseActive + 1, baseActive, baseActive - 1, baseActive - 2];
+    ),
+);
 
-    const merged = new Set([...fromProps, selectedTahun.value, baseActive]);
+const yearOptions = computed(() => {
+    const baseActive = activeDefaultTahun.value;
+    const fromDetailedList = Array.isArray(page.props?.tahun_anggaran_list)
+        ? page.props.tahun_anggaran_list
+              .map((item) => Number(item?.tahun))
+              .filter((yr) => Number.isFinite(yr) && yr >= 2000)
+        : [];
+    const fromProps = Array.isArray(page.props?.available_tahun)
+        ? page.props.available_tahun
+              .map(Number)
+              .filter((yr) => Number.isFinite(yr) && yr >= 2000)
+        : [];
+
+    const source =
+        fromDetailedList.length > 0
+            ? fromDetailedList
+            : fromProps.length > 0
+              ? fromProps
+              : [baseActive];
+
+    const merged = new Set([...source, selectedTahun.value, baseActive]);
     return Array.from(merged)
-        .filter((yr) => Number.isFinite(yr) && yr >= 2020)
+        .filter((yr) => Number.isFinite(yr) && yr >= 2000)
         .sort((a, b) => b - a);
+});
+
+const selectedTahunDetail = computed(() => {
+    const detailFromProps = page.props?.filter_tahun_detail;
+    if (
+        detailFromProps &&
+        Number(detailFromProps.tahun) === selectedTahun.value
+    ) {
+        return detailFromProps;
+    }
+
+    const fromList = Array.isArray(page.props?.tahun_anggaran_list)
+        ? page.props.tahun_anggaran_list.find(
+              (item) => Number(item?.tahun) === selectedTahun.value,
+          )
+        : null;
+
+    if (fromList) {
+        return fromList;
+    }
+
+    const yr = selectedTahun.value;
+    return {
+        tahun: yr,
+        periode_label: `1 Jan – 31 Des ${yr}`,
+        periode_lengkap: `1 Januari ${yr} s/d 31 Desember ${yr}`,
+        is_aktif: yr === activeDefaultTahun.value,
+    };
 });
 
 function handleYearChange(event) {
@@ -160,7 +202,10 @@ const menuGroups = computed(() => {
                 },
             ],
         },
-        {
+    ];
+
+    if (can('view_kependudukan')) {
+        groups.push({
             key: 'master',
             heading: 'Master Data',
             items: [
@@ -175,67 +220,86 @@ const menuGroups = computed(() => {
                     ),
                 },
             ],
-        },
-        {
+        });
+    }
+
+    const operationalItems = [];
+
+    if (can('view_pembangunan')) {
+        operationalItems.push({
+            key: 'pembangunan',
+            label: 'Pembangunan Fisik',
+            href: '/panel/pembangunan',
+            icon: Hammer,
+            active: isRouteOrPrefixActive(
+                'panel.pembangunan*',
+                '/panel/pembangunan',
+            ),
+        });
+    }
+
+    if (can('view_apbdes')) {
+        operationalItems.push({
+            key: 'apbdes',
+            label: 'Anggaran APBDes',
+            href: '/panel/apbdes',
+            icon: Wallet,
+            active: isRouteOrPrefixActive(
+                'panel.apbdes*',
+                '/panel/apbdes',
+            ),
+        });
+    }
+
+    if (can('view_persuratan')) {
+        operationalItems.push({
+            key: 'persuratan',
+            label: 'Persuratan & Agenda',
+            href: '/panel/persuratan/antrean',
+            icon: FileSpreadsheet,
+            badge: antreanCount.value,
+            active: isRouteOrPrefixActive(
+                'panel.persuratan*',
+                '/panel/persuratan',
+            ),
+        });
+    }
+
+    if (can('view_bansos')) {
+        operationalItems.push({
+            key: 'bansos',
+            label: 'Bantuan Sosial',
+            href: '/panel/sosial/bansos',
+            icon: HeartHandshake,
+            active: isRouteOrPrefixActive(
+                'panel.sosial.bansos*',
+                '/panel/sosial/bansos',
+            ),
+        });
+    }
+
+    if (can('view_kegiatan')) {
+        operationalItems.push({
+            key: 'kegiatan',
+            label: 'Kegiatan Desa',
+            href: '/panel/sosial/kegiatan',
+            icon: Calendar,
+            active: isRouteOrPrefixActive(
+                'panel.sosial.kegiatan*',
+                '/panel/sosial/kegiatan',
+            ),
+        });
+    }
+
+    if (operationalItems.length > 0) {
+        groups.push({
             key: 'operasional',
             heading: 'Operasional Desa',
-            items: [
-                {
-                    key: 'pembangunan',
-                    label: 'Pembangunan Fisik',
-                    href: '/panel/pembangunan',
-                    icon: Hammer,
-                    active: isRouteOrPrefixActive(
-                        'panel.pembangunan*',
-                        '/panel/pembangunan',
-                    ),
-                },
-                {
-                    key: 'apbdes',
-                    label: 'Anggaran APBDes',
-                    href: '/panel/apbdes',
-                    icon: Wallet,
-                    active: isRouteOrPrefixActive(
-                        'panel.apbdes*',
-                        '/panel/apbdes',
-                    ),
-                },
-                {
-                    key: 'persuratan',
-                    label: 'Persuratan & Agenda',
-                    href: '/panel/persuratan/antrean',
-                    icon: FileSpreadsheet,
-                    badge: antreanCount.value,
-                    active: isRouteOrPrefixActive(
-                        'panel.persuratan*',
-                        '/panel/persuratan',
-                    ),
-                },
-                {
-                    key: 'bansos',
-                    label: 'Bantuan Sosial',
-                    href: '/panel/sosial/bansos',
-                    icon: HeartHandshake,
-                    active: isRouteOrPrefixActive(
-                        'panel.sosial.bansos*',
-                        '/panel/sosial/bansos',
-                    ),
-                },
-                {
-                    key: 'kegiatan',
-                    label: 'Kegiatan Desa',
-                    href: '/panel/sosial/kegiatan',
-                    icon: Calendar,
-                    active: isRouteOrPrefixActive(
-                        'panel.sosial.kegiatan*',
-                        '/panel/sosial/kegiatan',
-                    ),
-                },
-            ],
-        },
-    ];
+            items: operationalItems,
+        });
+    }
 
-    if (isOperator.value) {
+    if (can('manage_settings')) {
         groups.push({
             key: 'konfigurasi',
             heading: 'Konfigurasi',
@@ -609,6 +673,7 @@ onUnmounted(() => {
                             id="topbar-filter-tahun"
                             data-testid="topbar-year-selector"
                             :value="selectedTahun"
+                            :title="`Periode: ${selectedTahunDetail.periode_lengkap}`"
                             aria-label="Pilih Tahun Anggaran Sesi"
                             class="h-9 rounded-md border-slate-300 bg-slate-50 py-1 pr-8 pl-3 text-sm font-semibold tabular-nums text-slate-800 focus:border-blue-700 focus:ring-blue-700"
                             @change="handleYearChange"
@@ -618,9 +683,16 @@ onUnmounted(() => {
                                 :key="yr"
                                 :value="yr"
                             >
-                                TA {{ yr }}
+                                TA {{ yr }}{{ yr === activeDefaultTahun ? ' (Aktif)' : '' }}
                             </option>
                         </select>
+                        <span
+                            data-testid="topbar-year-period"
+                            :title="`Periode berlaku: ${selectedTahunDetail.periode_lengkap}`"
+                            class="hidden rounded-md border border-slate-200 bg-slate-50 px-2 py-1 text-xs font-medium tabular-nums text-slate-600 md:inline-flex"
+                        >
+                            {{ selectedTahunDetail.periode_label }}
+                        </span>
                     </div>
 
                     <!-- Menu Akun Pengguna -->

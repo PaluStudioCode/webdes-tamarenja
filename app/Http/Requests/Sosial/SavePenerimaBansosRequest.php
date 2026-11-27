@@ -9,6 +9,7 @@ use App\Enums\StatusPesertaBansos;
 use App\Models\Penduduk;
 use App\Models\PenerimaBansos;
 use App\Services\BansosService;
+use App\Services\TahunAnggaranService;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
@@ -17,11 +18,13 @@ class SavePenerimaBansosRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return $this->user() !== null && $this->user()->isOperator();
+        return $this->user() !== null && $this->user()->hasPermission('manage_bansos');
     }
 
     protected function prepareForValidation(): void
     {
+        app(TahunAnggaranService::class)->ensureInitialized();
+
         $rawIds = $this->input('penduduk_ids');
         $singleId = $this->input('penduduk_id');
 
@@ -51,7 +54,7 @@ class SavePenerimaBansosRequest extends FormRequest
             'jenis_bantuan' => ['required', Rule::enum(JenisBansos::class)],
             'nama_kelompok' => ['nullable', 'string', 'max:150'],
             'bentuk_nominal' => ['required', 'string', 'max:150'],
-            'tahun_anggaran' => ['required', 'integer', 'between:2020,2100'],
+            'tahun_anggaran' => ['required', 'integer', 'between:2020,2100', Rule::exists('tahun_anggaran', 'tahun')],
             'tahap_penyaluran' => ['required', 'string', 'max:50'],
             'status_kepesertaan' => ['nullable', Rule::enum(StatusPesertaBansos::class)],
             'keterangan' => ['nullable', 'string', 'max:255'],
@@ -71,6 +74,7 @@ class SavePenerimaBansosRequest extends FormRequest
             'jenis_bantuan.required' => 'Jenis program bantuan wajib dipilih.',
             'bentuk_nominal.required' => 'Bentuk atau nominal bantuan wajib diisi (contoh: Rp 300.000 / Bulan).',
             'tahun_anggaran.required' => 'Tahun anggaran penyaluran wajib diisi.',
+            'tahun_anggaran.exists' => 'Tahun anggaran yang dipilih belum terdaftar di Master Periode Tahun Anggaran.',
             'tahap_penyaluran.required' => 'Tahap penyaluran wajib diisi (contoh: Tahap I).',
         ];
     }

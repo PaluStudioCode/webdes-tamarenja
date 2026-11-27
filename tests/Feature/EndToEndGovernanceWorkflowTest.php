@@ -28,7 +28,6 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia as Assert;
-use PhpOffice\PhpSpreadsheet\IOFactory;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use Tests\TestCase;
@@ -50,7 +49,7 @@ class EndToEndGovernanceWorkflowTest extends TestCase
 
         $this->seed(EssentialDesaSeeder::class);
 
-        $this->operator = User::query()->where('email', 'operator@desa.id')->firstOrFail();
+        $this->operator = User::query()->where('email', 'sekdes@desa.id')->firstOrFail();
         $this->kades = User::query()->where('email', 'kades@desa.id')->firstOrFail();
     }
 
@@ -375,8 +374,8 @@ class EndToEndGovernanceWorkflowTest extends TestCase
         $this->assertSame(280000000, $perubahanBidang2Fisik->pagu_anggaran);
 
         // =========================================================================
-        // 5. FILTER PEMERATAAN BANSOS BERBASIS KK, EXPORT EXCEL, BACKUP .SQL & 8-SHEET
-        //    .XLSX, SERTA HAK AKSES KEPALA DESA (READ-ONLY + CETAK SELURUH PDF F4)
+        // 5. FILTER PEMERATAAN BANSOS BERBASIS KK, EXPORT EXCEL, SERTA HAK AKSES
+        //    KEPALA DESA (READ-ONLY + CETAK SELURUH PDF F4)
         // =========================================================================
         // KK 1 sudah memiliki catatan bansos di 2026 (meskipun sekarang berstatus meninggal_dunia),
         // sehingga Rahmawati (istri di KK 1) TIDAK boleh muncul di Pemerataan KK!
@@ -391,24 +390,10 @@ class EndToEndGovernanceWorkflowTest extends TestCase
                 ->where('pemerataan_kk.0.nama_kepala_keluarga', 'Ruslan Hadi')
             );
 
-        // Operator mengekspor Excel Bansos & mengunduh Backup .sql dan 8-Sheet .xlsx
+        // Operator mengekspor Excel Bansos
         $this->actingAs($this->operator)
             ->get('/panel/sosial/bansos/export-excel?tahun=2026')
             ->assertOk();
-
-        $sqlBackupRes = $this->actingAs($this->operator)
-            ->post('/panel/pengaturan/backup/sql');
-        $sqlBackupRes->assertOk();
-
-        $xlsxBackupRes = $this->actingAs($this->operator)
-            ->post('/panel/pengaturan/backup/excel');
-        $xlsxBackupRes->assertOk();
-
-        $excelFiles = Storage::disk('private')->files('backups');
-        $xlsxFile = collect($excelFiles)->first(fn (string $f) => str_ends_with($f, '.xlsx'));
-        $this->assertNotNull($xlsxFile);
-        $loadedWorkbook = IOFactory::load(Storage::disk('private')->path($xlsxFile));
-        $this->assertSame(8, $loadedWorkbook->getSheetCount());
 
         // Kepala Desa dapat memantau seluruh modul & mencetak seluruh PDF F4
         $kadesReadAndPdfRoutes = [
@@ -432,7 +417,7 @@ class EndToEndGovernanceWorkflowTest extends TestCase
             $this->actingAs($this->kades)->get($route)->assertOk();
         }
 
-        // Kepala Desa ditolak 403 saat mencoba memodifikasi data atau mengakses Pengaturan/Backup
+        // Kepala Desa ditolak 403 saat mencoba memodifikasi data atau mengakses Pengaturan Sistem
         $this->actingAs($this->kades)
             ->post('/panel/pembangunan', [])
             ->assertForbidden();
@@ -443,7 +428,7 @@ class EndToEndGovernanceWorkflowTest extends TestCase
             ->post('/panel/persuratan/surat-keluar', [])
             ->assertForbidden();
         $this->actingAs($this->kades)
-            ->get('/panel/pengaturan/backup')
+            ->get('/panel/pengaturan/profil-desa')
             ->assertForbidden();
     }
 
@@ -492,7 +477,6 @@ class EndToEndGovernanceWorkflowTest extends TestCase
             '/panel/pengaturan/sotk',
             '/panel/pengaturan/ppid',
             '/panel/pengaturan/pengguna',
-            '/panel/pengaturan/backup',
         ];
 
         foreach ($internalRoutes as $route) {

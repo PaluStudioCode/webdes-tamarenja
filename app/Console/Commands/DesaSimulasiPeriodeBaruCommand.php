@@ -49,7 +49,7 @@ class DesaSimulasiPeriodeBaruCommand extends Command
 
         $this->newLine();
         $this->info("✓ Sistem berhasil disiapkan untuk simulasi periode baru TA {$tahun}.");
-        $this->line('  • Akun Login: operator@desa.id & kades@desa.id (password: password)');
+        $this->line('  • Akun Login: sekdes@desa.id, keuangan@desa.id, pelayanan@desa.id, & kades@desa.id (password: password)');
         $this->line('  • Profil Desa & SOTK: Utuh');
         $this->line('  • Master Kependudukan: 28 KK & 100 Penduduk aktif');
         $this->line("  • APBDes TA {$tahun}: Murni baru (Pagu & Realisasi Rp 0)");

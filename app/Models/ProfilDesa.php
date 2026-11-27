@@ -23,7 +23,6 @@ class ProfilDesa extends Model
         'logo_desa_path',
         'nama_kepala_desa',
         'nip_kepala_desa',
-        'foto_kepala_desa_path',
         'sambutan_kepala_desa',
         'nama_sekdes',
         'nip_sekdes',

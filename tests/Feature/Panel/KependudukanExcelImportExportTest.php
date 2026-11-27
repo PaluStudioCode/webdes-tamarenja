@@ -33,7 +33,7 @@ class KependudukanExcelImportExportTest extends TestCase
         parent::setUp();
 
         $this->operator = User::factory()->create([
-            'role' => UserRole::Operator,
+            'role' => UserRole::OperatorPelayanan,
             'is_active' => true,
         ]);
 
@@ -596,7 +596,7 @@ class KependudukanExcelImportExportTest extends TestCase
         $sheet = $spreadsheet->getActiveSheet();
         $sheet->fromArray($rows, null, 'A1', true);
 
-        $tempPath = tempnam(sys_get_temp_dir(), 'test_siak_') . '.xlsx';
+        $tempPath = tempnam(sys_get_temp_dir(), 'test_siak_').'.xlsx';
         $writer = new Xlsx($spreadsheet);
         $writer->save($tempPath);
 

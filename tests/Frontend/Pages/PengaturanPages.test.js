@@ -1,19 +1,20 @@
 import { mount } from '@vue/test-utils';
 import { router, usePage } from '@inertiajs/vue3';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import Backup from '@/Pages/Pengaturan/Backup.vue';
 import Ppid from '@/Pages/Pengaturan/Ppid.vue';
 import ProfilDesa from '@/Pages/Pengaturan/ProfilDesa.vue';
 import Sotk from '@/Pages/Pengaturan/Sotk.vue';
+import TahunAnggaran from '@/Pages/Pengaturan/TahunAnggaran.vue';
+import { useConfirm } from '@/Composables/useConfirm';
 
-function setupAuthRole(role = 'operator', currentUrl = '/panel/pengaturan/profil-desa') {
+function setupAuthRole(role = 'sekdes', currentUrl = '/panel/pengaturan/profil-desa') {
     const page = usePage();
     page.url = currentUrl;
     page.props.auth = {
         user: {
             id: 1,
-            name: 'Operator Desa',
-            email: 'operator@desa.id',
+            name: 'Sekretaris Desa Tamarenja',
+            email: 'sekdes@desa.id',
             role,
         },
     };
@@ -31,10 +32,10 @@ function setupAuthRole(role = 'operator', currentUrl = '/panel/pengaturan/profil
 describe('Halaman Pengaturan Sistem (/panel/pengaturan/*)', () => {
     beforeEach(() => {
         vi.restoreAllMocks();
-        setupAuthRole('operator', '/panel/pengaturan/profil-desa');
+        setupAuthRole('sekdes', '/panel/pengaturan/profil-desa');
     });
 
-    it('merender navigasi 5 tab sub-prefix Pengaturan dan mengelola array dinamis daftar_dusun & misi pada ProfilDesa.vue', async () => {
+    it('merender navigasi 4 tab sub-prefix Pengaturan dan mengelola array dinamis daftar_dusun & misi pada ProfilDesa.vue', async () => {
         const postSpy = vi
             .spyOn(router, 'post')
             .mockImplementation((_url, _data, options) => {
@@ -60,12 +61,24 @@ describe('Halaman Pengaturan Sistem (/panel/pengaturan/*)', () => {
         });
 
         expect(wrapper.text()).toContain('Profil & Kop');
+        expect(wrapper.text()).toContain('Tahun Anggaran');
         expect(wrapper.text()).toContain('SOTK');
         expect(wrapper.text()).toContain('Dokumen PPID');
         expect(wrapper.text()).toContain('Pengguna');
-        expect(wrapper.text()).toContain('Backup Data');
+        expect(wrapper.text()).not.toContain('Backup Data');
+        expect(
+            wrapper.get('[data-testid="link-kelola-tahun-anggaran"]').attributes('href'),
+        ).toBe('/panel/pengaturan/tahun-anggaran');
 
-        // Tambah dan hapus baris dusun
+        // Layout baru: tanpa BaseCallout atas, tanpa input Foto Kepala Desa, dan tersedia 4 kategori menu kiri
+        expect(wrapper.find('[data-testid="base-callout"]').exists()).toBe(false);
+        expect(wrapper.find('[data-testid="input-foto-kades"]').exists()).toBe(false);
+        expect(wrapper.find('[data-testid="profil-section-nav"]').exists()).toBe(true);
+        expect(wrapper.get('[data-testid="profil-section-tab-identitas"]').attributes('aria-current')).toBe('page');
+        expect(wrapper.get('[data-testid="profil-panel-identitas"]').element.style.display).toBe('');
+        expect(wrapper.get('[data-testid="profil-panel-kop-pejabat"]').element.style.display).toBe('none');
+
+        // Tambah dan hapus baris dusun pada kategori Identitas & Wilayah
         expect(wrapper.findAll('[data-testid^="input-dusun-"]')).toHaveLength(2);
         await wrapper.get('[data-testid="add-dusun-btn"]').trigger('click');
         expect(wrapper.findAll('[data-testid^="input-dusun-"]')).toHaveLength(3);
@@ -73,15 +86,30 @@ describe('Halaman Pengaturan Sistem (/panel/pengaturan/*)', () => {
         await wrapper.get('[data-testid="input-dusun-2"]').setValue('Dusun III Pantai');
         await wrapper.get('[data-testid="remove-dusun-1"]').trigger('click');
         expect(wrapper.findAll('[data-testid^="input-dusun-"]')).toHaveLength(2);
+        expect(wrapper.find('[data-testid="profil-dirty-indicator"]').exists()).toBe(true);
 
-        // Tambah dan isi baris misi
+        // Beralih ke kategori Kop & Penandatangan dan verifikasi pratinjau Kop Surat live
+        await wrapper.get('[data-testid="profil-section-tab-kop-pejabat"]').trigger('click');
+        expect(wrapper.get('[data-testid="profil-section-tab-kop-pejabat"]').attributes('aria-current')).toBe('page');
+        expect(wrapper.get('[data-testid="profil-panel-identitas"]').element.style.display).toBe('none');
+        expect(wrapper.get('[data-testid="profil-panel-kop-pejabat"]').element.style.display).toBe('');
+        const kopPreview = wrapper.get('[data-testid="kop-surat-preview"]');
+        expect(kopPreview.text()).toContain('PEMERINTAH KABUPATEN DONGGALA');
+        expect(kopPreview.text()).toContain('DESA TAMARENJA');
+        expect(kopPreview.text()).toContain('DS-TMR');
+
+        // Beralih ke kategori Konten Beranda lalu tambah dan isi baris misi
+        await wrapper.get('[data-testid="profil-section-tab-konten-publik"]').trigger('click');
+        expect(wrapper.get('[data-testid="profil-panel-konten-publik"]').element.style.display).toBe('');
         expect(wrapper.findAll('[data-testid^="input-misi-"]')).toHaveLength(1);
         await wrapper.get('[data-testid="add-misi-btn"]').trigger('click');
         expect(wrapper.findAll('[data-testid^="input-misi-"]')).toHaveLength(2);
         await wrapper.get('[data-testid="input-misi-1"]').setValue('Meningkatkan layanan digital desa');
 
-        // Ubah pengaturan Indikator IDM & PODESKEL dari dashboard admin
+        // Beralih ke kategori Indikator Desa lalu ubah IDM, PODESKEL & SDGs
+        await wrapper.get('[data-testid="profil-section-tab-indikator"]').trigger('click');
         expect(wrapper.find('[data-testid="pengaturan-indikator-desa-section"]').exists()).toBe(true);
+        expect(wrapper.get('[data-testid="pengaturan-indikator-desa-section"]').element.style.display).toBe('');
         await wrapper.get('[data-testid="input-idm-status"]').setValue('Desa Mandiri');
         await wrapper.get('[data-testid="input-idm-skor"]').setValue('0,8290');
         await wrapper.get('[data-testid="input-podeskel-komoditas"]').setValue('Sentra Salak Modern 400 Ha');
@@ -105,8 +133,43 @@ describe('Halaman Pengaturan Sistem (/panel/pengaturan/*)', () => {
         expect(payload.indikator_desa.sdgs.goals[0].skor).toBe('85,00');
     });
 
+    it('menampilkan badge error per kategori dan berpindah otomatis ke kategori yang memiliki error validasi pada ProfilDesa.vue', async () => {
+        vi.spyOn(router, 'post').mockImplementation((_url, _data, options) => {
+            options?.onError?.({
+                nama_kepala_desa: 'Nama lengkap Kepala Desa aktif wajib diisi.',
+            });
+            options?.onFinish?.();
+        });
+
+        const wrapper = mount(ProfilDesa, {
+            props: {
+                profil: {
+                    nama_desa: 'Tamarenja',
+                    kode_desa_surat: 'DS-TMR',
+                    kecamatan: 'Sindue Tobata',
+                    kabupaten: 'Donggala',
+                    provinsi: 'Sulawesi Tengah',
+                    daftar_dusun: ['Dusun I'],
+                    alamat_kantor: 'Jl. Hi. Paggaru No. 80',
+                    nama_kepala_desa: '',
+                    nama_sekdes: 'Arif Sandi',
+                    tahun_anggaran_aktif: 2026,
+                },
+            },
+        });
+
+        // Default berada di kategori Identitas & Wilayah
+        expect(wrapper.get('[data-testid="profil-panel-identitas"]').isVisible()).toBe(true);
+
+        // Submit gagal dengan error di kategori Kop & Penandatangan -> pindah otomatis & muncul badge error
+        await wrapper.get('[data-testid="save-profil-btn"]').trigger('click');
+        expect(wrapper.get('[data-testid="profil-section-error-kop-pejabat"]').text()).toBe('1');
+        expect(wrapper.get('[data-testid="profil-panel-kop-pejabat"]').isVisible()).toBe(true);
+        expect(wrapper.text()).toContain('Nama lengkap Kepala Desa aktif wajib diisi.');
+    });
+
     it('membuka modal CRUD perangkat desa pada Sotk.vue dan mengirim data ke endpoint /panel/pengaturan/sotk', async () => {
-        setupAuthRole('operator', '/panel/pengaturan/sotk');
+        setupAuthRole('sekdes', '/panel/pengaturan/sotk');
         const postSpy = vi
             .spyOn(router, 'post')
             .mockImplementation((_url, _data, options) => {
@@ -157,7 +220,7 @@ describe('Halaman Pengaturan Sistem (/panel/pengaturan/*)', () => {
     });
 
     it('menampilkan langsung pratinjau bagan publik interaktif tanpa daftar tabel, mendukung edit/hapus di modal, slot kosong, dan daftar disembunyikan', async () => {
-        setupAuthRole('operator', '/panel/pengaturan/sotk');
+        setupAuthRole('sekdes', '/panel/pengaturan/sotk');
         const patchSpy = vi.spyOn(router, 'patch').mockImplementation(() => {});
 
         const aktifRows = [
@@ -168,7 +231,7 @@ describe('Halaman Pengaturan Sistem (/panel/pengaturan/*)', () => {
                 kelompok_sotk: 'pimpinan',
                 kelompok_label: 'Pimpinan Pemerintah Desa',
                 nip_niap: null,
-                foto_url: '/storage/sotk/perangkat-1.jpg',
+                foto_url: '/storage/sotk/profile.jpeg',
                 urutan: 1,
                 is_aktif: true,
             },
@@ -267,7 +330,7 @@ describe('Halaman Pengaturan Sistem (/panel/pengaturan/*)', () => {
     });
 
     it('membuka modal CRUD dokumen resmi pada Ppid.vue dan memicu toggle publikasi', async () => {
-        setupAuthRole('operator', '/panel/pengaturan/ppid');
+        setupAuthRole('sekdes', '/panel/pengaturan/ppid');
         const patchSpy = vi.spyOn(router, 'patch').mockImplementation(() => {});
 
         const wrapper = mount(Ppid, {
@@ -308,45 +371,96 @@ describe('Halaman Pengaturan Sistem (/panel/pengaturan/*)', () => {
         );
     });
 
-    it('menguji state loading pada tombol unduh Backup SQL (.sql) dan Export Excel 8 Sheet (.xlsx) di Backup.vue', async () => {
-        setupAuthRole('operator', '/panel/pengaturan/backup');
-        vi.useFakeTimers();
+    it('mengelola daftar master periode pada TahunAnggaran.vue: auto-fill tanggal 1 Jan–31 Des, aktivasi, dan proteksi tombol hapus', async () => {
+        setupAuthRole('sekdes', '/panel/pengaturan/tahun-anggaran');
+        const postSpy = vi
+            .spyOn(router, 'post')
+            .mockImplementation((_url, _data, options) => {
+                options?.onSuccess?.();
+                options?.onFinish?.();
+            });
+        const patchSpy = vi.spyOn(router, 'patch').mockImplementation(() => {});
+        const deleteSpy = vi.spyOn(router, 'delete').mockImplementation(() => {});
 
-        const assignMock = vi.fn();
-        Object.defineProperty(window, 'location', {
-            value: { assign: assignMock },
-            writable: true,
-        });
-
-        const wrapper = mount(Backup, {
+        const wrapper = mount(TahunAnggaran, {
             props: {
-                moduleStats: [
-                    { sheet: 'Kartu Keluarga', count: 28 },
-                    { sheet: 'Penduduk', count: 104 },
-                    { sheet: 'Proyek Pembangunan', count: 6 },
-                    { sheet: 'APBDes', count: 2 },
-                    { sheet: 'Surat Keluar', count: 15 },
-                    { sheet: 'Surat Masuk', count: 8 },
-                    { sheet: 'Penerima Bansos', count: 42 },
-                    { sheet: 'Kegiatan Desa', count: 5 },
+                suggestedNextYear: 2027,
+                tahunAnggaranList: [
+                    {
+                        id: 2,
+                        tahun: 2026,
+                        tanggal_mulai: '2026-01-01',
+                        tanggal_selesai: '2026-12-31',
+                        periode_label: '1 Jan – 31 Des 2026',
+                        periode_lengkap: '1 Januari 2026 s/d 31 Desember 2026',
+                        is_aktif: true,
+                        keterangan: 'Tahun Anggaran Berjalan',
+                        usage: { apbdes: 1, proyek: 4, bansos: 12, surat_keluar: 5, surat_masuk: 3, total: 25 },
+                        can_delete: false,
+                    },
+                    {
+                        id: 1,
+                        tahun: 2025,
+                        tanggal_mulai: '2025-01-01',
+                        tanggal_selesai: '2025-12-31',
+                        periode_label: '1 Jan – 31 Des 2025',
+                        periode_lengkap: '1 Januari 2025 s/d 31 Desember 2025',
+                        is_aktif: false,
+                        keterangan: 'Arsip Tahun Anggaran',
+                        usage: { apbdes: 0, proyek: 0, bansos: 0, surat_keluar: 0, surat_masuk: 0, total: 0 },
+                        can_delete: true,
+                    },
                 ],
             },
         });
 
-        expect(wrapper.text()).toContain('Kartu Keluarga');
-        expect(wrapper.text()).toContain('104');
+        expect(wrapper.text()).toContain('1 Januari 2026 s/d 31 Desember 2026');
+        expect(wrapper.text()).toContain('4 Proyek');
+        expect(wrapper.get('[data-testid="delete-tahun-btn-2026"]').attributes('disabled')).toBeDefined();
+        expect(wrapper.get('[data-testid="delete-tahun-btn-2025"]').attributes('disabled')).toBeUndefined();
 
-        const sqlBtn = wrapper.get('[data-testid="download-sql-backup-btn"]');
-        await sqlBtn.trigger('click');
-        expect(assignMock).toHaveBeenCalledWith('/panel/pengaturan/backup/sql');
-        expect(sqlBtn.attributes('disabled')).toBeDefined();
+        // Tambah tahun anggaran baru -> tanggal otomatis 2028-01-01 s/d 2028-12-31 saat tahun diubah
+        await wrapper.get('[data-testid="add-tahun-anggaran-btn"]').trigger('click');
+        expect(wrapper.get('[data-testid="ta-input-mulai"]').element.value).toBe('2027-01-01');
+        expect(wrapper.get('[data-testid="ta-input-selesai"]').element.value).toBe('2027-12-31');
 
-        const excelBtn = wrapper.get('[data-testid="download-excel-backup-btn"]');
-        await excelBtn.trigger('click');
-        expect(assignMock).toHaveBeenCalledWith('/panel/pengaturan/backup/excel');
-        expect(excelBtn.attributes('disabled')).toBeDefined();
+        await wrapper.get('[data-testid="ta-input-tahun"]').setValue('2028');
+        expect(wrapper.get('[data-testid="ta-input-mulai"]').element.value).toBe('2028-01-01');
+        expect(wrapper.get('[data-testid="ta-input-selesai"]').element.value).toBe('2028-12-31');
+        expect(wrapper.get('[data-testid="ta-periode-preview"]').text()).toContain(
+            '1 Januari 2028 s/d 31 Desember 2028',
+        );
 
-        vi.advanceTimersByTime(1600);
-        vi.useRealTimers();
+        await wrapper.get('[data-testid="tahun-anggaran-form"]').trigger('submit.prevent');
+        expect(postSpy).toHaveBeenCalledWith(
+            '/panel/pengaturan/tahun-anggaran',
+            expect.objectContaining({
+                tahun: 2028,
+                tanggal_mulai: '2028-01-01',
+                tanggal_selesai: '2028-12-31',
+            }),
+            expect.any(Object),
+        );
+
+        // Klik Jadikan Aktif pada TA 2025 -> konfirmasi -> PATCH
+        await wrapper.get('[data-testid="activate-tahun-btn-2025"]').trigger('click');
+        expect(useConfirm().state.isOpen).toBe(true);
+        useConfirm().accept();
+        await Promise.resolve();
+        expect(patchSpy).toHaveBeenCalledWith(
+            '/panel/pengaturan/tahun-anggaran/1/aktifkan',
+            {},
+            { preserveScroll: true },
+        );
+
+        // Klik Hapus pada TA 2025 yang kosong -> konfirmasi -> DELETE
+        await wrapper.get('[data-testid="delete-tahun-btn-2025"]').trigger('click');
+        expect(useConfirm().state.isOpen).toBe(true);
+        useConfirm().accept();
+        await Promise.resolve();
+        expect(deleteSpy).toHaveBeenCalledWith(
+            '/panel/pengaturan/tahun-anggaran/1',
+            { preserveScroll: true },
+        );
     });
 });

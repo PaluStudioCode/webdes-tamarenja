@@ -86,6 +86,11 @@ config.global.mocks = {
     route: mockRoute,
 };
 
+config.global.stubs = {
+    ...config.global.stubs,
+    teleport: true,
+};
+
 // Mock Link and Head components dari Inertia
 config.global.components = {
     ...config.global.components,

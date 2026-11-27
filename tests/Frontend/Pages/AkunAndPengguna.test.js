@@ -17,9 +17,9 @@ describe('Sub-Fase 4.2: Halaman Akun/Edit.vue & Pengaturan/Pengguna.vue', () => 
             page.url = '/panel/akun';
             page.props.auth.user = {
                 id: 1,
-                name: 'Operator Desa',
-                email: 'operator@desa.id',
-                role: 'operator',
+                name: 'Sekretaris Desa Tamarenja',
+                email: 'sekdes@desa.id',
+                role: 'sekdes',
             };
 
             const wrapper = mount(AkunEdit, {
@@ -30,7 +30,8 @@ describe('Sub-Fase 4.2: Halaman Akun/Edit.vue & Pengaturan/Pengguna.vue', () => 
 
             expect(wrapper.find('[data-testid="akun-profile-form"]').exists()).toBe(true);
             expect(wrapper.find('[data-testid="akun-password-form"]').exists()).toBe(true);
-            expect(wrapper.get('[data-testid="akun-name-input"]').element.value).toBe('Operator Desa');
+            expect(wrapper.get('[data-testid="akun-name-input"]').element.value).toBe('Sekretaris Desa Tamarenja');
+            expect(wrapper.text()).toContain('Sekretaris Desa (Admin)');
 
             // Pastikan fitur hapus akun mandiri bawaan Breeze sudah dihapus
             expect(wrapper.text()).not.toMatch(/delete account|hapus akun/i);
@@ -38,23 +39,23 @@ describe('Sub-Fase 4.2: Halaman Akun/Edit.vue & Pengaturan/Pengguna.vue', () => 
     });
 
     describe('Pages/Pengaturan/Pengguna.vue', () => {
-        it('mengunci tombol nonaktif dan hapus pada baris akun sendiri, membuka BaseModal form, dan memanggil useConfirm() untuk akun lain', async () => {
+        it('mengunci tombol nonaktif dan hapus pada baris akun sendiri, membuka BaseModal form dengan 4 peran, dan memanggil useConfirm() untuk akun lain', async () => {
             const page = usePage();
             page.url = '/panel/pengaturan/pengguna';
             page.props.auth.user = {
                 id: 1,
-                name: 'Operator Utama',
-                email: 'operator@desa.id',
-                role: 'operator',
+                name: 'Sekretaris Desa Utama',
+                email: 'sekdes@desa.id',
+                role: 'sekdes',
             };
 
             const usersPayload = {
                 data: [
                     {
                         id: 1,
-                        name: 'Operator Utama',
-                        email: 'operator@desa.id',
-                        role: 'operator',
+                        name: 'Sekretaris Desa Utama',
+                        email: 'sekdes@desa.id',
+                        role: 'sekdes',
                         is_active: true,
                         last_login_at: '2026-11-05T08:00:00Z',
                     },
@@ -66,21 +67,39 @@ describe('Sub-Fase 4.2: Halaman Akun/Edit.vue & Pengaturan/Pengguna.vue', () => 
                         is_active: true,
                         last_login_at: null,
                     },
+                    {
+                        id: 3,
+                        name: 'Kaur Keuangan & Pembangunan',
+                        email: 'keuangan@desa.id',
+                        role: 'kaur_keuangan',
+                        is_active: true,
+                        last_login_at: null,
+                    },
                 ],
                 current_page: 1,
                 last_page: 1,
                 from: 1,
-                to: 2,
-                total: 2,
+                to: 3,
+                total: 3,
             };
 
             const wrapper = mount(PenggunaIndex, {
                 props: {
                     users: usersPayload,
                     filters: { search: '', role: '' },
-                    activeOperatorCount: 2,
+                    activeAdminCount: 1,
+                    activeOperatorCount: 1,
                 },
             });
+
+            // Pastikan label peran 4-role tampil rapi di tabel
+            expect(wrapper.text()).toContain('Sekretaris Desa (Admin)');
+            expect(wrapper.text()).toContain('Kaur Keuangan & Pembangunan');
+            expect(wrapper.text()).toContain('Kepala Desa');
+
+            // Pastikan komponen informasi BaseCallout tidak ditampilkan
+            expect(wrapper.find('[data-testid="base-callout"]').exists()).toBe(false);
+            expect(wrapper.text()).not.toContain('Proteksi Keamanan Akun & Anti Self-Lockout');
 
             // Baris 1 (Akun sendiri id=1): tombol Nonaktifkan & Hapus wajib terkunci (disabled)
             expect(wrapper.get('[data-testid="toggle-status-btn-1"]').attributes('disabled')).toBeDefined();
@@ -90,11 +109,13 @@ describe('Sub-Fase 4.2: Halaman Akun/Edit.vue & Pengaturan/Pengguna.vue', () => 
             expect(wrapper.get('[data-testid="toggle-status-btn-2"]').attributes('disabled')).toBeUndefined();
             expect(wrapper.get('[data-testid="delete-user-btn-2"]').attributes('disabled')).toBeUndefined();
 
-            // Klik Tambah Pengguna -> membuka BaseModal form pengguna
+            // Klik Tambah Pengguna -> membuka BaseModal form pengguna dengan 4 opsi peran
             expect(wrapper.find('[data-testid="base-modal"]').exists()).toBe(false);
             await wrapper.get('[data-testid="add-user-btn"]').trigger('click');
             expect(wrapper.find('[data-testid="base-modal"]').exists()).toBe(true);
             expect(wrapper.find('[data-testid="pengguna-modal-form"]').exists()).toBe(true);
+            const roleOptions = wrapper.findAll('[data-testid="modal-user-role"] option').map((o) => o.element.value);
+            expect(roleOptions).toEqual(['sekdes', 'kaur_keuangan', 'operator_pelayanan', 'kepala_desa']);
 
             // Tutup modal
             await wrapper.get('[data-testid="base-modal-close"]').trigger('click');

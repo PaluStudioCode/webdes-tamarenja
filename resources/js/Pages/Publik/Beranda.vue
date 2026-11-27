@@ -1,24 +1,18 @@
 <script setup>
 import { computed, onMounted, onUnmounted, ref } from 'vue';
-import { Head, Link, usePage } from '@inertiajs/vue3';
-import {
-    ArrowRight,
-    Calendar,
-    Camera,
-    CheckCircle2,
-    ChevronLeft,
-    ChevronRight,
-    Download,
-    FileText,
-    Hammer,
-    ImageIcon,
-    MapPin,
-    Quote,
-} from 'lucide-vue-next';
-import BaseModal from '@/Components/BaseModal.vue';
+import { Head, usePage } from '@inertiajs/vue3';
 import SotkOrgChart from '@/Components/SotkOrgChart.vue';
 import PublicLayout from '@/Layouts/PublicLayout.vue';
-import { formatDateId, formatRupiah } from '@/Utils/formatters';
+import BerandaHeroSection from './Partials/BerandaHeroSection.vue';
+import BerandaIndikatorModals from './Partials/BerandaIndikatorModals.vue';
+import BerandaKegiatanSection from './Partials/BerandaKegiatanSection.vue';
+import BerandaLayananSection from './Partials/BerandaLayananSection.vue';
+import BerandaPembangunanSection from './Partials/BerandaPembangunanSection.vue';
+import BerandaPetaSection from './Partials/BerandaPetaSection.vue';
+import BerandaPotensiSection from './Partials/BerandaPotensiSection.vue';
+import BerandaPpidSection from './Partials/BerandaPpidSection.vue';
+import BerandaProfilSection from './Partials/BerandaProfilSection.vue';
+import BerandaProyekSliderModal from './Partials/BerandaProyekSliderModal.vue';
 
 const props = defineProps({
     tahun_aktif: {
@@ -41,7 +35,6 @@ const props = defineProps({
             nama_kepala_desa: 'Kepala Desa Tamarenja',
             sambutan_kepala_desa:
                 'Selamat datang di Portal Resmi Pemerintah Desa Tamarenja sebagai wujud pelayanan cepat dan keterbukaan informasi publik.',
-            foto_kepala_desa_url: null,
         }),
     },
     profil: {
@@ -179,116 +172,21 @@ const indikatorDesa = computed(() => {
     };
 });
 
-const topKegiatan = computed(() => (props.kegiatan_terbaru || []).slice(0, 3));
-
-const topDokumenPpid = computed(() =>
-    (props.dokumen_ppid_terbaru || []).slice(0, 4),
-);
-
-function formatUkuranKb(kb) {
-    const val = Number(kb || 0);
-    if (val >= 1024) {
-        return `${(val / 1024).toFixed(1)} MB`;
-    }
-    return `${val || 1} KB`;
-}
-
-// Modal Slider Foto Progres Pembangunan (Titik 0%, 50%, 100%)
-const sliderStages = [
-    {
-        percent: '0%',
-        tabLabel: 'Titik 0%',
-        label: 'Titik 0% (Kondisi Awal)',
-        desc: 'Kondisi lokasi sebelum pekerjaan fisik dimulai.',
-        key: 'foto_0_url',
-    },
-    {
-        percent: '50%',
-        tabLabel: 'Titik 50%',
-        label: 'Titik 50% (Sedang Dikerjakan)',
-        desc: 'Kondisi fisik saat pengerjaan berlangsung di lapangan.',
-        key: 'foto_50_url',
-    },
-    {
-        percent: '100%',
-        tabLabel: 'Titik 100%',
-        label: 'Titik 100% (Hasil Selesai)',
-        desc: 'Hasil akhir pembangunan setelah pekerjaan tuntas.',
-        key: 'foto_100_url',
-    },
-];
-
 const activeModalProyek = ref(null);
 const isModalOpen = ref(false);
-const activeSlide = ref(0);
+const initialSlide = ref(0);
 const isIdmModalOpen = ref(false);
 const isSdgsModalOpen = ref(false);
 
-const activeStage = computed(() => sliderStages[activeSlide.value] || sliderStages[0]);
-
-const activeSlidePhotoUrl = computed(() => {
-    if (!activeModalProyek.value) {
-        return null;
-    }
-    return activeModalProyek.value[activeStage.value.key] || null;
-});
-
-const modalSubtitle = computed(() => {
-    if (!activeModalProyek.value) {
-        return '';
-    }
-    const parts = [
-        activeModalProyek.value.lokasi_dusun,
-        activeModalProyek.value.tahun_anggaran ? `TA ${activeModalProyek.value.tahun_anggaran}` : null,
-    ].filter(Boolean);
-    return parts.join(' • ');
-});
-
-function getStatusLabel(proyek) {
-    if (!proyek) {
-        return '';
-    }
-    if (proyek.status_label) {
-        return proyek.status_label;
-    }
-    const map = {
-        rencana: 'Rencana',
-        sedang_dikerjakan: 'Sedang Dikerjakan',
-        selesai: 'Selesai',
-        belum_dimulai: 'Belum Dimulai',
-    };
-    return map[proyek.status_proyek] || proyek.status_proyek || '-';
-}
-
-function openModalSlider(proyek, initialSlide = 0) {
+function openModalSlider(proyek, slideIndex = 0) {
     activeModalProyek.value = proyek;
-    activeSlide.value = initialSlide;
+    initialSlide.value = slideIndex;
     isModalOpen.value = true;
 }
 
 function closeModalSlider() {
     isModalOpen.value = false;
-    activeModalProyek.value = null;
-    activeSlide.value = 0;
-}
-
-function nextSlide() {
-    activeSlide.value = (activeSlide.value + 1) % sliderStages.length;
-}
-
-function prevSlide() {
-    activeSlide.value = (activeSlide.value - 1 + sliderStages.length) % sliderStages.length;
-}
-
-function handleSliderKeydown(event) {
-    if (!isModalOpen.value) {
-        return;
-    }
-    if (event.key === 'ArrowRight') {
-        nextSlide();
-    } else if (event.key === 'ArrowLeft') {
-        prevSlide();
-    }
+    initialSlide.value = 0;
 }
 
 let revealObserver = null;
@@ -328,22 +226,16 @@ function handleInitialHashScroll() {
         if (el) {
             el.classList.add('scroll-reveal-visible');
             el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-            el.classList.add('section-scroll-highlight');
-            setTimeout(() => {
-                el.classList.remove('section-scroll-highlight');
-            }, 1600);
         }
     }, 120);
 }
 
 onMounted(() => {
-    window.addEventListener('keydown', handleSliderKeydown);
     initScrollReveal();
     handleInitialHashScroll();
 });
 
 onUnmounted(() => {
-    window.removeEventListener('keydown', handleSliderKeydown);
     if (revealObserver) {
         revealObserver.disconnect();
         revealObserver = null;
@@ -356,535 +248,26 @@ onUnmounted(() => {
         <Head :title="`Portal Resmi Pemerintah Desa ${namaDesa}`" />
 
         <template #banner>
-            <!-- Seksi 1: Hero Modern Profesional dengan Background Gambar Desa & Wadah Foto Pejabat Cut-out -->
-            <section
-                id="beranda"
-                data-testid="beranda-hero"
-                class="relative overflow-hidden bg-slate-900 text-white"
-            >
-                <!-- Gambar Background Panorama Desa -->
-                <img
-                    src="/images/hero-desa.jpg"
-                    :alt="`Panorama Desa ${namaDesa}`"
-                    data-testid="beranda-hero-bg-image"
-                    class="pointer-events-none absolute inset-0 h-full w-full object-cover object-center"
-                />
-
-                <!-- Overlay Gradasi agar Teks Tetap Kontras & Mudah Dibaca -->
-                <div
-                    class="pointer-events-none absolute inset-0 bg-gradient-to-r from-slate-950/90 via-slate-900/75 to-slate-900/45"
-                ></div>
-
-                <div class="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-                    <div class="max-w-3xl space-y-6 py-14 sm:py-20 lg:py-24">
-                        <!-- Lokasi Administratif -->
-                        <p class="text-xs font-semibold uppercase tracking-widest text-blue-300 sm:text-sm">
-                            Pemerintah Desa {{ namaDesa }} &bull; Kec. {{ profil.kecamatan || 'Sindue Tobata' }}, Kab. {{ profil.kabupaten || 'Donggala' }}
-                        </p>
-
-                        <!-- Headline Utama -->
-                        <h1 class="text-3xl font-bold leading-tight tracking-tight text-white sm:text-4xl lg:text-5xl">
-                            Portal Resmi Pemerintah Desa {{ namaDesa }}
-                        </h1>
-
-                        <!-- Sambutan Singkat -->
-                        <blockquote class="border-l-4 border-blue-500 pl-4 text-sm leading-relaxed text-slate-300 sm:text-base">
-                            "{{ sambutan.sambutan_kepala_desa }}"
-                        </blockquote>
-
-                        <!-- CTA Buttons -->
-                        <div class="flex flex-wrap items-center gap-3 pt-2">
-                            <a
-                                href="/layanan-mandiri"
-                                data-testid="cta-layanan-mandiri"
-                                class="inline-flex h-11 min-h-[44px] items-center justify-center rounded-md bg-blue-700 px-5 text-sm font-semibold text-white transition-colors hover:bg-blue-800 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 focus:ring-offset-slate-900"
-                            >
-                                <span>Ajukan Surat &amp; Cek Bansos</span>
-                            </a>
-
-                            <Link
-                                href="/unduhan"
-                                data-testid="hero-link-unduhan"
-                                class="inline-flex h-11 min-h-[44px] items-center justify-center gap-1.5 rounded-md px-3 text-sm font-medium text-blue-300 transition-colors hover:text-white hover:underline"
-                            >
-                                <span>Pusat Unduhan PPID</span>
-                                <ArrowRight class="h-4 w-4" />
-                            </Link>
-                        </div>
-                    </div>
-                </div>
-            </section>
+            <BerandaHeroSection
+                :nama-desa="namaDesa"
+                :profil="profil"
+                :sambutan="sambutan"
+            />
         </template>
 
         <div class="space-y-12">
-            <!-- Seksi 2: Profil Desa, Data Demografi & Visi-Misi -->
-            <section
-                id="profil"
-                data-testid="beranda-profil-section"
-                class="scroll-mt-24 space-y-8 scroll-reveal"
-            >
-                <!-- Section Header -->
-                <div class="mx-auto max-w-3xl space-y-1.5 text-center">
-                    <p class="text-xs font-semibold uppercase tracking-wider text-blue-700">
-                        Profil Desa
-                    </p>
-                    <h2 class="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
-                        Profil Desa {{ namaDesa }}
-                    </h2>
-                </div>
+            <BerandaProfilSection
+                :nama-desa="namaDesa"
+                :profil="profil"
+                :statistik-penduduk="statistik_penduduk"
+                :indikator-desa="indikatorDesa"
+                @open-idm="isIdmModalOpen = true"
+                @open-sdgs="isSdgsModalOpen = true"
+            />
 
-                <!-- Narasi Wilayah & 2 Card Visi-Misi -->
-                <div class="grid grid-cols-1 items-start gap-8 lg:grid-cols-12 lg:gap-10">
-                    <!-- Kolom Kiri (7 Cols) -->
-                    <div class="space-y-6 lg:col-span-7">
-                        <div class="space-y-4 text-sm leading-relaxed text-slate-600 sm:text-base">
-                            <p>
-                                {{
-                                    profil.sejarah_singkat ||
-                                    `Desa ${namaDesa} merupakan desa pedalaman berbasis perkebunan yang terletak di kawasan lembah perbukitan Kecamatan ${profil.kecamatan || 'Sindue Tobata'}, Kabupaten ${profil.kabupaten || 'Donggala'}, diapit oleh dua aliran sungai besar pada ketinggian 100–300 mdpl. Diresmikan sebagai desa definitif pada tahun 1961, perekonomian desa mengalami transformasi besar sejak masuknya bibit salak pada tahun 1982 yang kemudian berkembang pesat menjadi komoditas unggulan utama daerah. Berkat kerja keras dan gotong royong warganya dalam mengelola potensi perkebunan, Desa Tamarenja berhasil meraih predikat Desa Terbaik se-Sulawesi Tengah dan Desa Percontohan Nasional Kementerian Desa pada tahun 2015.`
-                                }}
-                            </p>
-                            <p>
-                                {{
-                                    profil.potensi_unggulan ||
-                                    'Sentra perkebunan Salak Tamarenja seluas 300–350 hektare dengan cita rasa manis renyah yang dipasarkan lintas provinsi, potensi agrowisata petik salak di lembah perbukitan asri, komoditas perkebunan pisang dan kelapa, serta ketersediaan sumber air melimpah dari dua sungai besar desa.'
-                                }}
-                            </p>
-                        </div>
+            <BerandaPotensiSection />
 
-                        <!-- Data Administratif & Demografi Terbuka -->
-                        <div class="space-y-6 border-t border-slate-200 pt-6">
-                            <!-- Kelompok 1: Wilayah Administratif -->
-                            <dl class="grid grid-cols-2 gap-x-6 gap-y-5 sm:grid-cols-3">
-                                <div>
-                                    <dt class="text-xs font-medium uppercase tracking-wider text-slate-500">Kecamatan</dt>
-                                    <dd class="mt-1 text-sm font-semibold text-slate-900 sm:text-base">
-                                        {{ profil.kecamatan || 'Sindue Tobata' }}
-                                    </dd>
-                                </div>
-                                <div>
-                                    <dt class="text-xs font-medium uppercase tracking-wider text-slate-500">Kabupaten</dt>
-                                    <dd class="mt-1 text-sm font-semibold text-slate-900 sm:text-base">
-                                        {{ profil.kabupaten || 'Donggala' }}
-                                    </dd>
-                                </div>
-                                <div>
-                                    <dt class="text-xs font-medium uppercase tracking-wider text-slate-500">Wilayah Kewilayahan</dt>
-                                    <dd class="mt-1 text-sm font-semibold tabular-nums text-slate-900 sm:text-base">
-                                        {{
-                                            profil.daftar_dusun?.length
-                                                ? `${profil.daftar_dusun.length} Dusun Terdaftar`
-                                                : '3 Dusun Administratif'
-                                        }}
-                                    </dd>
-                                </div>
-                                <div>
-                                    <dt class="text-xs font-medium uppercase tracking-wider text-slate-500">Kode Wilayah Kemendagri</dt>
-                                    <dd class="mt-1 font-mono text-sm font-medium tabular-nums text-slate-700 sm:text-base">
-                                        {{ profil.kode_wilayah || '72.03.25.2004' }}
-                                    </dd>
-                                </div>
-                                <div>
-                                    <dt class="text-xs font-medium uppercase tracking-wider text-slate-500">Provinsi</dt>
-                                    <dd class="mt-1 text-sm font-semibold text-slate-900 sm:text-base">
-                                        {{ profil.provinsi || 'Sulawesi Tengah' }}
-                                    </dd>
-                                </div>
-                            </dl>
-
-                            <!-- Kelompok 2: Data Demografi Warga -->
-                            <div data-testid="beranda-statistik-section" class="border-t border-slate-200 pt-5">
-                                <dl class="grid grid-cols-2 gap-x-6 gap-y-5 sm:grid-cols-3">
-                                    <div>
-                                        <dt class="text-xs font-medium uppercase tracking-wider text-slate-500">Total Penduduk</dt>
-                                        <dd class="mt-1 text-sm font-bold tabular-nums text-slate-900 sm:text-base">
-                                            {{ Number(statistik_penduduk.total_penduduk || 0).toLocaleString('id-ID') }} <span class="text-xs font-normal text-slate-500">Jiwa</span>
-                                        </dd>
-                                    </div>
-                                    <div>
-                                        <dt class="text-xs font-medium uppercase tracking-wider text-slate-500">Kepala Keluarga (KK)</dt>
-                                        <dd class="mt-1 text-sm font-bold tabular-nums text-slate-900 sm:text-base">
-                                            {{ Number(statistik_penduduk.total_kk || 0).toLocaleString('id-ID') }} <span class="text-xs font-normal text-slate-500">KK</span>
-                                        </dd>
-                                    </div>
-                                    <div>
-                                        <dt class="text-xs font-medium uppercase tracking-wider text-slate-500">Komposisi Gender</dt>
-                                        <dd class="mt-1 text-sm font-semibold tabular-nums text-slate-900 sm:text-base">
-                                            {{ Number(statistik_penduduk.laki_laki || 0).toLocaleString('id-ID') }} L <span class="text-slate-300">/</span> {{ Number(statistik_penduduk.perempuan || 0).toLocaleString('id-ID') }} P
-                                        </dd>
-                                    </div>
-                                </dl>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Kolom Kanan (5 Cols): Visi & Misi -->
-                    <div class="space-y-5 lg:col-span-5">
-                        <!-- Card 1: Visi Utama Pemerintah Desa -->
-                        <div class="relative overflow-hidden rounded-lg border border-slate-800 bg-gradient-to-br from-slate-900 via-slate-900 to-blue-950 p-6 text-white shadow-sm">
-                            <div class="pointer-events-none absolute -right-12 -top-12 h-36 w-36 rounded-full bg-blue-500/20 blur-2xl"></div>
-
-                            <div class="relative space-y-3">
-                                <div class="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-blue-300">
-                                    <Quote class="h-4 w-4" />
-                                    <span>Visi Pemerintah Desa</span>
-                                </div>
-                                <blockquote class="text-base font-medium leading-snug text-white sm:text-lg">
-                                    "{{
-                                        profil.visi ||
-                                        `Terwujudnya Desa ${namaDesa} yang Maju, Mandiri, Sejahtera, dan Berkeadilan melalui Pelayanan Transparan.`
-                                    }}"
-                                </blockquote>
-                            </div>
-                        </div>
-
-                        <!-- Card 2: Misi Pembangunan Desa -->
-                        <div class="rounded-lg border border-slate-200 bg-white p-6">
-                            <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-500">
-                                Misi Pembangunan Desa
-                            </h3>
-                            <ol
-                                v-if="profil.misi && profil.misi.length > 0"
-                                class="mt-4 space-y-3"
-                            >
-                                <li
-                                    v-for="(butir, idx) in profil.misi"
-                                    :key="idx"
-                                    class="flex items-start gap-3"
-                                >
-                                    <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-blue-50 text-xs font-semibold tabular-nums text-blue-700">
-                                        {{ idx + 1 }}
-                                    </span>
-                                    <span class="text-sm leading-relaxed text-slate-700">
-                                        {{ butir }}
-                                    </span>
-                                </li>
-                            </ol>
-                            <ol v-else class="mt-4 space-y-3">
-                                <li class="flex items-start gap-3">
-                                    <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-blue-50 text-xs font-semibold tabular-nums text-blue-700">1</span>
-                                    <span class="text-sm leading-relaxed text-slate-700">Meningkatkan tata kelola pemerintahan yang bersih, melayani, dan partisipatif.</span>
-                                </li>
-                                <li class="flex items-start gap-3">
-                                    <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-blue-50 text-xs font-semibold tabular-nums text-blue-700">2</span>
-                                    <span class="text-sm leading-relaxed text-slate-700">Mendorong percepatan pembangunan infrastruktur dan fasilitas umum desa yang merata.</span>
-                                </li>
-                                <li class="flex items-start gap-3">
-                                    <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-blue-50 text-xs font-semibold tabular-nums text-blue-700">3</span>
-                                    <span class="text-sm leading-relaxed text-slate-700">Memberdayakan potensi ekonomi kerakyatan melalui pertanian, perkebunan, dan UMKM.</span>
-                                </li>
-                            </ol>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Bar Kompak 5 Indikator Penilaian Desa (IDM & SDGs via Modal, Prodeskel, Indeks Desa, PODES BPS) -->
-                <div
-                    data-testid="beranda-indikator-desa"
-                    class="rounded-lg border border-slate-200 bg-slate-50/70 p-4 sm:px-6 sm:py-5"
-                >
-                    <div class="flex flex-col gap-3.5 lg:flex-row lg:items-center lg:justify-between">
-                        <div>
-                            <h3 class="text-base font-semibold text-slate-900">
-                                Indikator Kemandirian &amp; Penilaian Desa
-                            </h3>
-                            <p class="text-xs text-slate-500">
-                                Rujukan resmi IDM, SDGs Desa, Indeks Desa, Prodeskel Kemendagri, dan PODES BPS
-                            </p>
-                        </div>
-
-                        <div class="flex flex-wrap items-center gap-2">
-                            <button
-                                type="button"
-                                data-testid="btn-open-idm-modal"
-                                class="inline-flex items-center gap-1.5 rounded-md border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-800 transition-colors hover:bg-emerald-100 focus:outline-none focus:ring-2 focus:ring-emerald-600"
-                                @click="isIdmModalOpen = true"
-                            >
-                                <span>IDM: {{ indikatorDesa.idm.status }} ({{ indikatorDesa.idm.skor }})</span>
-                                <span class="text-[11px] font-medium text-emerald-700 underline decoration-emerald-400 underline-offset-2">(Lihat Rincian)</span>
-                            </button>
-
-                            <button
-                                type="button"
-                                data-testid="btn-open-sdgs-modal"
-                                class="inline-flex items-center gap-1.5 rounded-md border border-teal-200 bg-teal-50 px-2.5 py-1 text-xs font-semibold text-teal-800 transition-colors hover:bg-teal-100 focus:outline-none focus:ring-2 focus:ring-teal-600"
-                                @click="isSdgsModalOpen = true"
-                            >
-                                <span>SDGs Desa:</span>
-                                <span data-testid="beranda-sdgs-total-score" class="tabular-nums">{{ indikatorDesa.sdgs.skor_total }}</span>
-                                <span class="text-[11px] font-medium text-teal-700 underline decoration-teal-400 underline-offset-2">(Lihat 18 Tujuan)</span>
-                            </button>
-
-                            <span class="inline-flex items-center rounded-md border border-blue-200 bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-800">
-                                Prodeskel: {{ indikatorDesa.podeskel.tingkat_perkembangan }}
-                            </span>
-
-                            <span class="inline-flex items-center rounded-md border border-indigo-200 bg-indigo-50 px-2.5 py-1 text-xs font-semibold tabular-nums text-indigo-800">
-                                Indeks Desa: {{ indikatorDesa.idm.indeks_desa_skor }}
-                            </span>
-
-                            <span class="inline-flex items-center rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700">
-                                PODES BPS: {{ indikatorDesa.podeskel.tipologi }}
-                            </span>
-                        </div>
-                    </div>
-
-                    <!-- Modal Rincian 3 Pilar IDM (IKS, IKE, IKL) -->
-                    <BaseModal
-                        :show="isIdmModalOpen"
-                        :title="`Rincian Indeks Desa Membangun (IDM) Desa ${namaDesa}`"
-                        :subtitle="`Status: ${indikatorDesa.idm.status} • Skor Komposit IDM: ${indikatorDesa.idm.skor}`"
-                        max-width="2xl"
-                        @close="isIdmModalOpen = false"
-                    >
-                        <div
-                            data-testid="beranda-idm-modal"
-                            class="space-y-3.5"
-                        >
-                            <!-- Pilar 1: Indeks Ketahanan Sosial (IKS) -->
-                            <div class="rounded-md border border-slate-200 bg-slate-50/70 p-4">
-                                <div class="flex items-center justify-between">
-                                    <span class="text-xs font-semibold uppercase tracking-wider text-slate-600">Ketahanan Sosial (IKS)</span>
-                                    <span class="text-xs font-bold tabular-nums text-emerald-700">Skor {{ indikatorDesa.idm.iks }}</span>
-                                </div>
-                                <div class="mt-1 text-sm font-semibold text-slate-900">
-                                    Fasilitas Dasar &amp; Modal Sosial
-                                </div>
-                                <ul class="mt-2 space-y-1.5 text-xs text-slate-600">
-                                    <li class="flex items-start gap-1.5">
-                                        <span class="text-slate-400">&bull;</span>
-                                        <span>Layanan: {{ indikatorDesa.podeskel.fasilitas_kesehatan }}</span>
-                                    </li>
-                                    <li class="flex items-start gap-1.5">
-                                        <span class="text-slate-400">&bull;</span>
-                                        <span>Pendidikan: {{ indikatorDesa.podeskel.fasilitas_pendidikan }}</span>
-                                    </li>
-                                    <li class="flex items-start gap-1.5">
-                                        <span class="text-slate-400">&bull;</span>
-                                        <span>Prestasi: {{ indikatorDesa.podeskel.modal_sosial }}</span>
-                                    </li>
-                                </ul>
-                            </div>
-
-                            <!-- Pilar 2: Indeks Ketahanan Ekonomi (IKE) -->
-                            <div class="rounded-md border border-slate-200 bg-slate-50/70 p-4">
-                                <div class="flex items-center justify-between">
-                                    <span class="text-xs font-semibold uppercase tracking-wider text-slate-600">Ketahanan Ekonomi (IKE)</span>
-                                    <span class="text-xs font-bold tabular-nums text-emerald-700">Skor {{ indikatorDesa.idm.ike }}</span>
-                                </div>
-                                <div class="mt-1 text-sm font-semibold text-slate-900">
-                                    Sentra Salak &amp; Agribisnis
-                                </div>
-                                <ul class="mt-2 space-y-1.5 text-xs text-slate-600">
-                                    <li class="flex items-start gap-1.5">
-                                        <span class="text-slate-400">&bull;</span>
-                                        <span>{{ indikatorDesa.podeskel.komoditas_utama }}</span>
-                                    </li>
-                                    <li class="flex items-start gap-1.5">
-                                        <span class="text-slate-400">&bull;</span>
-                                        <span>{{ indikatorDesa.podeskel.akses_pasar }}</span>
-                                    </li>
-                                    <li class="flex items-start gap-1.5">
-                                        <span class="text-slate-400">&bull;</span>
-                                        <span>{{ indikatorDesa.podeskel.potensi_ekonomi }}</span>
-                                    </li>
-                                </ul>
-                            </div>
-
-                            <!-- Pilar 3: Ketahanan Lingkungan & Sarpras (IKL) -->
-                            <div class="rounded-md border border-slate-200 bg-slate-50/70 p-4">
-                                <div class="flex items-center justify-between">
-                                    <span class="text-xs font-semibold uppercase tracking-wider text-slate-600">Lingkungan &amp; Sarpras (IKL)</span>
-                                    <span class="text-xs font-bold tabular-nums text-emerald-700">Skor {{ indikatorDesa.idm.ikl }}</span>
-                                </div>
-                                <div class="mt-1 text-sm font-semibold text-slate-900">
-                                    Lembah Perbukitan &amp; Dua Sungai
-                                </div>
-                                <ul class="mt-2 space-y-1.5 text-xs text-slate-600">
-                                    <li class="flex items-start gap-1.5">
-                                        <span class="text-slate-400">&bull;</span>
-                                        <span>{{ indikatorDesa.podeskel.topografi }}</span>
-                                    </li>
-                                    <li class="flex items-start gap-1.5">
-                                        <span class="text-slate-400">&bull;</span>
-                                        <span>{{ indikatorDesa.podeskel.sumber_air }}</span>
-                                    </li>
-                                    <li class="flex items-start gap-1.5">
-                                        <span class="text-slate-400">&bull;</span>
-                                        <span>{{ indikatorDesa.podeskel.akses_wilayah }}</span>
-                                    </li>
-                                </ul>
-                            </div>
-                        </div>
-                    </BaseModal>
-
-                    <!-- Modal Ringkas Rincian 18 Tujuan SDGs Desa -->
-                    <BaseModal
-                        :show="isSdgsModalOpen"
-                        :title="`Capaian 18 Tujuan SDGs Desa ${namaDesa}`"
-                        :subtitle="`Skor Rata-Rata SDGs Desa: ${indikatorDesa.sdgs.skor_total} / 100 (Permendesa PDTT No. 21/2020)`"
-                        max-width="2xl"
-                        @close="isSdgsModalOpen = false"
-                    >
-                        <div
-                            data-testid="beranda-sdgs-modal"
-                            class="grid grid-cols-1 gap-2 sm:grid-cols-2"
-                        >
-                            <div
-                                v-for="goal in indikatorDesa.sdgs.goals"
-                                :key="`sdgs-${goal.nomor}`"
-                                data-testid="beranda-sdgs-card"
-                                class="flex items-center justify-between gap-2.5 rounded-md border border-slate-200 bg-slate-50/70 px-3 py-2"
-                            >
-                                <div class="flex min-w-0 items-center gap-2.5">
-                                    <span
-                                        :class="[
-                                            'inline-flex h-6 w-6 shrink-0 items-center justify-center rounded text-[11px] font-bold tabular-nums',
-                                            goal.badgeClass,
-                                        ]"
-                                    >
-                                        {{ String(goal.nomor).padStart(2, '0') }}
-                                    </span>
-                                    <span class="truncate text-xs font-medium text-slate-800" :title="goal.judul">
-                                        {{ goal.judul }}
-                                    </span>
-                                </div>
-                                <span class="shrink-0 text-xs font-bold tabular-nums text-slate-900">
-                                    {{ goal.skor }}
-                                </span>
-                            </div>
-                        </div>
-                    </BaseModal>
-                </div>
-            </section>
-
-            <!-- Seksi Baru: Potensi & Komoditas Desa (#potensi) -->
-            <section
-                id="potensi"
-                data-testid="beranda-potensi-section"
-                class="scroll-mt-24 space-y-8 border-t border-slate-200 pt-12 scroll-reveal"
-            >
-                <div class="mx-auto max-w-3xl space-y-1.5 text-center">
-                    <p class="text-xs font-semibold uppercase tracking-wider text-blue-700">
-                        Potensi Wilayah
-                    </p>
-                    <h2 class="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
-                        Potensi &amp; Komoditas Desa
-                    </h2>
-                </div>
-
-                <div class="grid grid-cols-1 gap-6 md:grid-cols-3">
-                    <!-- Kartu 1: Sentra Perkebunan Salak -->
-                    <article
-                        data-testid="beranda-potensi-card"
-                        class="group flex flex-col overflow-hidden rounded-lg border border-slate-200 bg-white transition-all hover:border-blue-300 hover:shadow-sm"
-                    >
-                        <!-- Visual Header Foto + Highlight Metrik -->
-                        <div class="relative h-52 w-full overflow-hidden bg-slate-900">
-                            <img
-                                src="/images/potensi-salak.jpg"
-                                alt="Sentra Perkebunan Salak Tamarenja"
-                                class="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
-                                loading="lazy"
-                            />
-                            <div class="pointer-events-none absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-900/35 to-transparent"></div>
-                            <div class="absolute inset-x-0 bottom-0 p-4 text-white">
-                                <p class="text-[11px] font-semibold uppercase tracking-wider text-emerald-300">
-                                    Komoditas Utama
-                                </p>
-                                <div class="mt-0.5 flex items-baseline justify-between gap-2">
-                                    <span class="text-lg font-bold tracking-tight">300–350 Hektare</span>
-                                    <span class="text-xs text-slate-300">Sejak 1982</span>
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- Konten Narasi -->
-                        <div class="space-y-2.5 p-5">
-                            <h3 class="text-lg font-semibold text-slate-900 transition-colors group-hover:text-blue-700">
-                                Sentra Salak Tamarenja
-                            </h3>
-                            <p class="text-sm leading-relaxed text-slate-600">
-                                Budidaya salak yang dirintis sejak tahun 1982 telah berkembang menjadi sentra perkebunan utama dengan karakter buah manis dan renyah yang menopang ekonomi keluarga petani.
-                            </p>
-                        </div>
-                    </article>
-
-                    <!-- Kartu 2: Agrowisata & Ekologi Lembah -->
-                    <article
-                        data-testid="beranda-potensi-card"
-                        class="group flex flex-col overflow-hidden rounded-lg border border-slate-200 bg-white transition-all hover:border-blue-300 hover:shadow-sm"
-                    >
-                        <!-- Visual Header Foto + Highlight Metrik -->
-                        <div class="relative h-52 w-full overflow-hidden bg-slate-900">
-                            <img
-                                src="/images/potensi-agrowisata.jpg"
-                                alt="Kawasan Lembah & Agrowisata Kebun Salak"
-                                class="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
-                                loading="lazy"
-                            />
-                            <div class="pointer-events-none absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-900/35 to-transparent"></div>
-                            <div class="absolute inset-x-0 bottom-0 p-4 text-white">
-                                <p class="text-[11px] font-semibold uppercase tracking-wider text-blue-300">
-                                    Agrowisata &amp; Ekologi
-                                </p>
-                                <div class="mt-0.5 flex items-baseline justify-between gap-2">
-                                    <span class="text-lg font-bold tracking-tight">100–300 mdpl</span>
-                                    <span class="text-xs text-slate-300">Lembah 2 Sungai</span>
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- Konten Narasi -->
-                        <div class="space-y-2.5 p-5">
-                            <h3 class="text-lg font-semibold text-slate-900 transition-colors group-hover:text-blue-700">
-                                Kawasan Lembah &amp; Kebun Salak
-                            </h3>
-                            <p class="text-sm leading-relaxed text-slate-600">
-                                Bentang alam lembah perbukitan yang sejuk dan diapit dua aliran sungai besar dengan ketersediaan air melimpah, mendukung pengembangan kawasan agrowisata petik buah langsung dari kebun.
-                            </p>
-                        </div>
-                    </article>
-
-                    <!-- Kartu 3: Distribusi & Pertanian Pendukung -->
-                    <article
-                        data-testid="beranda-potensi-card"
-                        class="group flex flex-col overflow-hidden rounded-lg border border-slate-200 bg-white transition-all hover:border-blue-300 hover:shadow-sm"
-                    >
-                        <!-- Visual Header Foto + Highlight Metrik -->
-                        <div class="relative h-52 w-full overflow-hidden bg-slate-900">
-                            <img
-                                src="/images/potensi-distribusi.jpg"
-                                alt="Distribusi Lintas Provinsi & Hasil Bumi"
-                                class="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
-                                loading="lazy"
-                            />
-                            <div class="pointer-events-none absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-900/35 to-transparent"></div>
-                            <div class="absolute inset-x-0 bottom-0 p-4 text-white">
-                                <p class="text-[11px] font-semibold uppercase tracking-wider text-amber-300">
-                                    Perdagangan &amp; Pertanian
-                                </p>
-                                <div class="mt-0.5 flex items-baseline justify-between gap-2">
-                                    <span class="text-lg font-bold tracking-tight">4 Provinsi</span>
-                                    <span class="text-xs text-slate-300">Pasar Sulawesi</span>
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- Konten Narasi -->
-                        <div class="space-y-2.5 p-5">
-                            <h3 class="text-lg font-semibold text-slate-900 transition-colors group-hover:text-blue-700">
-                                Distribusi Lintas Provinsi
-                            </h3>
-                            <p class="text-sm leading-relaxed text-slate-600">
-                                Rantai pasok panen salak menjangkau pasar regional antardaerah di Pulau Sulawesi secara berkelanjutan, dilengkapi hasil bumi pendukung seperti pisang, kelapa, dan tanaman pangan.
-                            </p>
-                        </div>
-                    </article>
-                </div>
-            </section>
-
-            <!-- Seksi 3: Papan Struktur Organisasi (Section Sendiri) -->
+            <!-- Seksi 3: Papan Struktur Organisasi -->
             <section
                 id="sotk"
                 data-testid="beranda-sotk-section"
@@ -905,503 +288,38 @@ onUnmounted(() => {
                 />
             </section>
 
-            <!-- Seksi 4: Dokumentasi Pembangunan Desa -->
-            <section
-                id="pembangunan"
-                data-testid="beranda-proyek-section"
-                class="scroll-mt-24 space-y-8 border-t border-slate-200 pt-12 scroll-reveal"
-            >
-                <div class="mx-auto max-w-3xl space-y-1.5 text-center">
-                    <p class="text-xs font-semibold uppercase tracking-wider text-blue-700">
-                        Pembangunan Fisik
-                    </p>
-                    <h2 class="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
-                        Dokumentasi Pembangunan Desa
-                    </h2>
-                </div>
+            <BerandaPembangunanSection
+                :proyek-terbaru="proyek_terbaru"
+                @open-slider="openModalSlider"
+            />
 
-                <div
-                    v-if="(proyek_terbaru || []).length === 0"
-                    class="rounded-lg border border-dashed border-slate-200 bg-white p-8 text-center text-sm text-slate-500"
-                >
-                    Belum ada dokumentasi proyek pembangunan fisik yang dipublikasikan.
-                </div>
+            <BerandaKegiatanSection :kegiatan-terbaru="kegiatan_terbaru" />
 
-                <div
-                    v-else
-                    class="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3"
-                >
-                    <article
-                        v-for="proyek in proyek_terbaru"
-                        :key="proyek.id"
-                        data-testid="beranda-proyek-card"
-                        class="group flex cursor-pointer flex-col justify-between overflow-hidden rounded-lg border border-slate-200 bg-white transition-all hover:border-blue-300 hover:shadow-sm"
-                        @click="openModalSlider(proyek)"
-                    >
-                        <div>
-                            <!-- Foto Sampul Proyek -->
-                            <div class="relative flex h-48 w-full items-center justify-center overflow-hidden bg-slate-100">
-                                <img
-                                    v-if="proyek.foto_100_url || proyek.foto_50_url || proyek.foto_0_url || proyek.foto_sampul_url"
-                                    :src="proyek.foto_100_url || proyek.foto_50_url || proyek.foto_0_url || proyek.foto_sampul_url"
-                                    :alt="proyek.nama_kegiatan"
-                                    class="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
-                                />
-                                <div
-                                    v-else
-                                    class="flex flex-col items-center justify-center gap-1.5 text-slate-400"
-                                >
-                                    <Hammer class="h-8 w-8 text-slate-300" />
-                                    <span class="text-xs font-medium">Foto belum diunggah</span>
-                                </div>
-                            </div>
+            <BerandaPpidSection :dokumen-ppid-terbaru="dokumen_ppid_terbaru" />
 
-                            <!-- Isi Kartu Simpel -->
-                            <div class="space-y-1.5 p-5">
-                                <p class="text-xs font-medium tabular-nums text-slate-500">
-                                    TA {{ proyek.tahun_anggaran }}
-                                </p>
+            <BerandaLayananSection />
 
-                                <h3 class="text-base font-semibold leading-snug text-slate-900 transition-colors group-hover:text-blue-700">
-                                    {{ proyek.nama_kegiatan }}
-                                </h3>
-                            </div>
-                        </div>
-
-                        <!-- Ringkasan Anggaran, Sumber Dana & Tombol Modal Slider -->
-                        <div class="space-y-4 border-t border-slate-100 px-5 py-4">
-                            <div class="flex items-start justify-between gap-3 text-xs">
-                                <div>
-                                    <span class="block text-[11px] text-slate-500">Pagu Anggaran</span>
-                                    <span class="mt-0.5 block font-semibold tabular-nums text-slate-900">
-                                        {{ formatRupiah(proyek.pagu_anggaran) }}
-                                    </span>
-                                </div>
-                                <div class="text-right">
-                                    <span class="block text-[11px] text-slate-500">Sumber Dana</span>
-                                    <span class="mt-0.5 block font-semibold text-slate-900">
-                                        {{ proyek.sumber_dana_label || proyek.sumber_dana || '-' }}
-                                    </span>
-                                </div>
-                            </div>
-
-                            <button
-                                type="button"
-                                data-testid="btn-lihat-foto-progres"
-                                class="inline-flex h-10 w-full items-center justify-center gap-2 rounded-md border border-blue-200 bg-blue-50 px-4 text-xs font-semibold text-blue-700 transition-colors group-hover:border-blue-700 group-hover:bg-blue-700 group-hover:text-white"
-                                @click.stop="openModalSlider(proyek)"
-                            >
-                                <Camera class="h-4 w-4" />
-                                <span>Lihat Foto Progres (0%, 50%, 100%)</span>
-                            </button>
-                        </div>
-                    </article>
-                </div>
-
-                <!-- Modal Slider Foto Progres Pembangunan (Titik 0%, 50%, 100%) -->
-                <BaseModal
-                    :show="isModalOpen"
-                    :title="activeModalProyek?.nama_kegiatan || 'Dokumentasi Foto Progres'"
-                    :subtitle="modalSubtitle"
-                    max-width="2xl"
-                    @close="closeModalSlider"
-                >
-                    <div
-                        v-if="activeModalProyek"
-                        data-testid="beranda-proyek-modal"
-                        class="space-y-4"
-                    >
-                        <!-- Ringkasan Status & Wilayah Dusun Proyek di Modal -->
-                        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3 text-xs">
-                            <div class="flex items-center gap-2">
-                                <span class="font-semibold text-slate-900">
-                                    {{ getStatusLabel(activeModalProyek) }}
-                                </span>
-                                <span
-                                    v-if="activeModalProyek.lokasi_dusun"
-                                    class="inline-flex items-center gap-1 font-medium text-slate-600"
-                                >
-                                    <MapPin class="h-3.5 w-3.5 text-slate-400" />
-                                    <span>{{ activeModalProyek.lokasi_dusun }}</span>
-                                </span>
-                            </div>
-                            <div class="tabular-nums text-slate-500">
-                                TA {{ activeModalProyek.tahun_anggaran }}
-                                <span v-if="activeModalProyek.sumber_dana_label || activeModalProyek.sumber_dana">
-                                    &bull; <span>{{ activeModalProyek.sumber_dana_label || activeModalProyek.sumber_dana }}</span>
-                                </span>
-                            </div>
-                        </div>
-
-                        <!-- Viewport Foto Bersih & Terang -->
-                        <div class="relative flex h-72 w-full items-center justify-center overflow-hidden rounded-lg border border-slate-200 bg-slate-100 sm:h-96">
-                            <img
-                                v-if="activeSlidePhotoUrl"
-                                :src="activeSlidePhotoUrl"
-                                :alt="`${activeModalProyek.nama_kegiatan} - ${activeStage.label}`"
-                                data-testid="slider-active-image"
-                                class="h-full w-full object-contain"
-                            />
-                            <div
-                                v-else
-                                data-testid="slider-empty-photo"
-                                class="flex flex-col items-center justify-center space-y-2 p-6 text-center"
-                            >
-                                <Camera class="h-8 w-8 text-slate-300" />
-                                <p class="text-sm font-medium text-slate-600">
-                                    Foto belum didokumentasikan untuk tahap ini
-                                </p>
-                                <p class="text-xs text-slate-400">
-                                    {{ activeStage.label }}
-                                </p>
-                            </div>
-                        </div>
-
-                        <!-- Kontrol Navigasi Standar: Sebelumnya / Info Tahap / Berikutnya -->
-                        <div class="flex items-center justify-between gap-3 rounded-lg border border-slate-200 bg-slate-50 px-4 py-3">
-                            <button
-                                type="button"
-                                aria-label="Foto Sebelumnya"
-                                data-testid="slider-prev-btn"
-                                class="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                                @click="prevSlide"
-                            >
-                                <ChevronLeft class="h-4 w-4" />
-                                <span class="hidden sm:inline">Sebelumnya</span>
-                            </button>
-
-                            <div class="min-w-0 text-center">
-                                <p
-                                    data-testid="slider-stage-label"
-                                    class="text-xs font-bold text-slate-900"
-                                >
-                                    {{ activeStage.label }}
-                                </p>
-                                <p class="truncate text-[11px] text-slate-500">
-                                    {{ activeStage.desc }}
-                                </p>
-                            </div>
-
-                            <button
-                                type="button"
-                                aria-label="Foto Berikutnya"
-                                data-testid="slider-next-btn"
-                                class="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                                @click="nextSlide"
-                            >
-                                <span class="hidden sm:inline">Berikutnya</span>
-                                <ChevronRight class="h-4 w-4" />
-                            </button>
-                        </div>
-
-                        <!-- Keterangan Pelaksana & Volume -->
-                        <div
-                            v-if="activeModalProyek.pelaksana_kegiatan || activeModalProyek.volume_fisik"
-                            class="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2 text-xs text-slate-500"
-                        >
-                            <span v-if="activeModalProyek.pelaksana_kegiatan">
-                                Pelaksana: <strong class="font-medium text-slate-700">{{ activeModalProyek.pelaksana_kegiatan }}</strong>
-                            </span>
-                            <span v-if="activeModalProyek.volume_fisik">
-                                Volume: <strong class="font-medium text-slate-700">{{ activeModalProyek.volume_fisik }}</strong>
-                            </span>
-                        </div>
-                    </div>
-                </BaseModal>
-            </section>
-
-            <!-- Seksi 5: Kabar & Kegiatan Desa Terkini (Section Sendiri) -->
-            <section
-                id="kegiatan"
-                data-testid="beranda-kegiatan-section"
-                class="scroll-mt-24 space-y-8 border-t border-slate-200 pt-12 scroll-reveal"
-            >
-                <div class="mx-auto max-w-3xl space-y-1.5 text-center">
-                    <p class="text-xs font-semibold uppercase tracking-wider text-blue-700">
-                        Kabar Desa
-                    </p>
-                    <h2 class="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
-                        Kegiatan &amp; Informasi Desa
-                    </h2>
-                </div>
-
-                <!-- Keadaan Kosong (Empty State) -->
-                <div
-                    v-if="topKegiatan.length === 0"
-                    class="flex flex-col items-center justify-center rounded-lg border border-dashed border-slate-200 bg-white p-8 text-center"
-                >
-                    <div class="flex h-11 w-11 items-center justify-center rounded-lg bg-slate-100 text-slate-400">
-                        <Calendar class="h-5 w-5" />
-                    </div>
-                    <p class="mt-3 text-sm font-semibold text-slate-900">
-                        Belum Ada Publikasi Kegiatan
-                    </p>
-                </div>
-
-                <!-- Grid 3 Kolom Kartu Warta -->
-                <div
-                    v-else
-                    class="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3"
-                >
-                    <article
-                        v-for="item in topKegiatan"
-                        :key="item.id"
-                        data-testid="beranda-kegiatan-card"
-                        class="group flex flex-col justify-between overflow-hidden rounded-lg border border-slate-200 bg-white transition-all hover:border-blue-300 hover:shadow-sm"
-                    >
-                        <div>
-                            <!-- Foto Sampul Kegiatan -->
-                            <div class="h-48 w-full overflow-hidden bg-slate-100">
-                                <img
-                                    v-if="item.foto_sampul_url"
-                                    :src="item.foto_sampul_url"
-                                    :alt="item.judul"
-                                    class="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
-                                    loading="lazy"
-                                />
-                                <div
-                                    v-else
-                                    class="flex h-full w-full flex-col items-center justify-center gap-1.5 text-slate-400"
-                                >
-                                    <ImageIcon class="h-8 w-8 text-slate-300" />
-                                    <span class="text-xs font-medium">Dokumentasi Foto</span>
-                                </div>
-                            </div>
-
-                            <!-- Konten Kartu -->
-                            <div class="space-y-2.5 p-5">
-                                <!-- Tanggal Kegiatan -->
-                                <div
-                                    v-if="item.tanggal_kegiatan"
-                                    class="text-xs text-slate-500"
-                                >
-                                    <span class="inline-flex items-center gap-1.5 font-medium tabular-nums">
-                                        <Calendar class="h-3.5 w-3.5 text-slate-400" />
-                                        {{ formatDateId(item.tanggal_kegiatan) }}
-                                    </span>
-                                </div>
-
-                                <!-- Judul Kegiatan -->
-                                <h3 class="text-base font-semibold leading-snug text-slate-900 transition-colors group-hover:text-blue-700">
-                                    <Link
-                                        :href="`/kegiatan/${item.slug}`"
-                                        class="line-clamp-2 focus:outline-none"
-                                        :title="item.judul"
-                                    >
-                                        {{ item.judul }}
-                                    </Link>
-                                </h3>
-
-                                <!-- Ringkasan / Snippet Uraian -->
-                                <p
-                                    v-if="item.ringkasan"
-                                    class="line-clamp-2 text-xs leading-relaxed text-slate-600 sm:text-sm"
-                                >
-                                    {{ item.ringkasan }}
-                                </p>
-                            </div>
-                        </div>
-
-                        <!-- Footer Kartu: Tautan Baca Selengkapnya -->
-                        <div class="border-t border-slate-100 bg-slate-50 px-5 py-3.5">
-                            <Link
-                                :href="`/kegiatan/${item.slug}`"
-                                class="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-700 transition-colors hover:text-blue-800"
-                            >
-                                <span>Baca Dokumentasi Lengkap</span>
-                                <ArrowRight class="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
-                            </Link>
-                        </div>
-                    </article>
-                </div>
-
-                <div class="flex justify-center">
-                    <Link
-                        href="/kegiatan"
-                        data-testid="link-selengkapnya-kegiatan"
-                        class="inline-flex h-10 items-center justify-center gap-2 rounded-md border border-slate-300 bg-white px-4 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 hover:text-slate-900"
-                    >
-                        <span>Lihat Semua Kegiatan</span>
-                        <ArrowRight class="h-4 w-4" />
-                    </Link>
-                </div>
-            </section>
-
-            <!-- Seksi Baru: Dokumen Publik PPID Terbaru (#ppid) -->
-            <section
-                id="ppid"
-                data-testid="beranda-ppid-section"
-                class="scroll-mt-24 space-y-8 border-t border-slate-200 pt-12 scroll-reveal"
-            >
-                <div class="mx-auto max-w-3xl space-y-1.5 text-center">
-                    <p class="text-xs font-semibold uppercase tracking-wider text-blue-700">
-                        Keterbukaan Informasi
-                    </p>
-                    <h2 class="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
-                        Dokumen Publik PPID
-                    </h2>
-                </div>
-
-                <div
-                    v-if="topDokumenPpid.length === 0"
-                    class="flex flex-col items-center justify-center rounded-lg border border-dashed border-slate-200 bg-white p-8 text-center"
-                >
-                    <div class="flex h-11 w-11 items-center justify-center rounded-lg bg-slate-100 text-slate-400">
-                        <FileText class="h-5 w-5" />
-                    </div>
-                    <p class="mt-3 text-sm font-semibold text-slate-900">
-                        Belum Ada Dokumen PPID Publik
-                    </p>
-                </div>
-
-                <div
-                    v-else
-                    class="grid grid-cols-1 gap-4 md:grid-cols-2"
-                >
-                    <article
-                        v-for="dok in topDokumenPpid"
-                        :key="dok.id"
-                        data-testid="beranda-ppid-card"
-                        class="flex flex-col justify-between gap-4 rounded-lg border border-slate-200 bg-white p-5 sm:flex-row sm:items-center"
-                    >
-                        <div class="min-w-0 flex-1 space-y-1">
-                            <p class="text-xs font-medium text-slate-500">
-                                <span>{{ dok.kategori_label }}</span>
-                                <span v-if="dok.tahun_dokumen"> &bull; Tahun {{ dok.tahun_dokumen }}</span>
-                                <span> &bull; {{ formatUkuranKb(dok.ukuran_file_kb) }}</span>
-                            </p>
-                            <h3 class="truncate text-base font-semibold text-slate-900" :title="dok.judul_dokumen">
-                                {{ dok.judul_dokumen }}
-                            </h3>
-                        </div>
-
-                        <div class="shrink-0">
-                            <a
-                                :href="dok.download_url"
-                                data-testid="beranda-ppid-download-btn"
-                                class="inline-flex h-10 items-center justify-center gap-1.5 rounded-md border border-slate-300 bg-white px-3.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 hover:text-slate-900"
-                            >
-                                <Download class="h-3.5 w-3.5" />
-                                <span>Unduh PDF</span>
-                            </a>
-                        </div>
-                    </article>
-                </div>
-
-                <div class="flex justify-center">
-                    <Link
-                        href="/unduhan"
-                        data-testid="link-selengkapnya-ppid"
-                        class="inline-flex h-10 items-center justify-center gap-2 rounded-md border border-slate-300 bg-white px-4 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 hover:text-slate-900"
-                    >
-                        <span>Lihat Semua Dokumen PPID</span>
-                        <ArrowRight class="h-4 w-4" />
-                    </Link>
-                </div>
-            </section>
-
-            <!-- Seksi 6: Layanan Mandiri Warga & Cek Bansos Desa -->
-            <section
-                id="layanan-mandiri"
-                data-testid="beranda-layanan-mandiri-section"
-                class="scroll-mt-24 space-y-8 border-t border-slate-200 pt-12 scroll-reveal"
-            >
-                <div class="mx-auto max-w-3xl space-y-1.5 text-center">
-                    <p class="text-xs font-semibold uppercase tracking-wider text-blue-700">
-                        Layanan Publik
-                    </p>
-                    <h2 class="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
-                        Layanan Mandiri Warga
-                    </h2>
-                </div>
-
-                <!-- 2 Kartu Layanan Unggulan -->
-                <div class="grid grid-cols-1 gap-6 md:grid-cols-2">
-                    <!-- Kartu 1: Pengajuan Surat Online -->
-                    <div
-                        data-testid="card-layanan-surat"
-                        class="flex flex-col justify-between rounded-lg border border-slate-200 bg-white p-6 transition-all hover:border-blue-300 hover:shadow-sm"
-                    >
-                        <div class="space-y-4">
-                            <div class="space-y-2">
-                                <h3 class="text-lg font-semibold text-slate-900">
-                                    Pengajuan Surat Online
-                                </h3>
-                                <p class="text-sm leading-relaxed text-slate-600">
-                                    Ajukan permohonan Surat Keterangan Usaha (SKU), Domisili, SKTM, Pengantar SKCK, dan surat resmi lainnya secara mandiri hanya dengan NIK dan tanggal lahir.
-                                </p>
-                            </div>
-
-                            <!-- Poin Keunggulan -->
-                            <ul class="space-y-2.5 border-t border-slate-100 pt-4 text-sm text-slate-600">
-                                <li class="flex items-start gap-2.5">
-                                    <CheckCircle2 class="mt-0.5 h-4 w-4 shrink-0 text-blue-700" />
-                                    <span>Verifikasi instan identitas kependudukan terpadu</span>
-                                </li>
-                                <li class="flex items-start gap-2.5">
-                                    <CheckCircle2 class="mt-0.5 h-4 w-4 shrink-0 text-blue-700" />
-                                    <span>Dilengkapi QR Code verifikasi legalitas dokumen resmi</span>
-                                </li>
-                                <li class="flex items-start gap-2.5">
-                                    <CheckCircle2 class="mt-0.5 h-4 w-4 shrink-0 text-blue-700" />
-                                    <span>Notifikasi dan koordinasi cepat petugas via WhatsApp</span>
-                                </li>
-                            </ul>
-                        </div>
-
-                        <div class="pt-6">
-                            <Link
-                                href="/layanan-mandiri?tab=pengajuan_surat"
-                                class="inline-flex h-11 min-h-[44px] w-full items-center justify-center rounded-md bg-blue-700 px-5 text-sm font-semibold text-white transition-colors hover:bg-blue-800 focus:outline-none focus:ring-2 focus:ring-blue-700 focus:ring-offset-1"
-                            >
-                                Ajukan Surat Sekarang
-                            </Link>
-                        </div>
-                    </div>
-
-                    <!-- Kartu 2: Cek Bansos Mandiri -->
-                    <div
-                        data-testid="card-layanan-bansos"
-                        class="flex flex-col justify-between rounded-lg border border-slate-200 bg-white p-6 transition-all hover:border-blue-300 hover:shadow-sm"
-                    >
-                        <div class="space-y-4">
-                            <div class="space-y-2">
-                                <h3 class="text-lg font-semibold text-slate-900">
-                                    Cek Bantuan Sosial Desa
-                                </h3>
-                                <p class="text-sm leading-relaxed text-slate-600">
-                                    Periksa status kepesertaan keluarga Anda pada program BLT Dana Desa, PKH, BPNT, dan bantuan sosial pemerintah secara transparan dan akurat.
-                                </p>
-                            </div>
-
-                            <!-- Poin Keunggulan -->
-                            <ul class="space-y-2.5 border-t border-slate-100 pt-4 text-sm text-slate-600">
-                                <li class="flex items-start gap-2.5">
-                                    <CheckCircle2 class="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
-                                    <span>Pencocokan data riil kependudukan desa terverifikasi</span>
-                                </li>
-                                <li class="flex items-start gap-2.5">
-                                    <CheckCircle2 class="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
-                                    <span>Penyamaran NIK &amp; nama warga sesuai UU PDP No. 27/2022</span>
-                                </li>
-                                <li class="flex items-start gap-2.5">
-                                    <CheckCircle2 class="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
-                                    <span>Akses publik terbuka tanpa pungutan biaya</span>
-                                </li>
-                            </ul>
-                        </div>
-
-                        <div class="pt-6">
-                            <Link
-                                href="/layanan-mandiri?tab=cek_bansos"
-                                class="inline-flex h-11 min-h-[44px] w-full items-center justify-center rounded-md bg-emerald-600 px-5 text-sm font-semibold text-white transition-colors hover:bg-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-600 focus:ring-offset-1"
-                            >
-                                Cek Status Bansos
-                            </Link>
-                        </div>
-                    </div>
-                </div>
-            </section>
+            <BerandaPetaSection
+                :nama-desa="namaDesa"
+                :profil="profil"
+            />
         </div>
+
+        <!-- Modal diletakkan di luar section scroll-reveal -->
+        <BerandaIndikatorModals
+            :show-idm="isIdmModalOpen"
+            :show-sdgs="isSdgsModalOpen"
+            :nama-desa="namaDesa"
+            :indikator-desa="indikatorDesa"
+            @close-idm="isIdmModalOpen = false"
+            @close-sdgs="isSdgsModalOpen = false"
+        />
+
+        <BerandaProyekSliderModal
+            :show="isModalOpen"
+            :proyek="activeModalProyek"
+            :initial-slide="initialSlide"
+            @close="closeModalSlider"
+        />
     </PublicLayout>
 </template>

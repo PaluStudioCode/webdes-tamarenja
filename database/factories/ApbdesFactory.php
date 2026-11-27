@@ -23,8 +23,8 @@ class ApbdesFactory extends Factory
             'jenis_dokumen' => JenisDokumenApbdes::Murni,
             'is_aktif_publik' => true,
             'is_terkunci' => false,
-            'nomor_perdes' => 'Perdes No. 01 Tahun ' . $tahun,
-            'tanggal_penetapan' => $tahun . '-01-15',
+            'nomor_perdes' => 'Perdes No. 01 Tahun '.$tahun,
+            'tanggal_penetapan' => $tahun.'-01-15',
             'created_by' => User::factory(),
         ];
     }
@@ -35,7 +35,7 @@ class ApbdesFactory extends Factory
             'jenis_dokumen' => JenisDokumenApbdes::Perubahan,
             'is_aktif_publik' => true,
             'is_terkunci' => false,
-            'nomor_perdes' => 'Perdes No. 05 Tahun ' . ($attributes['tahun_anggaran'] ?? date('Y')),
+            'nomor_perdes' => 'Perdes No. 05 Tahun '.($attributes['tahun_anggaran'] ?? date('Y')),
         ]);
     }
 

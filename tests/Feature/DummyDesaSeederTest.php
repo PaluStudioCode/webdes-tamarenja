@@ -191,7 +191,6 @@ class DummyDesaSeederTest extends TestCase
         // 5. Verifikasi Keberadaan Seluruh Berkas Placeholder di Public Disk & Private Disk (Anti-404)
         Storage::disk('public')->assertExists($profil->logo_desa_path);
         $this->assertStringStartsWith("\x89PNG\r\n\x1a\n", Storage::disk('public')->get($profil->logo_desa_path));
-        Storage::disk('public')->assertExists($profil->foto_kepala_desa_path);
 
         foreach (ProyekPembangunan::all() as $proyek) {
             foreach (['foto_0_path', 'foto_50_path', 'foto_100_path'] as $col) {
@@ -208,7 +207,8 @@ class DummyDesaSeederTest extends TestCase
         }
 
         $this->assertGreaterThanOrEqual(8, PerangkatDesa::count());
-        foreach (PerangkatDesa::whereNotNull('foto_path')->get() as $perangkat) {
+        foreach (PerangkatDesa::all() as $perangkat) {
+            $this->assertSame('sotk/profile.jpeg', $perangkat->foto_path);
             Storage::disk('public')->assertExists($perangkat->foto_path);
         }
 

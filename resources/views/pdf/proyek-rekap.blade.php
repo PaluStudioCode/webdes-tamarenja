@@ -166,6 +166,7 @@
     <div class="judul-blok">
         <h1>LAPORAN REKAPITULASI PELAKSANAAN PEMBANGUNAN FISIK DESA</h1>
         <p><strong>TAHUN ANGGARAN {{ $tahun }}</strong></p>
+        <p>Periode: {{ $periodeTahun ?? "1 Januari {$tahun} s/d 31 Desember {$tahun}" }}</p>
     </div>
 
     <table class="data">

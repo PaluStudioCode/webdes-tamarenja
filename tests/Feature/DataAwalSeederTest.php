@@ -51,9 +51,14 @@ class DataAwalSeederTest extends TestCase
         $this->assertSame(0, KegiatanDesa::count(), 'Kegiatan desa harus 0');
 
         // Pastikan data master tetap ada
-        $this->assertSame(2, User::count(), 'User operator dan kades harus tetap ada');
+        $this->assertSame(4, User::count(), '4 akun peran resmi desa harus tetap ada');
         $this->assertSame(1, ProfilDesa::count(), 'Profil desa harus tetap ada');
+        Storage::disk('public')->assertExists('logo/logo-desa-tamarenja.png');
+        Storage::disk('public')->assertExists('sotk/profile.jpeg');
         $this->assertSame(13, PerangkatDesa::count(), 'Perangkat desa (13 SOTK) harus tetap ada');
+        foreach (PerangkatDesa::all() as $perangkat) {
+            $this->assertSame('sotk/profile.jpeg', $perangkat->foto_path);
+        }
         $this->assertSame(28, KartuKeluarga::count(), 'Kartu keluarga harus tetap 28');
         $this->assertSame(100, Penduduk::count(), 'Penduduk harus tetap 100');
 

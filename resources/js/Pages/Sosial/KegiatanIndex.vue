@@ -1,6 +1,6 @@
 <script setup>
 import { computed, ref } from 'vue';
-import { Head, Link, router, usePage } from '@inertiajs/vue3';
+import { Head, router, usePage } from '@inertiajs/vue3';
 import {
     CheckCircle2,
     Image as ImageIcon,
@@ -17,6 +17,7 @@ import StatusBadge from '@/Components/StatusBadge.vue';
 import BaseButton from '@/Components/BaseButton.vue';
 import KegiatanModal from '@/Components/KegiatanModal.vue';
 import { useConfirm } from '@/Composables/useConfirm';
+import { usePermissions } from '@/Composables/usePermissions';
 
 const props = defineProps({
     kegiatan: {
@@ -52,10 +53,9 @@ const props = defineProps({
 
 const page = usePage();
 const confirm = useConfirm();
+const { can } = usePermissions();
 
-const isOperator = computed(
-    () => page.props?.auth?.user?.role === 'operator',
-);
+const isOperator = computed(() => can('manage_kegiatan'));
 
 const searchQuery = ref(props.filters?.search || '');
 const selectedKategori = ref(props.filters?.kategori || '');

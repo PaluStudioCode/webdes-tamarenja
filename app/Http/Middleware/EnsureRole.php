@@ -10,7 +10,7 @@ use Symfony\Component\HttpFoundation\Response;
 class EnsureRole
 {
     /**
-     * Batasi akses rute berdasarkan peran pengguna internal (operator / kepala_desa).
+     * Batasi akses rute berdasarkan peran pengguna internal (4 role RBAC).
      */
     public function handle(Request $request, Closure $next, string ...$roles): Response
     {

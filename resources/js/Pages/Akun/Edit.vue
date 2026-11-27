@@ -4,6 +4,7 @@ import { Head, useForm, usePage } from '@inertiajs/vue3';
 import BaseButton from '@/Components/BaseButton.vue';
 import BaseCard from '@/Components/BaseCard.vue';
 import PageHeader from '@/Components/PageHeader.vue';
+import { resolveRoleLabel } from '@/Composables/usePermissions';
 import AppLayout from '@/Layouts/AppLayout.vue';
 
 const props = defineProps({
@@ -19,7 +20,7 @@ const currentUser = computed(
 );
 
 const roleLabel = computed(() =>
-    currentUser.value.role === 'kepala_desa' ? 'Kepala Desa' : 'Operator Desa',
+    resolveRoleLabel(currentUser.value.role, currentUser.value.role_label),
 );
 
 const profileForm = useForm({
@@ -120,7 +121,7 @@ function submitPassword() {
                             type="email"
                             required
                             data-testid="akun-email-input"
-                            placeholder="Contoh: operator@desa.id"
+                            placeholder="Contoh: sekdes@desa.id"
                             :class="[
                                 'h-10 w-full rounded-md border bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2',
                                 profileForm.errors.email

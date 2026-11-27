@@ -11,9 +11,6 @@ class DataMaskingService
      * Contoh:
      * - "Budi Santoso" -> "B*** S******"
      * - "M. Ridwan"    -> "M*** R*****"
-     *
-     * @param string|null $name
-     * @return string
      */
     public static function maskName(?string $name): string
     {
@@ -32,7 +29,7 @@ class DataMaskingService
             $firstChar = mb_substr($word, 0, 1);
             $wordLength = mb_strlen($word);
             $starCount = max(3, $wordLength - 1);
-            $maskedWords[] = $firstChar . str_repeat('*', $starCount);
+            $maskedWords[] = $firstChar.str_repeat('*', $starCount);
         }
 
         return implode(' ', $maskedWords);
@@ -40,9 +37,6 @@ class DataMaskingService
 
     /**
      * Menyamarkan NIK (menyisakan 6 digit pertama dan 4 digit terakhir jika diperlukan).
-     *
-     * @param string|null $nik
-     * @return string
      */
     public static function maskNik(?string $nik): string
     {
@@ -57,6 +51,6 @@ class DataMaskingService
             return str_repeat('*', $len);
         }
 
-        return substr($clean, 0, 6) . str_repeat('*', max(0, $len - 10)) . substr($clean, -4);
+        return substr($clean, 0, 6).str_repeat('*', max(0, $len - 10)).substr($clean, -4);
     }
 }

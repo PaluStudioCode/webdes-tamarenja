@@ -2,15 +2,8 @@
 import { computed } from 'vue';
 import {
     Camera,
-    CheckCircle2,
-    Clock,
-    FileSpreadsheet,
-    Hammer,
-    Layers,
     MapPin,
     Pencil,
-    User,
-    Wallet,
 } from 'lucide-vue-next';
 import BaseModal from '@/Components/BaseModal.vue';
 import BaseButton from '@/Components/BaseButton.vue';

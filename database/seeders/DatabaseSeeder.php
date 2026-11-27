@@ -7,14 +7,12 @@ use Illuminate\Database\Seeder;
 class DatabaseSeeder extends Seeder
 {
     /**
-     * Seed the application's database.
+     * Seed data master inti aplikasi (Akun 4 Peran, Profil & Kop, Tahun Anggaran, SOTK).
+     * Untuk mengisi data simulasi operasional, jalankan eksplisit:
+     * `php artisan db:seed --class=DummyDesaSeeder`
      */
     public function run(): void
     {
-        $this->call(EssentialDesaSeeder::class);
-
-        if (app()->environment(['local', 'staging']) && class_exists(DummyDesaSeeder::class)) {
-            $this->call(DummyDesaSeeder::class);
-        }
+        $this->call(MasterDesaSeeder::class);
     }
 }

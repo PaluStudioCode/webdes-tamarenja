@@ -35,7 +35,7 @@ class PenggunaController extends Controller
                         ->orWhere('email', 'like', "%{$search}%");
                 });
             })
-            ->when(in_array($roleFilter, ['operator', 'kepala_desa'], true), function ($query) use ($roleFilter) {
+            ->when(in_array($roleFilter, UserRole::values(), true), function ($query) use ($roleFilter) {
                 $query->where('role', $roleFilter);
             })
             ->orderByDesc('is_active')
@@ -54,16 +54,20 @@ class PenggunaController extends Controller
                 'created_at' => $u->created_at?->toIso8601String(),
             ]);
 
+        $activeAdminCount = User::query()
+            ->where('role', UserRole::Sekdes)
+            ->where('is_active', true)
+            ->count();
+
         return Inertia::render('Pengaturan/Pengguna', [
             'users' => $users,
             'filters' => [
                 'search' => $search,
                 'role' => $roleFilter,
             ],
-            'activeOperatorCount' => User::query()
-                ->where('role', UserRole::Operator)
-                ->where('is_active', true)
-                ->count(),
+            'roleOptions' => UserRole::options(),
+            'activeAdminCount' => $activeAdminCount,
+            'activeOperatorCount' => $activeAdminCount,
         ]);
     }
 
@@ -146,19 +150,19 @@ class PenggunaController extends Controller
                 ]);
             }
 
-            if ($pengguna->isOperator() && $nextRole !== UserRole::Operator) {
+            if ($pengguna->isSekdes() && $nextRole !== UserRole::Sekdes) {
                 throw ValidationException::withMessages([
-                    'role' => 'Anda tidak dapat mengubah peran akun Operator Anda sendiri.',
+                    'role' => 'Anda tidak dapat mengubah peran akun Sekretaris Desa (Admin) Anda sendiri.',
                 ]);
             }
         }
 
-        // Pastikan selalu tersisa minimal 1 akun Operator Desa aktif
-        $wasActiveOperator = $pengguna->isOperator() && $pengguna->is_active;
-        $willRemainActiveOperator = $nextRole === UserRole::Operator && $nextActive;
+        // Pastikan selalu tersisa minimal 1 akun Sekretaris Desa (Admin) aktif
+        $wasActiveAdmin = $pengguna->isSekdes() && $pengguna->is_active;
+        $willRemainActiveAdmin = $nextRole === UserRole::Sekdes && $nextActive;
 
-        if ($wasActiveOperator && ! $willRemainActiveOperator) {
-            $this->ensureAnotherActiveOperatorExists($pengguna);
+        if ($wasActiveAdmin && ! $willRemainActiveAdmin) {
+            $this->ensureAnotherActiveAdminExists($pengguna);
         }
 
         $pengguna->name = $validated['name'];
@@ -195,11 +199,11 @@ class PenggunaController extends Controller
             ]);
         }
 
-        if ($pengguna->isOperator() && $pengguna->is_active && ! $nextActive) {
-            if (! $this->hasOtherActiveOperator($pengguna)) {
+        if ($pengguna->isSekdes() && $pengguna->is_active && ! $nextActive) {
+            if (! $this->hasOtherActiveAdmin($pengguna)) {
                 return back()->with('notification', [
                     'type' => 'error',
-                    'message' => 'Sistem wajib menyisakan minimal 1 akun Operator Desa yang aktif.',
+                    'message' => 'Sistem wajib menyisakan minimal 1 akun Sekretaris Desa (Admin) yang aktif.',
                 ]);
             }
         }
@@ -215,7 +219,7 @@ class PenggunaController extends Controller
     }
 
     /**
-     * Hapus akun pengguna internal dengan proteksi anti self-lockout & minimal 1 operator aktif.
+     * Hapus akun pengguna internal dengan proteksi anti self-lockout & minimal 1 Sekretaris Desa aktif.
      */
     public function destroy(Request $request, User $pengguna): RedirectResponse
     {
@@ -230,10 +234,10 @@ class PenggunaController extends Controller
             ]);
         }
 
-        if ($pengguna->isOperator() && $pengguna->is_active && ! $this->hasOtherActiveOperator($pengguna)) {
+        if ($pengguna->isSekdes() && $pengguna->is_active && ! $this->hasOtherActiveAdmin($pengguna)) {
             return back()->with('notification', [
                 'type' => 'error',
-                'message' => 'Tidak dapat menghapus satu-satunya akun Operator Desa yang masih aktif.',
+                'message' => 'Tidak dapat menghapus satu-satunya akun Sekretaris Desa (Admin) yang masih aktif.',
             ]);
         }
 
@@ -253,20 +257,20 @@ class PenggunaController extends Controller
         }
     }
 
-    private function hasOtherActiveOperator(User $target): bool
+    private function hasOtherActiveAdmin(User $target): bool
     {
         return User::query()
-            ->where('role', UserRole::Operator)
+            ->where('role', UserRole::Sekdes)
             ->where('is_active', true)
             ->where('id', '!=', $target->id)
             ->exists();
     }
 
-    private function ensureAnotherActiveOperatorExists(User $target): void
+    private function ensureAnotherActiveAdminExists(User $target): void
     {
-        if (! $this->hasOtherActiveOperator($target)) {
+        if (! $this->hasOtherActiveAdmin($target)) {
             throw ValidationException::withMessages([
-                'role' => 'Sistem wajib menyisakan minimal 1 akun Operator Desa yang aktif.',
+                'role' => 'Sistem wajib menyisakan minimal 1 akun Sekretaris Desa (Admin) yang aktif.',
             ]);
         }
     }

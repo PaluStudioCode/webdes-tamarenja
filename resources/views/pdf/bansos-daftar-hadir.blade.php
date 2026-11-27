@@ -160,12 +160,13 @@
                 &bull; PROGRAM: {{ strtoupper($filterLabelJenis) }}
             @endif
             @if(!empty($filterTahap))
-                &bull; PERIODE: {{ strtoupper($filterTahap) }}
+                &bull; TAHAP: {{ strtoupper($filterTahap) }}
             @endif
             @if(!empty($filterDusun))
                 &bull; DUSUN: {{ strtoupper($filterDusun) }}
             @endif
         </p>
+        <p style="font-size: 9pt;">Periode Tahun Anggaran: {{ $periodeTahun ?? "1 Januari {$tahun} s/d 31 Desember {$tahun}" }}</p>
     </div>
 
     <table class="data-table">

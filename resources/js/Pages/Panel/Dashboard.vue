@@ -15,12 +15,14 @@ import {
     ArrowRight,
     FileText,
     Hammer,
+    HeartHandshake,
     Printer,
     Users,
     Wallet,
 } from 'lucide-vue-next';
 import StatCard from '@/Components/StatCard.vue';
 import StatusBadge from '@/Components/StatusBadge.vue';
+import { usePermissions } from '@/Composables/usePermissions';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import {
     formatNumber,
@@ -90,6 +92,33 @@ const props = defineProps({
 });
 
 const page = usePage();
+const { can } = usePermissions();
+
+const canViewKependudukan = computed(() => can('view_kependudukan'));
+const canViewApbdes = computed(() => can('view_apbdes'));
+const canViewPembangunan = computed(() => can('view_pembangunan'));
+const canViewPersuratan = computed(() => can('view_persuratan'));
+const canViewBansos = computed(() => can('view_bansos'));
+const showBansosStatCard = computed(
+    () => canViewBansos.value && !canViewApbdes.value && !canViewPembangunan.value,
+);
+
+const statCardGridClass = computed(() => {
+    const count =
+        (canViewKependudukan.value ? 1 : 0) +
+        (canViewApbdes.value ? 1 : 0) +
+        (canViewPembangunan.value ? 1 : 0) +
+        (canViewPersuratan.value ? 1 : 0) +
+        (showBansosStatCard.value ? 1 : 0);
+
+    if (count <= 2) {
+        return 'grid grid-cols-1 gap-4 sm:grid-cols-2';
+    }
+    if (count === 3) {
+        return 'grid grid-cols-1 gap-4 sm:grid-cols-3';
+    }
+    return 'grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4';
+});
 
 const tahunAnggaran = computed(() =>
     Number(
@@ -98,6 +127,22 @@ const tahunAnggaran = computed(() =>
             new Date().getFullYear(),
     ),
 );
+
+const periodeTahunLabel = computed(() => {
+    const detail = page.props?.filter_tahun_detail;
+    if (detail && Number(detail.tahun) === tahunAnggaran.value && detail.periode_label) {
+        return detail.periode_label;
+    }
+    return `1 Jan – 31 Des ${tahunAnggaran.value}`;
+});
+
+const periodeTahunLengkap = computed(() => {
+    const detail = page.props?.filter_tahun_detail;
+    if (detail && Number(detail.tahun) === tahunAnggaran.value && detail.periode_lengkap) {
+        return detail.periode_lengkap;
+    }
+    return `1 Januari ${tahunAnggaran.value} s/d 31 Desember ${tahunAnggaran.value}`;
+});
 
 const antreanSuratCount = computed(() =>
     Number(props.persuratan?.antrean_menunggu_count || 0),
@@ -203,38 +248,47 @@ const chartOptions = computed(() => ({
     },
 }));
 
-const pdfShortcuts = computed(() => [
-    {
-        key: 'apbdes',
-        label: 'Laporan Realisasi APBDes',
-        format: 'F4 Portrait',
-        href: `/panel/apbdes/cetak-pdf?tahun=${tahunAnggaran.value}&jenis_dokumen=${props.apbdes?.jenis_dokumen || 'murni'}`,
-    },
-    {
-        key: 'pembangunan',
-        label: 'Rekap Proyek Pembangunan',
-        format: 'F4 Landscape',
-        href: `/panel/pembangunan/cetak-pdf?tahun=${tahunAnggaran.value}`,
-    },
-    {
-        key: 'surat-keluar',
-        label: 'Buku Agenda Surat Keluar',
-        format: 'F4 Landscape',
-        href: `/panel/persuratan/surat-keluar/cetak-agenda?tahun=${tahunAnggaran.value}`,
-    },
-    {
-        key: 'surat-masuk',
-        label: 'Buku Agenda Surat Masuk',
-        format: 'F4 Landscape',
-        href: `/panel/persuratan/surat-masuk/cetak-agenda?tahun=${tahunAnggaran.value}`,
-    },
-    {
-        key: 'bansos',
-        label: 'Daftar Hadir & Tanda Terima Bansos',
-        format: 'F4 Landscape',
-        href: `/panel/sosial/bansos/cetak-pdf?tahun=${tahunAnggaran.value}`,
-    },
-]);
+const pdfShortcuts = computed(() => {
+    const all = [
+        {
+            key: 'apbdes',
+            label: 'Laporan Realisasi APBDes',
+            format: 'F4 Portrait',
+            href: `/panel/apbdes/cetak-pdf?tahun=${tahunAnggaran.value}&jenis_dokumen=${props.apbdes?.jenis_dokumen || 'murni'}`,
+            visible: canViewApbdes.value,
+        },
+        {
+            key: 'pembangunan',
+            label: 'Rekap Proyek Pembangunan',
+            format: 'F4 Landscape',
+            href: `/panel/pembangunan/cetak-pdf?tahun=${tahunAnggaran.value}`,
+            visible: canViewPembangunan.value,
+        },
+        {
+            key: 'surat-keluar',
+            label: 'Buku Agenda Surat Keluar',
+            format: 'F4 Landscape',
+            href: `/panel/persuratan/surat-keluar/cetak-agenda?tahun=${tahunAnggaran.value}`,
+            visible: canViewPersuratan.value,
+        },
+        {
+            key: 'surat-masuk',
+            label: 'Buku Agenda Surat Masuk',
+            format: 'F4 Landscape',
+            href: `/panel/persuratan/surat-masuk/cetak-agenda?tahun=${tahunAnggaran.value}`,
+            visible: canViewPersuratan.value,
+        },
+        {
+            key: 'bansos',
+            label: 'Daftar Hadir & Tanda Terima Bansos',
+            format: 'F4 Landscape',
+            href: `/panel/sosial/bansos/cetak-pdf?tahun=${tahunAnggaran.value}`,
+            visible: canViewBansos.value,
+        },
+    ];
+
+    return all.filter((item) => item.visible);
+});
 
 const daftarProyekList = computed(() =>
     Array.isArray(props.pembangunan?.daftar_proyek)
@@ -260,18 +314,22 @@ const topProjects = computed(() => daftarProyekList.value.slice(0, 5));
                 </h1>
                 <span
                     data-testid="dashboard-year-badge"
-                    class="inline-flex items-center rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold tabular-nums text-slate-700"
+                    :title="`Periode berlaku: ${periodeTahunLengkap}`"
+                    class="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold tabular-nums text-slate-700"
                 >
-                    TA {{ tahunAnggaran }}
+                    <span>TA {{ tahunAnggaran }}</span>
+                    <span class="text-slate-300">&bull;</span>
+                    <span class="font-medium text-slate-500">{{ periodeTahunLabel }}</span>
                 </span>
             </div>
 
-            <!-- Baris 1: 4 Kartu Ringkasan Statistik Utama (Interaktif) -->
+            <!-- Baris 1: Kartu Ringkasan Statistik Utama (Adaptif Sesuai Hak Akses Role) -->
             <div
                 data-testid="dashboard-stat-grid"
-                class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4"
+                :class="statCardGridClass"
             >
                 <StatCard
+                    v-if="canViewKependudukan"
                     label="Penduduk Aktif"
                     :value="`${formatNumber(sosial.penduduk_aktif_count || 0)} Jiwa`"
                     :subtext="`${formatNumber(sosial.kk_aktif_count || 0)} Kartu Keluarga (KK) aktif`"
@@ -281,6 +339,7 @@ const topProjects = computed(() => daftarProyekList.value.slice(0, 5));
                 />
 
                 <StatCard
+                    v-if="canViewApbdes"
                     label="Realisasi APBDes"
                     :value="formatRupiah(apbdes.total_realisasi_belanja || 0)"
                     :subtext="`Serapan ${formatPercentage(apbdes.persentase_serapan_belanja || 0)} dari Pagu ${formatRupiah(apbdes.total_pagu_belanja || 0)}`"
@@ -290,6 +349,7 @@ const topProjects = computed(() => daftarProyekList.value.slice(0, 5));
                 />
 
                 <StatCard
+                    v-if="canViewPembangunan"
                     label="Pembangunan Fisik"
                     :value="`${pembangunan.selesai_count || 0} / ${pembangunan.total_proyek || 0} Selesai`"
                     :subtext="`Rata-rata fisik ${pembangunan.rata_progres_fisik || 0}% • ${pembangunan.sedang_dikerjakan_count || 0} berjalan`"
@@ -299,6 +359,7 @@ const topProjects = computed(() => daftarProyekList.value.slice(0, 5));
                 />
 
                 <StatCard
+                    v-if="canViewPersuratan"
                     label="Layanan Surat"
                     :value="`${formatNumber(persuratan.surat_keluar_terbit_count || 0)} Terbit`"
                     :subtext="`${formatNumber(antreanSuratCount)} antrean online • ${formatNumber(persuratan.surat_masuk_count || 0)} surat masuk`"
@@ -306,12 +367,26 @@ const topProjects = computed(() => daftarProyekList.value.slice(0, 5));
                     :icon="FileText"
                     :href="suratCardHref"
                 />
+
+                <StatCard
+                    v-if="showBansosStatCard"
+                    label="Bantuan Sosial"
+                    :value="`${formatNumber(sosial.penerima_aktif_count || 0)} Penerima`"
+                    :subtext="`Total ${formatNumber(sosial.total_penerima_bansos || 0)} data penyaluran TA ${tahunAnggaran}`"
+                    tone="emerald"
+                    :icon="HeartHandshake"
+                    href="/panel/sosial/bansos"
+                />
             </div>
 
-            <!-- Baris 2: Grafik Serapan 5 Bidang APBDes (8 Kolom) & Cetak Laporan PDF F4 (4 Kolom) -->
-            <div class="grid grid-cols-1 items-stretch gap-6 lg:grid-cols-12">
+            <!-- Baris 2: Grafik Serapan 5 Bidang APBDes (8 Kolom) & Cetak Laporan PDF F4 (4 Kolom / Penuh) -->
+            <div
+                v-if="canViewApbdes || pdfShortcuts.length > 0"
+                class="grid grid-cols-1 items-stretch gap-6 lg:grid-cols-12"
+            >
                 <!-- Kolom Kiri: Grafik Serapan 5 Bidang APBDes -->
                 <section
+                    v-if="canViewApbdes"
                     data-testid="dashboard-apbdes-section"
                     class="flex flex-col justify-between rounded-lg border border-slate-200 bg-white p-5 shadow-xs sm:p-6 lg:col-span-8"
                 >
@@ -386,8 +461,12 @@ const topProjects = computed(() => daftarProyekList.value.slice(0, 5));
 
                 <!-- Kolom Kanan: Pintasan Cetak Laporan PDF F4 -->
                 <section
+                    v-if="pdfShortcuts.length > 0"
                     data-testid="pdf-shortcuts-card"
-                    class="flex flex-col justify-between rounded-lg border border-slate-200 bg-white p-5 shadow-xs sm:p-6 lg:col-span-4"
+                    :class="[
+                        'flex flex-col justify-between rounded-lg border border-slate-200 bg-white p-5 shadow-xs sm:p-6',
+                        canViewApbdes ? 'lg:col-span-4' : 'lg:col-span-12',
+                    ]"
                 >
                     <div>
                         <div class="flex items-center gap-2">
@@ -427,6 +506,7 @@ const topProjects = computed(() => daftarProyekList.value.slice(0, 5));
 
             <!-- Baris 3: Tabel Ringkas Pembangunan Fisik (Lebar Penuh) -->
             <section
+                v-if="canViewPembangunan"
                 data-testid="dashboard-projects-section"
                 class="overflow-hidden rounded-lg border border-slate-200 bg-white shadow-xs"
             >

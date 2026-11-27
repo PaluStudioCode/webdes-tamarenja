@@ -38,19 +38,105 @@ class DashboardController extends Controller
      */
     public function index(Request $request): Response
     {
+        $user = $request->user();
         $profil = ProfilDesa::singleton();
         $tahunDefault = (int) ($profil?->tahun_anggaran_aktif ?? date('Y'));
         $tahunAnggaran = $request->hasSession()
             ? (int) $request->session()->get('filter_tahun', $tahunDefault)
             : $tahunDefault;
 
+        $canViewApbdes = $user?->hasPermission('view_apbdes') ?? false;
+        $canViewPembangunan = $user?->hasPermission('view_pembangunan') ?? false;
+        $canViewPersuratan = $user?->hasPermission('view_persuratan') ?? false;
+        $canViewSosial = ($user?->hasPermission('view_bansos') ?? false)
+            || ($user?->hasPermission('view_kependudukan') ?? false);
+
         return Inertia::render('Panel/Dashboard', [
             'tahun_anggaran' => $tahunAnggaran,
-            'apbdes' => $this->buildApbdesMetrics($tahunAnggaran),
-            'pembangunan' => $this->buildPembangunanMetrics($tahunAnggaran),
-            'persuratan' => $this->buildPersuratanMetrics($tahunAnggaran),
-            'sosial' => $this->buildSosialMetrics($tahunAnggaran),
+            'apbdes' => $canViewApbdes
+                ? $this->buildApbdesMetrics($tahunAnggaran)
+                : $this->emptyApbdesMetrics(),
+            'pembangunan' => $canViewPembangunan
+                ? $this->buildPembangunanMetrics($tahunAnggaran)
+                : $this->emptyPembangunanMetrics(),
+            'persuratan' => $canViewPersuratan
+                ? $this->buildPersuratanMetrics($tahunAnggaran)
+                : $this->emptyPersuratanMetrics(),
+            'sosial' => $canViewSosial
+                ? $this->buildSosialMetrics($tahunAnggaran)
+                : $this->emptySosialMetrics(),
         ]);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function emptyApbdesMetrics(): array
+    {
+        return [
+            'id' => null,
+            'jenis_dokumen' => 'murni',
+            'jenis_dokumen_label' => 'APBDes Awal (Murni)',
+            'nomor_perdes' => null,
+            'has_perubahan' => false,
+            'is_terkunci' => false,
+            'total_pagu_pendapatan' => 0,
+            'total_realisasi_pendapatan' => 0,
+            'persentase_realisasi_pendapatan' => 0.0,
+            'total_pagu_belanja' => 0,
+            'total_realisasi_belanja' => 0,
+            'sisa_anggaran_belanja' => 0,
+            'persentase_serapan_belanja' => 0.0,
+            'ketersediaan_dana_pagu' => 0,
+            'selisih_keseimbangan' => 0,
+            'is_seimbang' => true,
+            'lima_bidang' => [],
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function emptyPembangunanMetrics(): array
+    {
+        return [
+            'total_proyek' => 0,
+            'selesai_count' => 0,
+            'sedang_dikerjakan_count' => 0,
+            'belum_dimulai_count' => 0,
+            'total_pagu' => 0,
+            'total_realisasi' => 0,
+            'rata_progres_fisik' => 0,
+            'daftar_proyek' => [],
+        ];
+    }
+
+    /**
+     * @return array<string, int>
+     */
+    private function emptyPersuratanMetrics(): array
+    {
+        return [
+            'antrean_menunggu_count' => 0,
+            'surat_keluar_terbit_count' => 0,
+            'surat_keluar_dibatalkan_count' => 0,
+            'surat_masuk_count' => 0,
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function emptySosialMetrics(): array
+    {
+        return [
+            'total_penerima_bansos' => 0,
+            'penerima_aktif_count' => 0,
+            'kk_belum_menerima_count' => 0,
+            'per_jenis' => [],
+            'penduduk_aktif_count' => 0,
+            'kk_aktif_count' => 0,
+        ];
     }
 
     /**

@@ -21,7 +21,7 @@ class ProyekPembangunanFactory extends Factory
 
         return [
             'tahun_anggaran' => (int) date('Y'),
-            'nama_kegiatan' => 'Pembangunan Rabat Beton Jalan Lingkungan ' . fake()->numerify('RT 0#'),
+            'nama_kegiatan' => 'Pembangunan Rabat Beton Jalan Lingkungan '.fake()->numerify('RT 0#'),
             'lokasi_dusun' => fake()->randomElement(['Dusun I', 'Dusun II', 'Dusun III', 'Dusun IV']),
             'pagu_anggaran' => $pagu,
             'realisasi_anggaran' => (int) ($pagu * 0.5),

@@ -3,7 +3,7 @@ import { mount, flushPromises } from '@vue/test-utils';
 import { router, usePage } from '@inertiajs/vue3';
 import SosialBansos from '@/Pages/Sosial/Bansos.vue';
 import SosialKegiatanIndex from '@/Pages/Sosial/KegiatanIndex.vue';
-import SosialKegiatanForm from '@/Pages/Sosial/KegiatanForm.vue';
+import KegiatanModal from '@/Components/KegiatanModal.vue';
 
 describe('Sub-Fase 8.3: Antarmuka Modul 4 Bansos & Dokumentasi Kegiatan (/panel/sosial/*)', () => {
     beforeEach(() => {
@@ -11,14 +11,29 @@ describe('Sub-Fase 8.3: Antarmuka Modul 4 Bansos & Dokumentasi Kegiatan (/panel/
         const page = usePage();
         page.props.auth = {
             user: {
-                id: 1,
-                name: 'Operator Desa',
-                role: 'operator',
+                id: 4,
+                name: 'Operator Pelayanan & Sosial',
+                role: 'operator_pelayanan',
             },
         };
         page.props.errors = {};
         page.props.flash = {};
         page.props.filter_tahun = 2026;
+        page.props.available_tahun = [2026, 2025];
+        page.props.tahun_anggaran_list = [
+            {
+                id: 1,
+                tahun: 2026,
+                periode_label: '1 Jan – 31 Des 2026',
+                is_aktif: true,
+            },
+            {
+                id: 2,
+                tahun: 2025,
+                periode_label: '1 Jan – 31 Des 2025',
+                is_aktif: false,
+            },
+        ];
     });
 
     it('Sosial/Bansos merender tabel penerima bansos yang bersih tanpa tab pemerataan, filter 3 kategori bantuan, dropdown kategori pada modal, serta tombol Import, Export, dan Cetak Daftar Hadir F4', async () => {
@@ -98,7 +113,11 @@ describe('Sub-Fase 8.3: Antarmuka Modul 4 Bansos & Dokumentasi Kegiatan (/panel/
         expect(wrapper.find('[data-testid="filter-kategori-bansos"]').exists()).toBe(true);
         expect(wrapper.find('[data-testid="filter-jenis-bansos"]').exists()).toBe(true);
         expect(wrapper.find('[data-testid="filter-tahap-bansos"]').exists()).toBe(true);
-        expect(wrapper.find('[data-testid="filter-tahun-bansos"]').exists()).toBe(true);
+        const filterTahun = wrapper.find('[data-testid="filter-tahun-bansos"]');
+        expect(filterTahun.exists()).toBe(true);
+        expect(filterTahun.text()).toContain('TA 2026');
+        expect(filterTahun.text()).toContain('TA 2025');
+        expect(filterTahun.text()).not.toContain('TA 2027');
         expect(wrapper.find('[data-testid="filter-dusun-bansos"]').exists()).toBe(false);
         expect(wrapper.find('[data-testid="filter-status-bansos"]').exists()).toBe(false);
 
@@ -110,9 +129,15 @@ describe('Sub-Fase 8.3: Antarmuka Modul 4 Bansos & Dokumentasi Kegiatan (/panel/
             'kategori_bantuan=kelompok',
         );
 
-        // 4. Buka Modal Tambah Penerima & uji dropdown Kategori Bantuan Sosial
+        // 4. Buka Modal Tambah Penerima & uji dropdown Kategori Bantuan Sosial & Tahun Anggaran dari master periode
         await wrapper.find('[data-testid="btn-tambah-bansos"]').trigger('click');
         expect(wrapper.find('[data-testid="form-penerima-bansos"]').exists()).toBe(true);
+        const selectTahun = wrapper.find('[data-testid="input-tahun-bansos"]');
+        expect(selectTahun.exists()).toBe(true);
+        expect(selectTahun.element.tagName).toBe('SELECT');
+        expect(selectTahun.text()).toContain('TA 2026 (1 Jan – 31 Des 2026) • Aktif');
+        expect(selectTahun.text()).toContain('TA 2025 (1 Jan – 31 Des 2025)');
+        expect(wrapper.find('[data-testid="link-kelola-tahun-bansos"]').exists()).toBe(false);
         const selectKategori = wrapper.find('[data-testid="select-kategori-bantuan"]');
         expect(selectKategori.exists()).toBe(true);
         expect(selectKategori.element.tagName).toBe('SELECT');
@@ -187,17 +212,18 @@ describe('Sub-Fase 8.3: Antarmuka Modul 4 Bansos & Dokumentasi Kegiatan (/panel/
         );
     });
 
-    it('Sosial/KegiatanForm memvalidasi batas 1-5 foto, penyusunan sampul utama, pemilihan status Draft vs Published, serta tampilan Read-Only bagi kepala_desa', async () => {
+    it('KegiatanModal memvalidasi batas 1-5 foto, penyusunan sampul utama, pemilihan status Draft vs Published, serta tampilan Read-Only bagi kepala_desa', async () => {
         const postSpy = vi
             .spyOn(router, 'post')
             .mockImplementation((_url, _data, options) => {
                 options?.onFinish?.();
             });
 
-        const wrapper = mount(SosialKegiatanForm, {
+        const wrapper = mount(KegiatanModal, {
             props: {
-                is_edit: false,
-                tanggal_hari_ini: '2026-03-20',
+                show: true,
+                isEdit: false,
+                tanggalHariIni: '2026-03-20',
             },
         });
 
@@ -262,9 +288,10 @@ describe('Sub-Fase 8.3: Antarmuka Modul 4 Bansos & Dokumentasi Kegiatan (/panel/
             },
         };
 
-        const wrapperKadesForm = mount(SosialKegiatanForm, {
+        const wrapperKadesForm = mount(KegiatanModal, {
             props: {
-                is_edit: true,
+                show: true,
+                isEdit: true,
                 kegiatan: {
                     id: 10,
                     judul: 'Musdes RKPDes',
