@@ -97,9 +97,7 @@ class KartuKeluargaController extends Controller
                     'pekerjaan' => $p->pekerjaan,
                     'status_perkawinan' => $p->status_perkawinan,
                     'hubungan_keluarga' => $p->hubungan_keluarga,
-                    'status_kesejahteraan' => $p->status_kesejahteraan instanceof StatusKesejahteraan
-                        ? $p->status_kesejahteraan->value
-                        : (string) $p->status_kesejahteraan,
+                    'status_kesejahteraan' => $kkKesejahteraan,
                     'jenis_bpjs' => $p->jenis_bpjs,
                     'status_kependudukan' => $p->status_kependudukan instanceof StatusKependudukan
                         ? $p->status_kependudukan->value

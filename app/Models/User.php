@@ -2,18 +2,22 @@
 
 namespace App\Models;
 
-use App\Enums\UserRole;
+use App\Support\PermissionCatalog;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Spatie\Permission\Exceptions\PermissionDoesNotExist;
+use Spatie\Permission\Traits\HasRoles;
 
 class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */
-    use HasFactory, Notifiable;
+    use HasFactory, HasRoles, Notifiable;
+
+    protected string $guard_name = PermissionCatalog::GUARD;
 
     /**
      * @var list<string>
@@ -22,7 +26,6 @@ class User extends Authenticatable
         'name',
         'email',
         'password',
-        'role',
         'is_active',
         'last_login_at',
     ];
@@ -42,7 +45,6 @@ class User extends Authenticatable
     {
         return [
             'password' => 'hashed',
-            'role' => UserRole::class,
             'is_active' => 'boolean',
             'last_login_at' => 'datetime',
         ];
@@ -53,45 +55,93 @@ class User extends Authenticatable
         return $query->where('is_active', true);
     }
 
+    /**
+     * Peran utama pengguna dari tabel `roles` Spatie.
+     */
+    public function primaryRole(): ?Role
+    {
+        $role = $this->roles->first();
+
+        return $role instanceof Role ? $role : null;
+    }
+
+    /**
+     * Slug peran utama pengguna (mis. `sekdes`, `kasi_pemerintahan`).
+     */
+    public function roleName(): ?string
+    {
+        return $this->primaryRole()?->name;
+    }
+
+    /**
+     * Label tampilan ramah Bahasa Indonesia untuk peran utama pengguna.
+     */
+    public function roleLabel(): string
+    {
+        return $this->primaryRole()?->resolvedDisplayName() ?? 'Perangkat Desa';
+    }
+
     public function isSekdes(): bool
     {
-        return $this->role === UserRole::Sekdes;
+        return $this->hasRole('sekdes', PermissionCatalog::GUARD);
     }
 
     public function isKaurKeuangan(): bool
     {
-        return $this->role === UserRole::KaurKeuangan;
+        return $this->hasRole('kaur_keuangan', PermissionCatalog::GUARD);
     }
 
     public function isOperatorPelayanan(): bool
     {
-        return $this->role === UserRole::OperatorPelayanan;
+        return $this->hasRole('operator_pelayanan', PermissionCatalog::GUARD);
     }
 
     public function isKepalaDesa(): bool
     {
-        return $this->role === UserRole::KepalaDesa;
+        return $this->hasRole('kepala_desa', PermissionCatalog::GUARD);
+    }
+
+    public function canManageSettings(): bool
+    {
+        return $this->hasPermission('manage_settings');
     }
 
     /**
+     * Peta boolean 14 permission resmi dari Spatie (untuk dibagikan ke Inertia `auth.permissions`).
+     *
      * @return array<string, bool>
      */
-    public function permissions(): array
+    public function permissionMap(): array
     {
-        if (! $this->is_active || ! ($this->role instanceof UserRole)) {
+        if (! $this->is_active) {
             return [];
         }
 
-        return $this->role->permissions();
+        if ($this->roles->isEmpty() && $this->permissions->isEmpty()) {
+            return [];
+        }
+
+        $granted = $this->getAllPermissions()
+            ->pluck('name')
+            ->all();
+
+        return PermissionCatalog::toBooleanMap($granted);
     }
 
+    /**
+     * Cek kapabilitas izin pengguna secara dinamis melalui Spatie Permission (ter-cache otomatis).
+     */
     public function hasPermission(string $permission): bool
     {
-        if (! $this->is_active || ! ($this->role instanceof UserRole)) {
+        if (! $this->is_active) {
             return false;
         }
 
-        return $this->role->hasPermission($permission);
+        try {
+            return $this->hasPermissionTo($permission, PermissionCatalog::GUARD);
+        } catch (PermissionDoesNotExist) {
+            return false;
+        }
     }
 
     public function proyekPembangunan(): HasMany

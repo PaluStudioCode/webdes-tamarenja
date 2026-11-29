@@ -8,7 +8,6 @@ use App\Enums\JenisSurat;
 use App\Enums\KategoriKegiatan;
 use App\Enums\StatusKependudukan;
 use App\Enums\StatusKesejahteraan;
-use App\Enums\StatusPesertaBansos;
 use App\Enums\StatusProyek;
 use App\Enums\StatusPublikasi;
 use App\Enums\StatusSuratKeluar;
@@ -50,13 +49,15 @@ class DummyDesaSeeder extends Seeder
         $tahunAktif = $profil->tahun_anggaran_aktif;
         $tahunLalu = $tahunAktif - 1;
 
-        // 1. Aset Logo Desa (.png)
+        // 1. Aset Logo Desa & Logo Kabupaten (.png)
         $logoPath = DummyAssetGenerator::putPng('logo/logo-desa-tamarenja.png', 'public');
+        $logoKabupatenPath = DummyAssetGenerator::putPng('logo/logo-kabupaten.png', 'public');
 
         $profil->update([
             'nama_kepala_desa' => $profil->nama_kepala_desa === 'H. Moh. Ridwan, S.Sos.' ? 'Baswan Laramang' : $profil->nama_kepala_desa,
             'nama_sekdes' => $profil->nama_sekdes === 'Andi Saputra, S.AP.' ? 'Arif Sandi' : $profil->nama_sekdes,
             'logo_desa_path' => $logoPath,
+            'logo_kabupaten_path' => $logoKabupatenPath,
         ]);
 
         DB::transaction(function () use ($profil, $operator, $tahunAktif, $tahunLalu): void {
@@ -205,7 +206,6 @@ class DummyDesaSeeder extends Seeder
                     'pekerjaan' => $i % 3 === 0 ? 'Nelayan' : 'Petani/Pekebun',
                     'status_perkawinan' => 'kawin',
                     'hubungan_keluarga' => 'kepala_keluarga',
-                    'status_kesejahteraan' => $desil,
                     'jenis_bpjs' => $jenisBpjsKeluarga,
                     'status_kependudukan' => StatusKependudukan::Aktif,
                     'tanggal_mutasi' => null,
@@ -233,7 +233,6 @@ class DummyDesaSeeder extends Seeder
                     'pekerjaan' => 'Mengurus Rumah Tangga',
                     'status_perkawinan' => 'kawin',
                     'hubungan_keluarga' => 'istri',
-                    'status_kesejahteraan' => $desil,
                     'jenis_bpjs' => $jenisBpjsKeluarga,
                     'status_kependudukan' => StatusKependudukan::Aktif,
                     'tanggal_mutasi' => null,
@@ -268,7 +267,6 @@ class DummyDesaSeeder extends Seeder
                     'pekerjaan' => 'Pelajar/Mahasiswa',
                     'status_perkawinan' => 'belum_kawin',
                     'hubungan_keluarga' => 'anak',
-                    'status_kesejahteraan' => $desil,
                     'jenis_bpjs' => $jenisBpjsKeluarga,
                     'status_kependudukan' => $statusAnak1,
                     'tanggal_mutasi' => $statusAnak1 === StatusKependudukan::Aktif ? null : now()->subDays(15)->format('Y-m-d'),
@@ -303,7 +301,6 @@ class DummyDesaSeeder extends Seeder
                         'pekerjaan' => $isBalita ? 'Belum/Tidak Bekerja' : 'Mengurus Rumah Tangga',
                         'status_perkawinan' => $isBalita ? 'belum_kawin' : 'cerai_mati',
                         'hubungan_keluarga' => $isBalita ? 'anak' : 'lainnya',
-                        'status_kesejahteraan' => $desil,
                         'jenis_bpjs' => $jenisBpjsKeluarga,
                         'status_kependudukan' => StatusKependudukan::Aktif,
                         'tanggal_mutasi' => null,
@@ -355,7 +352,6 @@ class DummyDesaSeeder extends Seeder
                 'foto_0_path' => $proyekLalu1Foto0,
                 'foto_50_path' => $proyekLalu1Foto50,
                 'foto_100_path' => $proyekLalu1Foto100,
-                'catatan_kendala' => null,
                 'created_by' => $operator->id,
                 'deleted_at' => null,
             ]
@@ -385,7 +381,6 @@ class DummyDesaSeeder extends Seeder
                 'foto_0_path' => $proyekLalu2Foto0,
                 'foto_50_path' => $proyekLalu2Foto50,
                 'foto_100_path' => $proyekLalu2Foto100,
-                'catatan_kendala' => 'Efisiensi sisa material Rp 1.500.000 menjadi SiLPA.',
                 'created_by' => $operator->id,
                 'deleted_at' => null,
             ]
@@ -413,7 +408,6 @@ class DummyDesaSeeder extends Seeder
                 'foto_0_path' => null,
                 'foto_50_path' => null,
                 'foto_100_path' => null,
-                'catatan_kendala' => 'Menunggu pencairan ADD Tahap berikutnya.',
                 'created_by' => $operator->id,
                 'deleted_at' => null,
             ]
@@ -441,7 +435,6 @@ class DummyDesaSeeder extends Seeder
                 'foto_0_path' => $talud0,
                 'foto_50_path' => null,
                 'foto_100_path' => null,
-                'catatan_kendala' => 'Curah hujan sore hari sedikit memperlambat penggalian fondasi.',
                 'created_by' => $operator->id,
                 'deleted_at' => null,
             ]
@@ -470,7 +463,6 @@ class DummyDesaSeeder extends Seeder
                 'foto_0_path' => $rabat0,
                 'foto_50_path' => $rabat50,
                 'foto_100_path' => null,
-                'catatan_kendala' => null,
                 'created_by' => $operator->id,
                 'deleted_at' => null,
             ]
@@ -500,7 +492,6 @@ class DummyDesaSeeder extends Seeder
                 'foto_0_path' => $sab0,
                 'foto_50_path' => $sab50,
                 'foto_100_path' => $sab100,
-                'catatan_kendala' => null,
                 'created_by' => $operator->id,
                 'deleted_at' => null,
             ]
@@ -513,7 +504,6 @@ class DummyDesaSeeder extends Seeder
                 'jenis_dokumen' => JenisDokumenApbdes::Murni,
             ],
             [
-                'is_aktif_publik' => false,
                 'is_terkunci' => true,
                 'nomor_perdes' => "Perdes No. 01 Tahun {$tahunLalu}",
                 'tanggal_penetapan' => "{$tahunLalu}-01-12",
@@ -546,7 +536,6 @@ class DummyDesaSeeder extends Seeder
                 'jenis_dokumen' => JenisDokumenApbdes::Perubahan,
             ],
             [
-                'is_aktif_publik' => true,
                 'is_terkunci' => false,
                 'nomor_perdes' => "Perdes No. 05 Tahun {$tahunLalu}",
                 'tanggal_penetapan' => "{$tahunLalu}-09-20",
@@ -579,7 +568,6 @@ class DummyDesaSeeder extends Seeder
                 'jenis_dokumen' => JenisDokumenApbdes::Murni,
             ],
             [
-                'is_aktif_publik' => true,
                 'is_terkunci' => false,
                 'nomor_perdes' => "Perdes No. 01 Tahun {$tahunAktif}",
                 'tanggal_penetapan' => "{$tahunAktif}-01-15",
@@ -908,22 +896,22 @@ class DummyDesaSeeder extends Seeder
     private function seedBansos(User $operator, array $kkRecords, int $tahunAktif): void
     {
         $daftarPenyaluran = [
-            ['kk' => 1, 'jenis' => JenisBansos::BltDd, 'nominal' => 'Rp 300.000 / Bulan', 'tahap' => 'Tahap I', 'status' => StatusPesertaBansos::Aktif],
-            ['kk' => 2, 'jenis' => JenisBansos::BltDd, 'nominal' => 'Rp 300.000 / Bulan', 'tahap' => 'Tahap I', 'status' => StatusPesertaBansos::Aktif],
-            ['kk' => 3, 'jenis' => JenisBansos::Pkh, 'nominal' => 'Rp 750.000 / Tahap', 'tahap' => 'Tahap I', 'status' => StatusPesertaBansos::Aktif],
-            ['kk' => 4, 'jenis' => JenisBansos::Bpnt, 'nominal' => 'Rp 200.000 / Bulan', 'tahap' => 'Tahap I', 'status' => StatusPesertaBansos::Aktif],
+            ['kk' => 1, 'jenis' => JenisBansos::BltDd, 'nominal' => 'Rp 300.000 / Bulan', 'tahap' => 'Tahap I'],
+            ['kk' => 2, 'jenis' => JenisBansos::BltDd, 'nominal' => 'Rp 300.000 / Bulan', 'tahap' => 'Tahap I'],
+            ['kk' => 3, 'jenis' => JenisBansos::Pkh, 'nominal' => 'Rp 750.000 / Tahap', 'tahap' => 'Tahap I'],
+            ['kk' => 4, 'jenis' => JenisBansos::Bpnt, 'nominal' => 'Rp 200.000 / Bulan', 'tahap' => 'Tahap I'],
             // KK 5 & 6 (Desil 1) SENGAJA dikosongkan untuk uji Pemerataan Bantuan!
 
-            ['kk' => 7, 'jenis' => JenisBansos::Pkh, 'nominal' => 'Rp 600.000 / Tahap', 'tahap' => 'Tahap I', 'status' => StatusPesertaBansos::Aktif],
-            ['kk' => 8, 'jenis' => JenisBansos::Bpnt, 'nominal' => 'Beras 10 Kg', 'tahap' => 'Tahap I', 'status' => StatusPesertaBansos::Aktif],
-            ['kk' => 9, 'jenis' => JenisBansos::PbiJkn, 'nominal' => 'Iuran JKN Kelas 3 Gratis', 'tahap' => 'Tahunan', 'status' => StatusPesertaBansos::Aktif],
-            ['kk' => 10, 'jenis' => JenisBansos::Rtlh, 'nominal' => 'Material Rehab Rumah Rp 20.000.000', 'tahap' => 'Tahap I', 'status' => StatusPesertaBansos::Aktif],
+            ['kk' => 7, 'jenis' => JenisBansos::Pkh, 'nominal' => 'Rp 600.000 / Tahap', 'tahap' => 'Tahap I'],
+            ['kk' => 8, 'jenis' => JenisBansos::Bpnt, 'nominal' => 'Beras 10 Kg', 'tahap' => 'Tahap I'],
+            ['kk' => 9, 'jenis' => JenisBansos::PbiJkn, 'nominal' => 'Iuran JKN Kelas 3 Gratis', 'tahap' => 'Tahunan'],
+            ['kk' => 10, 'jenis' => JenisBansos::Rtlh, 'nominal' => 'Material Rehab Rumah Rp 20.000.000', 'tahap' => 'Tahap I'],
             // KK 11 & 12 (Desil 2) SENGAJA dikosongkan untuk uji Pemerataan Bantuan!
 
-            ['kk' => 13, 'jenis' => JenisBansos::BantuanDaerah, 'nominal' => 'Paket Sarana Nelayan', 'tahap' => 'Tahap I', 'status' => StatusPesertaBansos::Aktif],
-            ['kk' => 14, 'jenis' => JenisBansos::PbiJkn, 'nominal' => 'Iuran JKN Kelas 3 Gratis', 'tahap' => 'Tahunan', 'status' => StatusPesertaBansos::Aktif],
-            ['kk' => 15, 'jenis' => JenisBansos::Pkh, 'nominal' => 'Rp 500.000 / Tahap', 'tahap' => 'Tahap I', 'status' => StatusPesertaBansos::Graduasi],
-            // KK 16, 17, 18 (Desil 3-4) SENGAJA dikosongkan untuk uji Pemerataan Bantuan!
+            ['kk' => 13, 'jenis' => JenisBansos::BantuanDaerah, 'nominal' => 'Paket Sarana Nelayan', 'tahap' => 'Tahap I'],
+            ['kk' => 14, 'jenis' => JenisBansos::PbiJkn, 'nominal' => 'Iuran JKN Kelas 3 Gratis', 'tahap' => 'Tahunan'],
+            ['kk' => 15, 'jenis' => JenisBansos::Pkh, 'nominal' => 'Rp 500.000 / Tahap', 'tahap' => 'Tahap I', 'keterangan' => 'Keluarga usaha warung sembako.'],
+            // KK 16, 17, 18 (Desil 4-5) SENGAJA dikosongkan untuk uji Pemerataan Bantuan!
         ];
 
         foreach ($daftarPenyaluran as $row) {
@@ -938,9 +926,7 @@ class DummyDesaSeeder extends Seeder
                 ],
                 [
                     'bentuk_nominal' => $row['nominal'],
-                    'kategori_ekonomi' => $kepala->status_kesejahteraan,
-                    'status_kepesertaan' => $row['status'],
-                    'keterangan' => $row['status'] === StatusPesertaBansos::Graduasi ? 'Keluarga telah mandiri usaha warung.' : null,
+                    'keterangan' => $row['keterangan'] ?? null,
                     'created_by' => $operator->id,
                     'deleted_at' => null,
                 ]
@@ -958,9 +944,7 @@ class DummyDesaSeeder extends Seeder
             ],
             [
                 'bentuk_nominal' => 'Iuran JKN Kelas 3 Gratis',
-                'kategori_ekonomi' => $wargaWafat->status_kesejahteraan,
-                'status_kepesertaan' => StatusPesertaBansos::MeninggalDunia,
-                'keterangan' => 'Dinonaktifkan otomatis karena penerima wafat.',
+                'keterangan' => 'Penerima telah wafat.',
                 'created_by' => $operator->id,
                 'deleted_at' => null,
             ]
@@ -1030,9 +1014,6 @@ class DummyDesaSeeder extends Seeder
                     'lokasi_dusun' => $item['lokasi_dusun'],
                     'uraian' => $item['uraian'],
                     'status_publikasi' => $item['status_publikasi'],
-                    'published_at' => $item['status_publikasi'] === StatusPublikasi::Published
-                        ? $item['tanggal_kegiatan'].' 10:00:00'
-                        : null,
                     'created_by' => $operator->id,
                     'deleted_at' => null,
                 ]

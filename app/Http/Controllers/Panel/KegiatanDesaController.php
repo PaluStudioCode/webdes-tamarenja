@@ -103,7 +103,6 @@ class KegiatanDesaController extends Controller
                     'lokasi_dusun' => $validated['lokasi_dusun'],
                     'uraian' => $validated['uraian'],
                     'status_publikasi' => $statusPublikasi,
-                    'published_at' => $statusPublikasi === StatusPublikasi::Published->value ? now() : null,
                     'created_by' => $request->user()?->id,
                 ]);
 
@@ -187,10 +186,6 @@ class KegiatanDesaController extends Controller
                     ? $this->generateUniqueSlug($validated['judul'], $kegiatan->id)
                     : $kegiatan->slug;
 
-                $publishedAt = $statusPublikasi === StatusPublikasi::Published->value
-                    ? ($kegiatan->published_at ?? now())
-                    : null;
-
                 $kegiatan->update([
                     'judul' => $validated['judul'],
                     'slug' => $slug,
@@ -199,7 +194,6 @@ class KegiatanDesaController extends Controller
                     'lokasi_dusun' => $validated['lokasi_dusun'],
                     'uraian' => $validated['uraian'],
                     'status_publikasi' => $statusPublikasi,
-                    'published_at' => $publishedAt,
                 ]);
 
                 if ($photosToDelete->isNotEmpty()) {
@@ -270,9 +264,6 @@ class KegiatanDesaController extends Controller
 
         $kegiatan->update([
             'status_publikasi' => $targetStatus,
-            'published_at' => $targetStatus === StatusPublikasi::Published->value
-                ? ($kegiatan->published_at ?? now())
-                : null,
         ]);
 
         $msg = $targetStatus === StatusPublikasi::Published->value
@@ -376,7 +367,6 @@ class KegiatanDesaController extends Controller
             'uraian' => $k->uraian,
             'status_publikasi' => $statusVal,
             'status_publikasi_label' => $statusLabel,
-            'published_at' => $k->published_at?->format('Y-m-d H:i'),
             'sampul_url' => $mappedFoto[0]['foto_url'] ?? null,
             'jumlah_foto' => count($mappedFoto),
             'foto' => $mappedFoto,

@@ -5,7 +5,6 @@ namespace App\Http\Controllers\Panel;
 use App\Enums\JenisSurat;
 use App\Enums\StatusKependudukan;
 use App\Enums\StatusKesejahteraan;
-use App\Enums\StatusPesertaBansos;
 use App\Enums\StatusSuratKeluar;
 use App\Exports\PendudukExport;
 use App\Exports\PendudukTemplateExport;
@@ -71,7 +70,7 @@ class PendudukController extends Controller
                 $q->where('status_kependudukan', $statusKependudukan);
             })
             ->when($statusKesejahteraan !== '', function (Builder $q) use ($statusKesejahteraan) {
-                $q->where('status_kesejahteraan', $statusKesejahteraan);
+                $q->whereHas('kartuKeluarga', fn (Builder $kkQ) => $kkQ->where('status_kesejahteraan', $statusKesejahteraan));
             })
             ->orderBy('nama_lengkap');
 
@@ -122,33 +121,7 @@ class PendudukController extends Controller
             ->withQueryString()
             ->through(fn (KartuKeluarga $kk) => $this->transformKartuKeluargaRow($kk));
 
-        // 3. Opsi KK untuk dropdown form Tambah/Edit Penduduk
-        $kkOptions = KartuKeluarga::query()
-            ->with('kepalaKeluarga')
-            ->orderBy('nomor_kk')
-            ->get()
-            ->map(function (KartuKeluarga $kk) {
-                $kkKesejahteraan = $kk->status_kesejahteraan instanceof StatusKesejahteraan
-                    ? $kk->status_kesejahteraan->value
-                    : (string) ($kk->status_kesejahteraan ?: StatusKesejahteraan::NonPrioritas->value);
-
-                return [
-                    'id' => $kk->id,
-                    'nomor_kk' => $kk->nomor_kk,
-                    'dusun' => $kk->dusun,
-                    'rt' => $kk->rt,
-                    'rw' => $kk->rw,
-                    'alamat' => $kk->alamat,
-                    'status_kesejahteraan' => $kkKesejahteraan,
-                    'kepala_keluarga_nama' => $kk->kepalaKeluarga?->nama_lengkap,
-                    'label' => $kk->kepalaKeluarga
-                        ? "{$kk->nomor_kk} — {$kk->kepalaKeluarga->nama_lengkap} ({$kk->dusun})"
-                        : "{$kk->nomor_kk} ({$kk->dusun})",
-                ];
-            })
-            ->values();
-
-        // 4. Daftar Dusun terstandarisasi
+        // 3. Daftar Dusun terstandarisasi
         $profilDusun = ProfilDesa::query()->value('daftar_dusun') ?? [];
         $kkDusun = KartuKeluarga::query()
             ->select('dusun')
@@ -159,7 +132,7 @@ class PendudukController extends Controller
             ->all();
         $daftarDusun = array_values(array_unique(array_filter([...$profilDusun, ...$kkDusun])));
 
-        // 5. Ringkasan Metrik Kependudukan
+        // 4. Ringkasan Metrik Kependudukan
         $allKkWithMembers = KartuKeluarga::query()->with('penduduk')->get();
         $jumlahKkPerluUpdateKepala = $allKkWithMembers
             ->filter(fn (KartuKeluarga $kk) => $this->kependudukanService->needsKepalaKeluargaUpdate($kk))
@@ -195,7 +168,6 @@ class PendudukController extends Controller
             ],
             'penduduk' => $pendudukPaginator,
             'kartu_keluarga' => $kkPaginator,
-            'kartu_keluarga_options' => $kkOptions,
             'daftar_dusun' => $daftarDusun,
             'ringkasan' => $ringkasan,
         ]);
@@ -274,11 +246,13 @@ class PendudukController extends Controller
             ->when($jkFilter !== '', fn (Builder $builder) => $builder->where('jenis_kelamin', $jkFilter))
             ->when($dtsenFilter !== '', function (Builder $builder) use ($dtsenFilter) {
                 $desils = array_values(array_filter(array_map('trim', explode(',', $dtsenFilter))));
-                if (count($desils) > 1) {
-                    $builder->whereIn('status_kesejahteraan', $desils);
-                } elseif (count($desils) === 1) {
-                    $builder->where('status_kesejahteraan', $desils[0]);
-                }
+                $builder->whereHas('kartuKeluarga', function (Builder $kkQ) use ($desils) {
+                    if (count($desils) > 1) {
+                        $kkQ->whereIn('status_kesejahteraan', $desils);
+                    } elseif (count($desils) === 1) {
+                        $kkQ->where('status_kesejahteraan', $desils[0]);
+                    }
+                });
             })
             ->when($hubunganFilter !== '', fn (Builder $builder) => $builder->where('hubungan_keluarga', $hubunganFilter));
 
@@ -625,9 +599,6 @@ class PendudukController extends Controller
                 'bentuk_nominal' => $b->bentuk_nominal,
                 'tahun_anggaran' => $b->tahun_anggaran,
                 'tahap_penyaluran' => $b->tahap_penyaluran,
-                'status_kepesertaan' => $b->status_kepesertaan instanceof StatusPesertaBansos
-                    ? $b->status_kepesertaan->value
-                    : (string) $b->status_kepesertaan,
             ])->values();
         }
 
@@ -701,9 +672,7 @@ class PendudukController extends Controller
                 'pekerjaan' => $m->pekerjaan,
                 'status_perkawinan' => $m->status_perkawinan,
                 'hubungan_keluarga' => $m->hubungan_keluarga,
-                'status_kesejahteraan' => $m->status_kesejahteraan instanceof StatusKesejahteraan
-                    ? $m->status_kesejahteraan->value
-                    : (string) $m->status_kesejahteraan,
+                'status_kesejahteraan' => $kkKesejahteraan,
                 'jenis_bpjs' => $m->jenis_bpjs,
                 'status_kependudukan' => $m->status_kependudukan instanceof StatusKependudukan
                     ? $m->status_kependudukan->value

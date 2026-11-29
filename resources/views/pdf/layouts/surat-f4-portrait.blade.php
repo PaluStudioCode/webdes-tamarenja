@@ -21,20 +21,28 @@
         }
         .kop-table td {
             padding-bottom: 6px;
-        }
-        .kop-logo {
-            width: 108px;
-            text-align: left;
             vertical-align: middle;
         }
-        .kop-logo img {
-            width: 98px;
-            height: auto;
+        .kop-logo-left,
+        .kop-logo-right {
+            width: 92px;
+        }
+        .kop-logo-left {
+            text-align: left;
+        }
+        .kop-logo-right {
+            text-align: right;
+        }
+        .kop-logo-left img,
+        .kop-logo-right img {
+            height: 84px;
+            width: auto;
+            max-width: 86px;
         }
         .kop-text {
             text-align: center;
             vertical-align: middle;
-            padding-right: 24px;
+            padding: 0 6px 6px 6px;
         }
         .kop-kab {
             font-size: 14pt;
@@ -160,16 +168,21 @@
 
     <table class="kop-table">
         <tr>
-            @if(!empty($logoBase64))
-                <td class="kop-logo">
-                    <img src="{{ $logoBase64 }}" alt="Logo Garuda">
-                </td>
-            @endif
+            <td class="kop-logo-left">
+                @if(!empty($logoKabupatenBase64))
+                    <img src="{{ $logoKabupatenBase64 }}" alt="Logo Kabupaten">
+                @endif
+            </td>
             <td class="kop-text">
                 <p class="kop-kab">PEMERINTAH KABUPATEN {{ strtoupper($kabupaten) }}</p>
                 <p class="kop-kec">KECAMATAN {{ strtoupper($kecamatan) }}</p>
                 <p class="kop-desa">DESA {{ strtoupper($namaDesa) }}</p>
                 <p class="kop-alamat">{{ $alamatKantor }}</p>
+            </td>
+            <td class="kop-logo-right">
+                @if(!empty($logoBase64))
+                    <img src="{{ $logoBase64 }}" alt="Logo Garuda">
+                @endif
             </td>
         </tr>
     </table>

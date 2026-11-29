@@ -27,7 +27,6 @@ class KegiatanDesa extends Model
         'lokasi_dusun',
         'uraian',
         'status_publikasi',
-        'published_at',
         'created_by',
     ];
 
@@ -37,7 +36,6 @@ class KegiatanDesa extends Model
             'kategori' => KategoriKegiatan::class,
             'tanggal_kegiatan' => 'date',
             'status_publikasi' => StatusPublikasi::class,
-            'published_at' => 'datetime',
         ];
     }
 

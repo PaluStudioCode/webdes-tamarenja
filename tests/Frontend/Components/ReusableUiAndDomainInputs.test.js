@@ -392,6 +392,25 @@ describe('Sub-Fase 3.3: Komponen UI Dasar, Tabel Anti-Penumpukan & Input Khusus 
 
             await wrapper.get('[data-testid="dusun-option-Dusun II"]').trigger('click');
             expect(wrapper.emitted('update:modelValue')?.[0]).toEqual(['Dusun II']);
+
+            // Saat nilai sudah terisi (misal 'Dusun I (Katandona)'), klik toggle/focus tetap menampilkan SEMUA dusun
+            const prefilled = mount(DusunCombobox, {
+                props: {
+                    label: 'Dusun / Lingkungan',
+                    modelValue: 'Dusun I (Katandona)',
+                    options: [
+                        'Dusun I (Katandona)',
+                        'Dusun II (Sinente)',
+                        'Dusun III (Irigasi)',
+                    ],
+                },
+            });
+
+            await prefilled.get('[data-testid="dusun-combobox-toggle"]').trigger('click');
+            const allOptionsText = prefilled.get('[data-testid="dusun-combobox-options"]').text();
+            expect(allOptionsText).toContain('Dusun I (Katandona)');
+            expect(allOptionsText).toContain('Dusun II (Sinente)');
+            expect(allOptionsText).toContain('Dusun III (Irigasi)');
         });
 
         it('merender 3 titik foto 0%/50%/100% pada ProjectPhotoCheckpoints dan nama+ukuran berkas pada FileDropzone', async () => {

@@ -5,7 +5,6 @@ namespace App\Http\Controllers\Publik;
 use App\Enums\JenisBansos;
 use App\Enums\JenisSurat;
 use App\Enums\StatusKependudukan;
-use App\Enums\StatusPesertaBansos;
 use App\Enums\StatusSuratKeluar;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Publik\CekStatusBansosMandiriRequest;
@@ -175,13 +174,6 @@ class LayananMandiriController extends Controller
                     ? $item->jenis_bantuan->label()
                     : strtoupper($jenisVal);
 
-                $statusVal = $item->status_kepesertaan instanceof StatusPesertaBansos
-                    ? $item->status_kepesertaan->value
-                    : (string) $item->status_kepesertaan;
-                $statusLabel = $item->status_kepesertaan instanceof StatusPesertaBansos
-                    ? $item->status_kepesertaan->label()
-                    : ucfirst($statusVal);
-
                 return [
                     'id' => $item->id,
                     'jenis_bantuan' => $jenisVal,
@@ -189,8 +181,6 @@ class LayananMandiriController extends Controller
                     'bentuk_nominal' => $item->bentuk_nominal,
                     'tahun_anggaran' => (int) $item->tahun_anggaran,
                     'tahap_penyaluran' => $item->tahap_penyaluran,
-                    'status_kepesertaan' => $statusVal,
-                    'status_label' => $statusLabel,
                 ];
             })
             ->values()

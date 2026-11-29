@@ -74,7 +74,6 @@ class ProyekSyncService
                 'foto_0_path' => $foto0Path,
                 'foto_50_path' => $foto50Path,
                 'foto_100_path' => $foto100Path,
-                'catatan_kendala' => $data['catatan_kendala'] ?? null,
                 'created_by' => $userId,
             ]);
 
@@ -139,7 +138,6 @@ class ProyekSyncService
                 'foto_0_path' => $foto0Path,
                 'foto_50_path' => $foto50Path,
                 'foto_100_path' => $foto100Path,
-                'catatan_kendala' => array_key_exists('catatan_kendala', $data) ? $data['catatan_kendala'] : $proyek->catatan_kendala,
             ]);
 
             return $proyek->fresh();

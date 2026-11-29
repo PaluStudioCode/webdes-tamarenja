@@ -6,7 +6,6 @@ use App\Enums\JenisSurat;
 use App\Enums\StatusKependudukan;
 use App\Enums\StatusKesejahteraan;
 use App\Enums\StatusSuratKeluar;
-use App\Enums\UserRole;
 use App\Exports\PendudukExport;
 use App\Models\KartuKeluarga;
 use App\Models\Penduduk;
@@ -32,13 +31,11 @@ class KependudukanExcelImportExportTest extends TestCase
     {
         parent::setUp();
 
-        $this->operator = User::factory()->create([
-            'role' => UserRole::OperatorPelayanan,
+        $this->operator = User::factory()->operatorPelayanan()->create([
             'is_active' => true,
         ]);
 
-        $this->kades = User::factory()->create([
-            'role' => UserRole::KepalaDesa,
+        $this->kades = User::factory()->kepalaDesa()->create([
             'is_active' => true,
         ]);
     }
@@ -48,10 +45,12 @@ class KependudukanExcelImportExportTest extends TestCase
         $kk1 = KartuKeluarga::factory()->create([
             'nomor_kk' => '7203080101260001',
             'dusun' => 'Dusun I',
+            'status_kesejahteraan' => StatusKesejahteraan::DtsenDesil1,
         ]);
         $kk2 = KartuKeluarga::factory()->create([
             'nomor_kk' => '7203080101260002',
             'dusun' => 'Dusun II',
+            'status_kesejahteraan' => StatusKesejahteraan::NonPrioritas,
         ]);
 
         Penduduk::factory()->create([
@@ -59,7 +58,6 @@ class KependudukanExcelImportExportTest extends TestCase
             'nik' => '7203081205850001',
             'nama_lengkap' => 'Warga Dusun Satu',
             'status_kependudukan' => StatusKependudukan::Aktif,
-            'status_kesejahteraan' => StatusKesejahteraan::DtsenDesil1,
         ]);
 
         Penduduk::factory()->create([
@@ -67,7 +65,6 @@ class KependudukanExcelImportExportTest extends TestCase
             'nik' => '7203081205850002',
             'nama_lengkap' => 'Warga Dusun Dua',
             'status_kependudukan' => StatusKependudukan::PindahKeluar,
-            'status_kesejahteraan' => StatusKesejahteraan::NonPrioritas,
         ]);
 
         // Operator unduh template SIAK
@@ -110,13 +107,13 @@ class KependudukanExcelImportExportTest extends TestCase
             'dusun' => 'Dusun I',
             'rt' => '001',
             'rw' => '001',
+            'status_kesejahteraan' => StatusKesejahteraan::NonPrioritas,
         ]);
         $existingPenduduk = Penduduk::factory()->create([
             'kartu_keluarga_id' => $existingKk->id,
             'nik' => '7203081001800101',
             'nama_lengkap' => 'Nama Sebelum Update',
             'pekerjaan' => 'Petani',
-            'status_kesejahteraan' => StatusKesejahteraan::NonPrioritas,
             'status_kependudukan' => StatusKependudukan::Aktif,
         ]);
 
@@ -346,7 +343,6 @@ class KependudukanExcelImportExportTest extends TestCase
             'hubungan_keluarga' => 'anak',
             'status_perkawinan' => 'belum_kawin',
             'tanggal_lahir' => '2010-01-10',
-            'status_kesejahteraan' => StatusKesejahteraan::DtsenDesil1,
             'status_kependudukan' => StatusKependudukan::Aktif,
         ]);
 
@@ -363,7 +359,6 @@ class KependudukanExcelImportExportTest extends TestCase
             'hubungan_keluarga' => 'kepala_keluarga',
             'status_perkawinan' => 'kawin',
             'tanggal_lahir' => '1980-01-10',
-            'status_kesejahteraan' => StatusKesejahteraan::DtsenDesil1,
             'status_kependudukan' => StatusKependudukan::Aktif,
         ]);
 

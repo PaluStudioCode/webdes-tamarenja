@@ -141,6 +141,9 @@ class PortalPublikController extends Controller
                 'misi' => array_values($profil?->misi ?? []),
                 'sejarah_singkat' => $profil?->sejarah_singkat,
                 'potensi_unggulan' => $profil?->potensi_unggulan,
+                'hero_background_url' => $profil?->hero_background_path
+                    ? Storage::disk('public')->url($profil->hero_background_path)
+                    : null,
             ],
             'sotk_pemerintah' => $perangkatAktif
                 ->where('kelompok_sotk', '!=', 'bpd')
@@ -198,13 +201,8 @@ class PortalPublikController extends Controller
             ->orderBy('id')
             ->get();
 
-        $logoBase64 = null;
-        if ($profilDesa && ! empty($profilDesa->logo_desa_path) && Storage::disk('public')->exists($profilDesa->logo_desa_path)) {
-            $bytes = Storage::disk('public')->get($profilDesa->logo_desa_path);
-            if ($bytes) {
-                $logoBase64 = 'data:image/png;base64,'.base64_encode($bytes);
-            }
-        }
+        $logoBase64 = PdfService::resolveLogoBase64($profilDesa);
+        $logoKabupatenBase64 = PdfService::resolveLogoKabupatenBase64($profilDesa);
 
         $periodeTahun = app(TahunAnggaranService::class)->resolvePeriodeLengkap($tahun);
         $filename = sprintf('Rekapitulasi_Proyek_Pembangunan_TA_%d.pdf', $tahun);
@@ -215,6 +213,7 @@ class PortalPublikController extends Controller
             'proyekList' => $proyekList,
             'profilDesa' => $profilDesa,
             'logoBase64' => $logoBase64,
+            'logoKabupatenBase64' => $logoKabupatenBase64,
         ], 'landscape');
 
         return $pdf->download($filename);
@@ -295,7 +294,6 @@ class PortalPublikController extends Controller
                 'tanggal_kegiatan' => $kegiatan->tanggal_kegiatan?->format('Y-m-d'),
                 'lokasi_dusun' => $kegiatan->lokasi_dusun,
                 'uraian' => $kegiatan->uraian,
-                'published_at' => $kegiatan->published_at?->toIso8601String(),
                 'foto_galeri' => $kegiatan->foto->map(fn ($f) => [
                     'id' => $f->id,
                     'urutan' => (int) $f->urutan,

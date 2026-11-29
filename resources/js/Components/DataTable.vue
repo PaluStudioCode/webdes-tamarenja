@@ -80,6 +80,10 @@ const props = defineProps({
         type: Function,
         default: null,
     },
+    canManage: {
+        type: Boolean,
+        default: null,
+    },
 });
 
 const emit = defineEmits(['sort', 'page-change', 'action', 'empty-action']);
@@ -88,7 +92,9 @@ const { can, hasAnyWritePermission } = usePermissions();
 const openMenuRowId = ref(null);
 const tableRootRef = ref(null);
 
-const isOperator = hasAnyWritePermission;
+const isOperator = computed(() =>
+    props.canManage !== null ? props.canManage : hasAnyWritePermission.value,
+);
 
 // Disiplin anti-penumpukan kolom: maksimal 7 kolom utama
 const visibleColumns = computed(() =>
@@ -692,7 +698,7 @@ onUnmounted(() => {
             <slot name="empty">
                 <EmptyState
                     :title="emptyText"
-                    :action-label="emptyActionLabel"
+                    :action-label="isOperator ? emptyActionLabel : ''"
                     :action-href="emptyActionHref"
                     @action="emit('empty-action')"
                 />

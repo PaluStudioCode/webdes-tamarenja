@@ -36,7 +36,6 @@ class ProyekPembangunanFactory extends Factory
             'foto_0_path' => 'proyek/2026/sample-0.webp',
             'foto_50_path' => 'proyek/2026/sample-50.webp',
             'foto_100_path' => null,
-            'catatan_kendala' => null,
             'created_by' => User::factory(),
         ];
     }

@@ -2,10 +2,10 @@
 
 namespace Database\Seeders;
 
-use App\Enums\UserRole;
 use App\Models\PerangkatDesa;
 use App\Models\ProfilDesa;
 use App\Models\User;
+use App\Services\RbacService;
 use App\Services\TahunAnggaranService;
 use App\Support\DummyAssetGenerator;
 use Illuminate\Database\Seeder;
@@ -42,45 +42,50 @@ class MasterDesaSeeder extends Seeder
     }
 
     /**
-     * 1. Siapkan 4 akun peran resmi RBAC (password default: `password`).
+     * 1. Siapkan katalog 14 permission, 4 peran bawaan Spatie, dan 4 akun internal (password default: `password`).
      */
     protected function seedAccounts(): void
     {
+        app(RbacService::class)->ensureSeeded();
+
         $accounts = [
             [
                 'email' => 'sekdes@desa.id',
                 'name' => 'Sekretaris Desa Tamarenja',
-                'role' => UserRole::Sekdes,
+                'role' => 'sekdes',
             ],
             [
                 'email' => 'keuangan@desa.id',
                 'name' => 'Kaur Keuangan & Pembangunan',
-                'role' => UserRole::KaurKeuangan,
+                'role' => 'kaur_keuangan',
             ],
             [
                 'email' => 'pelayanan@desa.id',
                 'name' => 'Operator Pelayanan & Sosial',
-                'role' => UserRole::OperatorPelayanan,
+                'role' => 'operator_pelayanan',
             ],
             [
                 'email' => 'kades@desa.id',
                 'name' => 'Kepala Desa Tamarenja',
-                'role' => UserRole::KepalaDesa,
+                'role' => 'kepala_desa',
             ],
         ];
 
         foreach ($accounts as $account) {
             $existing = User::query()->where('email', $account['email'])->first();
 
-            User::query()->updateOrCreate(
+            $user = User::query()->updateOrCreate(
                 ['email' => $account['email']],
                 [
                     'name' => $existing?->name ?? $account['name'],
                     'password' => $existing?->password ?? Hash::make('password'),
-                    'role' => $account['role'],
                     'is_active' => true,
                 ]
             );
+
+            if ($user->roles()->doesntExist()) {
+                $user->syncRoles([$account['role']]);
+            }
         }
     }
 
@@ -95,6 +100,7 @@ class MasterDesaSeeder extends Seeder
             ?? (int) date('Y');
 
         $logoPath = DummyAssetGenerator::putPng('logo/logo-desa-tamarenja.png', 'public');
+        $logoKabupatenPath = DummyAssetGenerator::putPng('logo/logo-kabupaten.png', 'public');
 
         return ProfilDesa::query()->updateOrCreate(
             ['id' => $existingProfil?->id ?? 1],
@@ -114,6 +120,7 @@ class MasterDesaSeeder extends Seeder
                     ? $existingProfil->alamat_kantor
                     : 'Jl. Hi. Paggaru No. 80 Tamarenja Kode Pos 94343',
                 'logo_desa_path' => $existingProfil?->logo_desa_path ?? $logoPath,
+                'logo_kabupaten_path' => $existingProfil?->logo_kabupaten_path ?? $logoKabupatenPath,
                 'jam_pelayanan' => $existingProfil?->jam_pelayanan ?? 'Senin - Jumat, 08.00 - 15.30 WITA',
                 'email_desa' => $existingProfil?->email_desa ?? 'pemdes@tamarenja.desa.id',
                 'no_wa_pelayanan' => $existingProfil?->no_wa_pelayanan ?? '6281245001122',

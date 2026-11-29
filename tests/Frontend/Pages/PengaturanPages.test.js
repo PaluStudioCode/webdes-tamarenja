@@ -54,6 +54,8 @@ describe('Halaman Pengaturan Sistem (/panel/pengaturan/*)', () => {
                     alamat_kantor: 'Jl. Trans Sulawesi',
                     nama_kepala_desa: 'H. Moh. Ridwan',
                     nama_sekdes: 'Andi Saputra',
+                    logo_url: '/storage/logo/logo-desa-tamarenja.png',
+                    logo_kabupaten_url: '/storage/logo/logo-kabupaten.png',
                     misi: ['Misi Awal 1'],
                     tahun_anggaran_aktif: 2026,
                 },
@@ -97,10 +99,22 @@ describe('Halaman Pengaturan Sistem (/panel/pengaturan/*)', () => {
         expect(kopPreview.text()).toContain('PEMERINTAH KABUPATEN DONGGALA');
         expect(kopPreview.text()).toContain('DESA TAMARENJA');
         expect(kopPreview.text()).toContain('DS-TMR');
+        expect(
+            kopPreview.get('[data-testid="kop-preview-logo-kabupaten"]').attributes('src'),
+        ).toBe('/storage/logo/logo-kabupaten.png');
+        expect(
+            kopPreview.get('[data-testid="kop-preview-logo-desa"]').attributes('src'),
+        ).toBe('/storage/logo/logo-desa-tamarenja.png');
+        expect(wrapper.find('[data-testid="input-logo-kabupaten"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="input-logo-desa"]').exists()).toBe(true);
 
-        // Beralih ke kategori Konten Beranda lalu tambah dan isi baris misi
+        // Beralih ke kategori Konten Beranda, verifikasi pratinjau Hero Background, lalu tambah dan isi baris misi
         await wrapper.get('[data-testid="profil-section-tab-konten-publik"]').trigger('click');
         expect(wrapper.get('[data-testid="profil-panel-konten-publik"]').element.style.display).toBe('');
+        expect(wrapper.get('[data-testid="hero-bg-preview-img"]').attributes('src')).toBe('/images/hero-desa.jpg');
+        expect(wrapper.get('[data-testid="hero-bg-status-label"]').text()).toBe('Gambar Bawaan Desa');
+        expect(wrapper.find('[data-testid="input-hero-background"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="reset-hero-background-btn"]').exists()).toBe(false);
         expect(wrapper.findAll('[data-testid^="input-misi-"]')).toHaveLength(1);
         await wrapper.get('[data-testid="add-misi-btn"]').trigger('click');
         expect(wrapper.findAll('[data-testid^="input-misi-"]')).toHaveLength(2);
@@ -166,6 +180,105 @@ describe('Halaman Pengaturan Sistem (/panel/pengaturan/*)', () => {
         expect(wrapper.get('[data-testid="profil-section-error-kop-pejabat"]').text()).toBe('1');
         expect(wrapper.get('[data-testid="profil-panel-kop-pejabat"]').isVisible()).toBe(true);
         expect(wrapper.text()).toContain('Nama lengkap Kepala Desa aktif wajib diisi.');
+    });
+
+    it('mengelola unggah & reset gambar latar Hero Beranda pada kategori Konten Beranda di ProfilDesa.vue', async () => {
+        const postSpy = vi
+            .spyOn(router, 'post')
+            .mockImplementation((_url, _data, options) => {
+                options?.onFinish?.();
+            });
+
+        const wrapper = mount(ProfilDesa, {
+            props: {
+                profil: {
+                    nama_desa: 'Tamarenja',
+                    kode_desa_surat: 'DS-TMR',
+                    kecamatan: 'Sindue Tobata',
+                    kabupaten: 'Donggala',
+                    provinsi: 'Sulawesi Tengah',
+                    daftar_dusun: ['Dusun I'],
+                    alamat_kantor: 'Jl. Hi. Paggaru No. 80',
+                    nama_kepala_desa: 'Baswan Laramang',
+                    nama_sekdes: 'Arif Sandi',
+                    hero_background_url: '/storage/hero/custom-hero.webp',
+                    tahun_anggaran_aktif: 2026,
+                },
+            },
+        });
+
+        await wrapper.get('[data-testid="profil-section-tab-konten-publik"]').trigger('click');
+        expect(wrapper.get('[data-testid="hero-bg-preview-img"]').attributes('src')).toBe(
+            '/storage/hero/custom-hero.webp',
+        );
+        expect(wrapper.get('[data-testid="hero-bg-status-label"]').text()).toBe('Gambar Kustom Aktif');
+
+        // Klik Gunakan Gambar Bawaan -> pratinjau kembali ke /images/hero-desa.jpg & isDirty aktif
+        await wrapper.get('[data-testid="reset-hero-background-btn"]').trigger('click');
+        expect(wrapper.get('[data-testid="hero-bg-preview-img"]').attributes('src')).toBe('/images/hero-desa.jpg');
+        expect(wrapper.get('[data-testid="hero-bg-status-label"]').text()).toBe('Akan Dikembalikan ke Bawaan');
+        expect(wrapper.find('[data-testid="profil-dirty-indicator"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="undo-reset-hero-background-btn"]').exists()).toBe(true);
+
+        await wrapper.get('[data-testid="save-profil-btn"]').trigger('click');
+        expect(postSpy).toHaveBeenCalledTimes(1);
+        expect(postSpy.mock.calls[0][1].hapus_hero_background).toBe(1);
+    });
+
+    it('mengelola unggah Logo Kabupaten pada kategori Kop & Penandatangan di ProfilDesa.vue', async () => {
+        const postSpy = vi
+            .spyOn(router, 'post')
+            .mockImplementation((_url, _data, options) => {
+                options?.onSuccess?.({
+                    props: {
+                        profil: {
+                            logo_url: '/storage/logo/logo-desa-tamarenja.png',
+                            logo_kabupaten_url: '/storage/logo/kabupaten-baru.png',
+                        },
+                    },
+                });
+                options?.onFinish?.();
+            });
+
+        const wrapper = mount(ProfilDesa, {
+            props: {
+                profil: {
+                    nama_desa: 'Tamarenja',
+                    kode_desa_surat: 'DS-TMR',
+                    kecamatan: 'Sindue Tobata',
+                    kabupaten: 'Donggala',
+                    provinsi: 'Sulawesi Tengah',
+                    daftar_dusun: ['Dusun I'],
+                    alamat_kantor: 'Jl. Hi. Paggaru No. 80',
+                    nama_kepala_desa: 'Baswan Laramang',
+                    nama_sekdes: 'Arif Sandi',
+                    logo_url: '/storage/logo/logo-desa-tamarenja.png',
+                    logo_kabupaten_url: '/storage/logo/logo-kabupaten.png',
+                    tahun_anggaran_aktif: 2026,
+                },
+            },
+        });
+
+        await wrapper.get('[data-testid="profil-section-tab-kop-pejabat"]').trigger('click');
+
+        const fakeFile = new File(['png-bytes'], 'logo-donggala.png', {
+            type: 'image/png',
+        });
+        const inputKab = wrapper.get('[data-testid="input-logo-kabupaten"]');
+        Object.defineProperty(inputKab.element, 'files', {
+            value: [fakeFile],
+            configurable: true,
+        });
+        await inputKab.trigger('change');
+
+        expect(wrapper.find('[data-testid="profil-dirty-indicator"]').exists()).toBe(true);
+
+        await wrapper.get('[data-testid="save-profil-btn"]').trigger('click');
+        expect(postSpy).toHaveBeenCalledTimes(1);
+        expect(postSpy.mock.calls[0][1].logo_kabupaten).toBe(fakeFile);
+        expect(
+            wrapper.get('[data-testid="kop-preview-logo-kabupaten"]').attributes('src'),
+        ).toBe('/storage/logo/kabupaten-baru.png');
     });
 
     it('membuka modal CRUD perangkat desa pada Sotk.vue dan mengirim data ke endpoint /panel/pengaturan/sotk', async () => {

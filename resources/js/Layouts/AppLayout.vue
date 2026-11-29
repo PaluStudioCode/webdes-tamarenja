@@ -62,6 +62,8 @@ const currentPath = computed(() => {
 // Pemilih Tahun Anggaran Sesi disembunyikan otomatis pada rute lintas-waktu
 const CROSS_TIME_PREFIXES = [
     '/panel/kependudukan',
+    '/panel/persuratan/antrean',
+    '/panel/sosial/kegiatan',
     '/panel/pengaturan',
     '/panel/akun',
 ];
@@ -71,6 +73,8 @@ const showYearSelector = computed(() => {
         typeof route === 'function' && typeof route().current === 'function'
             ? Boolean(
                   route().current('panel.kependudukan*') ||
+                      route().current('panel.persuratan.antrean*') ||
+                      route().current('panel.sosial.kegiatan*') ||
                       route().current('panel.pengaturan*') ||
                       route().current('panel.akun*'),
               )

@@ -1,13 +1,14 @@
 <script setup>
 import { computed, ref, watch } from 'vue';
 import { useForm, usePage } from '@inertiajs/vue3';
-import { FileSpreadsheet } from 'lucide-vue-next';
+import { FileSpreadsheet, Loader2 } from 'lucide-vue-next';
 import BaseModal from '@/Components/BaseModal.vue';
 import BaseButton from '@/Components/BaseButton.vue';
 import FileDropzone from '@/Components/FileDropzone.vue';
+import { useFileDownload } from '@/Composables/useFileDownload';
 import { formatDtsenTableLabel, formatHubungan } from './kependudukanConstants';
 
-defineProps({
+const props = defineProps({
     templateExcelUrl: {
         type: String,
         default: '/panel/kependudukan/template-excel',
@@ -15,7 +16,15 @@ defineProps({
 });
 
 const page = usePage();
+const { downloadFile, isDownloading } = useFileDownload();
 const isOpen = ref(false);
+
+function handleDownloadTemplate() {
+    downloadFile(props.templateExcelUrl, {
+        key: 'template-kependudukan',
+        fallbackFilename: 'Template_Import_Kependudukan.xlsx',
+    });
+}
 const isImportPreviewDismissed = ref(false);
 const importPreviewTab = ref('all');
 
@@ -159,14 +168,29 @@ defineExpose({
                     Gunakan format kolom standar Template Excel atau berkas
                     hasil Export Excel agar validasi berjalan lancar.
                 </span>
-                <a
-                    :href="templateExcelUrl"
+                <button
+                    type="button"
+                    :disabled="isDownloading('template-kependudukan')"
+                    :aria-busy="
+                        isDownloading('template-kependudukan') || undefined
+                    "
                     data-testid="link-download-template"
-                    class="inline-flex items-center gap-1.5 font-semibold text-blue-700 hover:underline"
+                    :data-download-url="templateExcelUrl"
+                    class="inline-flex items-center gap-1.5 font-semibold text-blue-700 hover:underline disabled:cursor-wait disabled:opacity-60"
+                    @click="handleDownloadTemplate"
                 >
-                    <FileSpreadsheet class="h-4 w-4" />
-                    <span>Unduh Template Excel</span>
-                </a>
+                    <Loader2
+                        v-if="isDownloading('template-kependudukan')"
+                        data-testid="button-spinner"
+                        class="h-4 w-4 animate-spin"
+                    />
+                    <FileSpreadsheet v-else class="h-4 w-4" />
+                    <span>{{
+                        isDownloading('template-kependudukan')
+                            ? 'Mengunduh...'
+                            : 'Unduh Template Excel'
+                    }}</span>
+                </button>
             </div>
 
             <FileDropzone

@@ -4,7 +4,6 @@ namespace Tests\Feature\Panel;
 
 use App\Enums\KategoriKegiatan;
 use App\Enums\StatusPublikasi;
-use App\Enums\UserRole;
 use App\Models\KegiatanDesa;
 use App\Models\KegiatanDesaFoto;
 use App\Models\ProfilDesa;
@@ -29,13 +28,11 @@ class KegiatanDesaSlugAndPhotoGalleryTest extends TestCase
 
         Storage::fake('public');
 
-        $this->operator = User::factory()->create([
-            'role' => UserRole::OperatorPelayanan,
+        $this->operator = User::factory()->operatorPelayanan()->create([
             'is_active' => true,
         ]);
 
-        $this->kades = User::factory()->create([
-            'role' => UserRole::KepalaDesa,
+        $this->kades = User::factory()->kepalaDesa()->create([
             'is_active' => true,
         ]);
 
@@ -84,7 +81,6 @@ class KegiatanDesaSlugAndPhotoGalleryTest extends TestCase
 
         $draft = KegiatanDesa::query()->where('slug', 'rencana-musdes-rkpdes-2027')->firstOrFail();
         $this->assertSame(StatusPublikasi::Draft, $draft->status_publikasi);
-        $this->assertNull($draft->published_at);
     }
 
     #[Test]
@@ -129,7 +125,6 @@ class KegiatanDesaSlugAndPhotoGalleryTest extends TestCase
 
         $kegiatan = KegiatanDesa::query()->firstOrFail();
         $this->assertCount(4, $kegiatan->foto);
-        $this->assertNotNull($kegiatan->published_at);
 
         // 3. Saat update, mempertahankan 4 foto lama + mengunggah 2 foto baru (total 6) -> Ditolak
         $this->actingAs($this->operator)
@@ -236,7 +231,6 @@ class KegiatanDesaSlugAndPhotoGalleryTest extends TestCase
 
         $kegiatan->refresh();
         $this->assertSame(StatusPublikasi::Published, $kegiatan->status_publikasi);
-        $this->assertNotNull($kegiatan->published_at);
 
         // 2. Transisi Published -> Draft
         $this->actingAs($this->operator)
@@ -247,7 +241,6 @@ class KegiatanDesaSlugAndPhotoGalleryTest extends TestCase
 
         $kegiatan->refresh();
         $this->assertSame(StatusPublikasi::Draft, $kegiatan->status_publikasi);
-        $this->assertNull($kegiatan->published_at);
 
         // 3. Update dengan menghapus foto pertama dari galeri -> berkas fisik foto pertama wajib terhapus dari storage
         $this->actingAs($this->operator)

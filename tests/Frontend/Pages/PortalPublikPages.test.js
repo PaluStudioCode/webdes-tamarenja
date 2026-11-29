@@ -1,9 +1,16 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { mount } from '@vue/test-utils';
+import { flushPromises, mount } from '@vue/test-utils';
 import { router, usePage } from '@inertiajs/vue3';
+import axios from 'axios';
 import Beranda from '@/Pages/Publik/Beranda.vue';
 import KegiatanIndex from '@/Pages/Publik/KegiatanIndex.vue';
 import Unduhan from '@/Pages/Publik/Unduhan.vue';
+
+vi.mock('axios', () => ({
+    default: {
+        get: vi.fn(),
+    },
+}));
 
 vi.mock('vue-chartjs', () => ({
     Bar: {
@@ -96,6 +103,7 @@ describe('Portal Publik Pages (Sub-Fase 10.1)', () => {
         });
 
         expect(wrapper.find('[data-testid="beranda-sorotan-apbdes"]').exists()).toBe(false);
+        expect(wrapper.get('[data-testid="beranda-hero-bg-image"]').attributes('src')).toBe('/images/hero-desa.jpg');
         expect(wrapper.find('#profil').exists()).toBe(true);
         expect(wrapper.find('#potensi').exists()).toBe(true);
         expect(wrapper.find('#sotk').exists()).toBe(true);
@@ -158,6 +166,21 @@ describe('Portal Publik Pages (Sub-Fase 10.1)', () => {
 
         // Papan Struktur Organisasi memiliki section sendiri terpisah dari #profil
         expect(wrapper.find('#profil').find('#sotk').exists()).toBe(false);
+
+        // Gambar latar Hero Beranda berubah dinamis saat profil.hero_background_url tersedia
+        await wrapper.setProps({
+            profil: {
+                nama_desa: 'Tamarenja',
+                daftar_dusun: ['Dusun I', 'Dusun II'],
+                jam_pelayanan: 'Senin - Jumat, 08.00 - 15.30 WITA',
+                alamat_kantor: 'Jl. Hi. Paggaru No. 80 Tamarenja Kode Pos 94353',
+                no_wa_pelayanan: '6281245001122',
+                hero_background_url: '/storage/hero/panorama-tamarenja.webp',
+            },
+        });
+        expect(wrapper.get('[data-testid="beranda-hero-bg-image"]').attributes('src')).toBe(
+            '/storage/hero/panorama-tamarenja.webp',
+        );
         expect(wrapper.find('[data-testid="beranda-sotk-section"]').exists()).toBe(true);
 
         // Setiap section heading tidak memiliki deskripsi heading
@@ -361,7 +384,19 @@ describe('Portal Publik Pages (Sub-Fase 10.1)', () => {
             },
         });
 
-        expect(unduhanWrapper.find('[data-testid="publik-download-ppid-5"]').attributes('href')).toBe('/unduhan/5/file');
+        const btnDownloadPpid = unduhanWrapper.get('[data-testid="publik-download-ppid-5"]');
+        expect(btnDownloadPpid.element.tagName).toBe('BUTTON');
+        expect(btnDownloadPpid.attributes('data-download-url')).toBe('/unduhan/5/file');
+        axios.get.mockResolvedValueOnce({
+            data: new Blob(['%PDF-1.4'], { type: 'application/pdf' }),
+            headers: { 'content-type': 'application/pdf' },
+        });
+        await btnDownloadPpid.trigger('click');
+        await flushPromises();
+        expect(axios.get).toHaveBeenCalledWith(
+            '/unduhan/5/file',
+            expect.objectContaining({ responseType: 'blob' }),
+        );
         await unduhanWrapper.find('[data-testid="publik-filter-kategori-ppid"]').setValue('perdes');
         expect(router.get).toHaveBeenCalledWith(
             '/unduhan',

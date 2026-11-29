@@ -101,7 +101,6 @@ class PortalInformasiTerbukaAndUuPdpAuditTest extends TestCase
                 'lokasi_dusun' => 'Dusun I',
                 'uraian' => "Uraian kegiatan desa {$i}",
                 'status_publikasi' => StatusPublikasi::Published,
-                'published_at' => now(),
                 'created_by' => $this->operator->id,
             ]);
 

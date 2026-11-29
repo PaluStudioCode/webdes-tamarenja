@@ -5,7 +5,6 @@ namespace Tests\Feature\Panel;
 use App\Enums\JenisBansos;
 use App\Enums\StatusKependudukan;
 use App\Enums\StatusKesejahteraan;
-use App\Enums\StatusPesertaBansos;
 use App\Enums\StatusProyek;
 use App\Enums\StatusSuratKeluar;
 use App\Enums\SumberDanaProyek;
@@ -82,17 +81,18 @@ class DashboardAggregationAndRbacTest extends TestCase
             'status_proyek' => StatusProyek::SedangDikerjakan,
             'foto_0_path' => 'proyek/2026/foto-0.webp',
             'foto_50_path' => 'proyek/2026/foto-50.webp',
-            'catatan_kendala' => 'Curah hujan tinggi menghambat pengecoran.',
             'created_by' => $this->operator->id,
         ]);
         $apbdesService->syncBidang2FisikFromProjects($tahun, $this->operator->id);
 
         // Buat data penduduk, surat, dan bansos
-        $kk = KartuKeluarga::factory()->create(['dusun' => 'Dusun I']);
+        $kk = KartuKeluarga::factory()->create([
+            'dusun' => 'Dusun I',
+            'status_kesejahteraan' => StatusKesejahteraan::DtsenDesil1,
+        ]);
         $warga = Penduduk::factory()->create([
             'kartu_keluarga_id' => $kk->id,
             'status_kependudukan' => StatusKependudukan::Aktif,
-            'status_kesejahteraan' => StatusKesejahteraan::DtsenDesil1,
         ]);
 
         SuratKeluar::factory()->create([
@@ -121,8 +121,6 @@ class DashboardAggregationAndRbacTest extends TestCase
             'bentuk_nominal' => 'Rp 300.000 / Bulan',
             'tahun_anggaran' => $tahun,
             'tahap_penyaluran' => 'Tahap I',
-            'kategori_ekonomi' => StatusKesejahteraan::DtsenDesil1,
-            'status_kepesertaan' => StatusPesertaBansos::Aktif,
             'created_by' => $this->operator->id,
         ]);
 
@@ -140,7 +138,6 @@ class DashboardAggregationAndRbacTest extends TestCase
                 ->where('apbdes.total_realisasi_belanja', 310000000)
                 ->where('pembangunan.total_proyek', 1)
                 ->where('pembangunan.sedang_dikerjakan_count', 1)
-                ->where('pembangunan.daftar_proyek.0.catatan_kendala', 'Curah hujan tinggi menghambat pengecoran.')
                 ->where('pembangunan.daftar_proyek.0.foto_0_path', 'proyek/2026/foto-0.webp')
                 ->where('pembangunan.daftar_proyek.0.foto_50_path', 'proyek/2026/foto-50.webp')
                 ->where('persuratan.antrean_menunggu_count', 1)

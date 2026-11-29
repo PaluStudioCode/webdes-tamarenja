@@ -4,8 +4,6 @@ namespace App\Imports;
 
 use App\Enums\JenisBansos;
 use App\Enums\StatusKependudukan;
-use App\Enums\StatusKesejahteraan;
-use App\Enums\StatusPesertaBansos;
 use App\Models\Penduduk;
 use App\Models\PenerimaBansos;
 use Illuminate\Support\Collection;
@@ -55,7 +53,6 @@ class BansosImport implements ToCollection, WithHeadingRow
                     'bentuk_nominal' => ['required', 'string', 'max:150'],
                     'tahun_anggaran' => ['required', 'integer', 'between:2020,2100'],
                     'tahap_penyaluran' => ['required', 'string', 'max:50'],
-                    'status_kepesertaan' => ['required', Rule::enum(StatusPesertaBansos::class)],
                     'keterangan' => ['nullable', 'string', 'max:255'],
                 ],
                 [
@@ -68,7 +65,6 @@ class BansosImport implements ToCollection, WithHeadingRow
                     'tahun_anggaran.required' => 'Tahun anggaran wajib diisi.',
                     'tahun_anggaran.between' => 'Tahun anggaran harus berada di antara 2020 hingga 2100.',
                     'tahap_penyaluran.required' => 'Tahap penyaluran wajib diisi.',
-                    'status_kepesertaan.Illuminate\Validation\Rules\Enum' => 'Status kepesertaan tidak valid.',
                 ]
             );
 
@@ -123,15 +119,15 @@ class BansosImport implements ToCollection, WithHeadingRow
             $enumJenis = JenisBansos::tryFrom($cleaned['jenis_bantuan']);
             $isPerKk = $enumJenis ? $enumJenis->isPerKk() : true;
 
-            if ($isPerKk && $cleaned['status_kepesertaan'] === StatusPesertaBansos::Aktif->value && $penduduk->kartu_keluarga_id) {
+            if ($isPerKk && $penduduk->kartu_keluarga_id) {
                 $duplicateKk = PenerimaBansos::query()
                     ->whereHas('penduduk', function ($q) use ($penduduk) {
                         $q->where('kartu_keluarga_id', $penduduk->kartu_keluarga_id)
-                            ->where('id', '!=', $penduduk->id);
+                            ->where('id', '!=', $penduduk->id)
+                            ->where('status_kependudukan', StatusKependudukan::Aktif->value);
                     })
                     ->where('jenis_bantuan', $cleaned['jenis_bantuan'])
                     ->where('tahun_anggaran', (int) $cleaned['tahun_anggaran'])
-                    ->where('status_kepesertaan', StatusPesertaBansos::Aktif->value)
                     ->with('penduduk')
                     ->first();
 
@@ -150,16 +146,13 @@ class BansosImport implements ToCollection, WithHeadingRow
                 }
             }
 
-            $snapshotEkonomi = $penduduk->status_kesejahteraan instanceof StatusKesejahteraan
-                ? $penduduk->status_kesejahteraan->value
-                : (string) ($penduduk->status_kesejahteraan ?: StatusKesejahteraan::NonPrioritas->value);
             $kategoriBantuan = $enumJenis ? $enumJenis->kategori() : 'per_kk';
             $namaKelompok = ($enumJenis && $enumJenis->isKelompok() && $cleaned['nama_kelompok'] !== '')
                 ? $cleaned['nama_kelompok']
                 : null;
 
             try {
-                DB::transaction(function () use ($penduduk, $cleaned, $snapshotEkonomi, $kategoriBantuan, $namaKelompok) {
+                DB::transaction(function () use ($penduduk, $cleaned, $kategoriBantuan, $namaKelompok) {
                     $existing = PenerimaBansos::withTrashed()
                         ->where('penduduk_id', $penduduk->id)
                         ->where('jenis_bantuan', $cleaned['jenis_bantuan'])
@@ -176,8 +169,6 @@ class BansosImport implements ToCollection, WithHeadingRow
                         'bentuk_nominal' => $cleaned['bentuk_nominal'],
                         'tahun_anggaran' => (int) $cleaned['tahun_anggaran'],
                         'tahap_penyaluran' => $cleaned['tahap_penyaluran'],
-                        'kategori_ekonomi' => $snapshotEkonomi,
-                        'status_kepesertaan' => $cleaned['status_kepesertaan'],
                         'keterangan' => $cleaned['keterangan'] !== '' ? $cleaned['keterangan'] : null,
                     ];
 
@@ -243,7 +234,6 @@ class BansosImport implements ToCollection, WithHeadingRow
             : ($this->defaultTahunAnggaran ?? (int) now()->year);
 
         $tahapPenyaluran = trim((string) ($row['tahap_penyaluran'] ?? $row['tahap'] ?? ''));
-        $statusKepesertaan = $this->normalizeStatusKepesertaan($row['status_kepesertaan'] ?? $row['status'] ?? 'aktif');
         $namaKelompok = trim((string) ($row['nama_kelompok'] ?? $row['kelompok'] ?? ''));
         $keterangan = trim((string) ($row['keterangan'] ?? ''));
 
@@ -255,7 +245,6 @@ class BansosImport implements ToCollection, WithHeadingRow
             'bentuk_nominal' => $bentukNominal,
             'tahun_anggaran' => $tahunAnggaran,
             'tahap_penyaluran' => $tahapPenyaluran,
-            'status_kepesertaan' => $statusKepesertaan,
             'keterangan' => $keterangan,
         ];
     }
@@ -294,24 +283,6 @@ class BansosImport implements ToCollection, WithHeadingRow
             'bantuan_kelompok_tani', 'kelompok_tani', 'poktan' => JenisBansos::BantuanKelompokTani->value,
             'bantuan_umkm', 'umkm' => JenisBansos::BantuanUmkm->value,
             'bantuan_sarana_pertanian', 'sarana_pertanian', 'alsintan' => JenisBansos::BantuanSaranaPertanian->value,
-            default => $snake,
-        };
-    }
-
-    protected function normalizeStatusKepesertaan(mixed $value): string
-    {
-        $clean = strtolower(trim((string) ($value ?? '')));
-        if ($clean === '') {
-            return StatusPesertaBansos::Aktif->value;
-        }
-
-        $snake = str_replace([' ', '-'], '_', $clean);
-
-        return match ($snake) {
-            'aktif' => StatusPesertaBansos::Aktif->value,
-            'graduasi', 'mandiri', 'lulus' => StatusPesertaBansos::Graduasi->value,
-            'pindah', 'pindah_keluar' => StatusPesertaBansos::Pindah->value,
-            'meninggal_dunia', 'meninggal', 'wafat' => StatusPesertaBansos::MeninggalDunia->value,
             default => $snake,
         };
     }

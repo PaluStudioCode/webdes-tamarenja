@@ -29,7 +29,6 @@ class BansosTemplateExport extends StringValueBinder implements FromCollection, 
             'bentuk_nominal',
             'tahun_anggaran',
             'tahap_penyaluran',
-            'status_kepesertaan',
             'keterangan',
         ];
     }
@@ -44,7 +43,6 @@ class BansosTemplateExport extends StringValueBinder implements FromCollection, 
                 'Rp 300.000 / Bulan',
                 now()->year,
                 'Tahap I',
-                'aktif',
                 'Penerima BLT Dana Desa Tahap I',
             ],
         ]);

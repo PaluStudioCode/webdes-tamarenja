@@ -25,6 +25,8 @@ return new class extends Migration
             $table->string('email_desa', 150)->nullable();
             $table->string('no_wa_pelayanan', 20)->nullable();
             $table->string('logo_desa_path', 255)->nullable();
+            $table->string('logo_kabupaten_path', 255)->nullable();
+            $table->string('hero_background_path', 255)->nullable();
             $table->string('nama_kepala_desa', 150);
             $table->string('nip_kepala_desa', 50)->nullable();
             $table->text('sambutan_kepala_desa')->nullable();

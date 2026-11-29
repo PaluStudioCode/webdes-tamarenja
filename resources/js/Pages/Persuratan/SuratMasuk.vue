@@ -17,6 +17,7 @@ import BaseButton from '@/Components/BaseButton.vue';
 import BaseModal from '@/Components/BaseModal.vue';
 import FileDropzone from '@/Components/FileDropzone.vue';
 import { useConfirm } from '@/Composables/useConfirm';
+import { useFileDownload } from '@/Composables/useFileDownload';
 import { usePermissions } from '@/Composables/usePermissions';
 
 const props = defineProps({
@@ -40,9 +41,21 @@ const props = defineProps({
 
 const page = usePage();
 const confirm = useConfirm();
+const { downloadFile, isDownloading } = useFileDownload();
 const { can } = usePermissions();
 
+function handleCetakAgendaMasuk() {
+    downloadFile(
+        `/panel/persuratan/surat-masuk/cetak-agenda?tahun=${props.tahun_agenda}`,
+        {
+            key: 'cetak-agenda-masuk',
+            fallbackFilename: `Buku_Agenda_Surat_Masuk_TA_${props.tahun_agenda}.pdf`,
+        },
+    );
+}
+
 const isOperator = computed(() => can('manage_persuratan'));
+const canPrintReports = computed(() => can('print_reports'));
 
 const persuratanTabs = computed(() => [
     {
@@ -250,14 +263,24 @@ function resolveStreamUrl(item) {
                 :subtitle="`Buku Agenda Surat Masuk Tahun Anggaran ${tahun_agenda}. Berkas scan tersimpan aman di Private Storage.`"
             >
                 <template #actions>
-                    <a
-                        :href="`/panel/persuratan/surat-masuk/cetak-agenda?tahun=${tahun_agenda}`"
+                    <BaseButton
+                        v-if="canPrintReports"
+                        variant="outline"
+                        :loading="isDownloading('cetak-agenda-masuk')"
                         data-testid="btn-cetak-agenda-masuk"
-                        class="inline-flex h-10 items-center justify-center rounded-md border border-slate-300 bg-white px-4 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50"
+                        :data-download-url="`/panel/persuratan/surat-masuk/cetak-agenda?tahun=${tahun_agenda}`"
+                        @click="handleCetakAgendaMasuk"
                     >
-                        <Printer class="mr-1.5 h-4 w-4" />
-                        <span>Cetak Agenda F4</span>
-                    </a>
+                        <Printer
+                            v-if="!isDownloading('cetak-agenda-masuk')"
+                            class="h-4 w-4"
+                        />
+                        <span>{{
+                            isDownloading('cetak-agenda-masuk')
+                                ? 'Memproses PDF...'
+                                : 'Cetak Agenda F4'
+                        }}</span>
+                    </BaseButton>
 
                     <BaseButton
                         v-if="isOperator"
@@ -265,7 +288,7 @@ function resolveStreamUrl(item) {
                         data-testid="btn-tambah-surat-masuk"
                         @click="openCreateModal"
                     >
-                        <Plus class="mr-1.5 h-4 w-4" />
+                        <Plus class="h-4 w-4" />
                         <span>Catat Surat Masuk</span>
                     </BaseButton>
                 </template>

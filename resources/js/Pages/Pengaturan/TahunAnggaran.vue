@@ -2,7 +2,6 @@
 import { computed, ref, watch } from 'vue';
 import { Head, router } from '@inertiajs/vue3';
 import {
-    Calendar,
     CheckCircle2,
     Pencil,
     Plus,
@@ -312,25 +311,18 @@ function formatUsageBadges(usage) {
                             class="hover:bg-slate-50/70"
                         >
                             <td class="px-5 py-4 align-middle">
-                                <div class="flex items-center gap-2.5">
-                                    <span
-                                        class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-blue-50 text-blue-700"
+                                <div>
+                                    <p
+                                        class="font-semibold tabular-nums text-slate-900"
                                     >
-                                        <Calendar class="h-4 w-4" />
-                                    </span>
-                                    <div>
-                                        <p
-                                            class="font-semibold tabular-nums text-slate-900"
-                                        >
-                                            TA {{ row.tahun }}
-                                        </p>
-                                        <p
-                                            v-if="row.keterangan"
-                                            class="text-xs text-slate-500"
-                                        >
-                                            {{ row.keterangan }}
-                                        </p>
-                                    </div>
+                                        TA {{ row.tahun }}
+                                    </p>
+                                    <p
+                                        v-if="row.keterangan"
+                                        class="text-xs text-slate-500"
+                                    >
+                                        {{ row.keterangan }}
+                                    </p>
                                 </div>
                             </td>
 

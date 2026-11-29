@@ -29,6 +29,12 @@ class UpdateProfilDesaRequest extends FormRequest
             ));
             $this->merge(['misi' => $cleanedMisi]);
         }
+
+        if ($this->has('hapus_hero_background')) {
+            $this->merge([
+                'hapus_hero_background' => filter_var($this->input('hapus_hero_background'), FILTER_VALIDATE_BOOLEAN),
+            ]);
+        }
     }
 
     /**
@@ -93,6 +99,21 @@ class UpdateProfilDesaRequest extends FormRequest
                 'mimetypes:image/jpeg,image/png,image/webp',
                 'max:3072',
             ],
+            'logo_kabupaten' => [
+                'nullable',
+                'file',
+                'mimes:jpg,jpeg,png,webp',
+                'mimetypes:image/jpeg,image/png,image/webp',
+                'max:3072',
+            ],
+            'hero_background' => [
+                'nullable',
+                'file',
+                'mimes:jpg,jpeg,png,webp',
+                'mimetypes:image/jpeg,image/png,image/webp',
+                'max:5120',
+            ],
+            'hapus_hero_background' => ['nullable', 'boolean'],
         ];
     }
 
@@ -119,6 +140,12 @@ class UpdateProfilDesaRequest extends FormRequest
             'logo_desa.mimes' => 'Logo desa wajib berformat gambar JPG, JPEG, PNG, atau WEBP.',
             'logo_desa.mimetypes' => 'Logo desa wajib berupa berkas gambar yang valid (JPG/PNG/WEBP).',
             'logo_desa.max' => 'Ukuran berkas Logo Desa maksimal 3 MB.',
+            'logo_kabupaten.mimes' => 'Logo kabupaten wajib berformat gambar JPG, JPEG, PNG, atau WEBP.',
+            'logo_kabupaten.mimetypes' => 'Logo kabupaten wajib berupa berkas gambar yang valid (JPG/PNG/WEBP).',
+            'logo_kabupaten.max' => 'Ukuran berkas Logo Kabupaten maksimal 3 MB.',
+            'hero_background.mimes' => 'Gambar latar Hero wajib berformat JPG, JPEG, PNG, atau WEBP.',
+            'hero_background.mimetypes' => 'Gambar latar Hero wajib berupa berkas gambar yang valid (JPG/PNG/WEBP).',
+            'hero_background.max' => 'Ukuran berkas gambar latar Hero maksimal 5 MB.',
         ];
     }
 }

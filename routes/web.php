@@ -13,6 +13,7 @@ use App\Http\Controllers\Panel\PenggunaController;
 use App\Http\Controllers\Panel\PerangkatDesaController;
 use App\Http\Controllers\Panel\ProfilDesaController;
 use App\Http\Controllers\Panel\ProyekPembangunanController;
+use App\Http\Controllers\Panel\RoleController;
 use App\Http\Controllers\Panel\SuratKeluarController;
 use App\Http\Controllers\Panel\SuratMasukController;
 use App\Http\Controllers\Panel\TahunAnggaranController;
@@ -80,122 +81,127 @@ Route::prefix('panel')
     ->name('panel.')
     ->middleware(['auth', 'active'])
     ->group(function () {
-        // Rute Dasar Panel, Profil Akun Pribadi & Sesi Bersama (Seluruh 4 Role Aktif)
-        Route::middleware('role:sekdes,kaur_keuangan,operator_pelayanan,kepala_desa')->group(function () {
-            Route::get('/dashboard', [DashboardController::class, 'index'])
-                ->name('dashboard');
+        // Rute Dasar Panel, Profil Akun Pribadi & Sesi Bersama (Seluruh Pengguna Internal Aktif / RBAC Dinamis)
+        Route::get('/dashboard', [DashboardController::class, 'index'])
+            ->name('dashboard');
 
-            Route::post('/filter-tahun', FilterTahunController::class)
-                ->name('filter-tahun');
+        Route::post('/filter-tahun', FilterTahunController::class)
+            ->name('filter-tahun');
 
-            Route::get('/akun', [ProfileController::class, 'edit'])
-                ->name('akun.edit');
+        Route::get('/akun', [ProfileController::class, 'edit'])
+            ->name('akun.edit');
 
-            Route::patch('/akun', [ProfileController::class, 'update'])
-                ->name('akun.update');
+        Route::patch('/akun', [ProfileController::class, 'update'])
+            ->name('akun.update');
 
-            Route::put('/akun/password', [PasswordController::class, 'update'])
-                ->name('akun.password.update');
+        Route::put('/akun/password', [PasswordController::class, 'update'])
+            ->name('akun.password.update');
 
-            // Master Data Kependudukan — Rute Baca & Autocomplete (Sekdes, Operator Pelayanan, Kepala Desa)
-            Route::prefix('kependudukan')
-                ->name('kependudukan.')
-                ->middleware('can:view-kependudukan')
-                ->group(function () {
-                    Route::get('/', [PendudukController::class, 'index'])
-                        ->name('index');
+        // Master Data Kependudukan — Rute Baca & Autocomplete
+        Route::prefix('kependudukan')
+            ->name('kependudukan.')
+            ->middleware('can:view-kependudukan')
+            ->group(function () {
+                Route::get('/', [PendudukController::class, 'index'])
+                    ->name('index');
 
-                    Route::get('/cari-nik', [PendudukController::class, 'searchNik'])
-                        ->name('cari-nik');
+                Route::get('/cari-nik', [PendudukController::class, 'searchNik'])
+                    ->name('cari-nik');
 
-                    Route::get('/kartu-keluarga/{kartuKeluarga}', [KartuKeluargaController::class, 'show'])
-                        ->name('kk.show');
+                Route::get('/kartu-keluarga/{kartuKeluarga}', [KartuKeluargaController::class, 'show'])
+                    ->name('kk.show');
 
-                    Route::get('/penduduk/{penduduk}', [PendudukController::class, 'show'])
-                        ->name('penduduk.show');
-                });
+                Route::get('/penduduk/{penduduk}', [PendudukController::class, 'show'])
+                    ->name('penduduk.show');
+            });
 
-            // Modul 1: Monitoring Pembangunan Fisik — Rute Baca & Cetak PDF F4 Landscape (Sekdes, Kaur Keuangan, Kepala Desa)
-            Route::prefix('pembangunan')
-                ->name('pembangunan.')
-                ->middleware('can:view-pembangunan')
-                ->group(function () {
-                    Route::get('/', [ProyekPembangunanController::class, 'index'])
-                        ->name('index');
+        // Modul 1: Monitoring Pembangunan Fisik — Rute Baca & Cetak PDF F4 Landscape
+        Route::prefix('pembangunan')
+            ->name('pembangunan.')
+            ->middleware('can:view-pembangunan')
+            ->group(function () {
+                Route::get('/', [ProyekPembangunanController::class, 'index'])
+                    ->name('index');
 
-                    Route::get('/cetak-pdf', [ProyekPembangunanController::class, 'cetakPdf'])
-                        ->name('cetak-pdf');
-                });
+                Route::get('/cetak-pdf', [ProyekPembangunanController::class, 'cetakPdf'])
+                    ->middleware('can:print-official-reports')
+                    ->name('cetak-pdf');
+            });
 
-            // Modul 2: APBDes Multi-Tahun — Rute Baca & Cetak PDF F4 Portrait (Sekdes, Kaur Keuangan, Kepala Desa)
-            Route::prefix('apbdes')
-                ->name('apbdes.')
-                ->middleware('can:view-apbdes')
-                ->group(function () {
-                    Route::get('/', [ApbdesController::class, 'index'])
-                        ->name('index');
+        // Modul 2: APBDes Multi-Tahun — Rute Baca & Cetak PDF F4 Portrait
+        Route::prefix('apbdes')
+            ->name('apbdes.')
+            ->middleware('can:view-apbdes')
+            ->group(function () {
+                Route::get('/', [ApbdesController::class, 'index'])
+                    ->name('index');
 
-                    Route::get('/cetak-pdf', [ApbdesController::class, 'cetakPdf'])
-                        ->name('cetak-pdf');
+                Route::get('/cetak-pdf', [ApbdesController::class, 'cetakPdf'])
+                    ->middleware('can:print-official-reports')
+                    ->name('cetak-pdf');
 
-                    Route::get('/{apbdes}/cetak-pdf', [ApbdesController::class, 'cetakPdf'])
-                        ->name('dokumen.cetak-pdf');
-                });
+                Route::get('/{apbdes}/cetak-pdf', [ApbdesController::class, 'cetakPdf'])
+                    ->middleware('can:print-official-reports')
+                    ->name('dokumen.cetak-pdf');
+            });
 
-            // Modul 3: Administrasi & Persuratan — Rute Baca & Cetak PDF F4 (Sekdes, Operator Pelayanan, Kepala Desa)
-            Route::prefix('persuratan')
-                ->name('persuratan.')
-                ->middleware('can:view-persuratan')
-                ->group(function () {
-                    Route::get('/antrean', [SuratKeluarController::class, 'antrean'])
-                        ->name('antrean');
+        // Modul 3: Administrasi & Persuratan — Rute Baca & Cetak PDF F4
+        Route::prefix('persuratan')
+            ->name('persuratan.')
+            ->middleware('can:view-persuratan')
+            ->group(function () {
+                Route::get('/antrean', [SuratKeluarController::class, 'antrean'])
+                    ->name('antrean');
 
-                    Route::get('/surat-keluar', [SuratKeluarController::class, 'index'])
-                        ->name('surat-keluar.index');
+                Route::get('/surat-keluar', [SuratKeluarController::class, 'index'])
+                    ->name('surat-keluar.index');
 
-                    Route::get('/surat-keluar/cetak-agenda', [SuratKeluarController::class, 'cetakAgendaPdf'])
-                        ->name('surat-keluar.cetak-agenda');
+                Route::get('/surat-keluar/cetak-agenda', [SuratKeluarController::class, 'cetakAgendaPdf'])
+                    ->middleware('can:print-official-reports')
+                    ->name('surat-keluar.cetak-agenda');
 
-                    Route::get('/surat-keluar/{suratKeluar}/pdf', [SuratKeluarController::class, 'cetakPdf'])
-                        ->whereNumber('suratKeluar')
-                        ->name('surat-keluar.pdf');
+                Route::get('/surat-keluar/{suratKeluar}/pdf', [SuratKeluarController::class, 'cetakPdf'])
+                    ->whereNumber('suratKeluar')
+                    ->middleware('can:print-official-reports')
+                    ->name('surat-keluar.pdf');
 
-                    Route::get('/cek-bansos-kk/{penduduk}', [SuratKeluarController::class, 'cekBansosKk'])
+                Route::get('/cek-bansos-kk/{penduduk}', [SuratKeluarController::class, 'cekBansosKk'])
+                    ->whereNumber('penduduk')
+                    ->name('cek-bansos-kk');
+
+                Route::get('/surat-masuk', [SuratMasukController::class, 'index'])
+                    ->name('surat-masuk.index');
+
+                Route::get('/surat-masuk/cetak-agenda', [SuratMasukController::class, 'cetakAgendaPdf'])
+                    ->middleware('can:print-official-reports')
+                    ->name('surat-masuk.cetak-agenda');
+
+                Route::get('/surat-masuk/{suratMasuk}/berkas', [SuratMasukController::class, 'streamBerkas'])
+                    ->whereNumber('suratMasuk')
+                    ->name('surat-masuk.berkas');
+            });
+
+        // Modul 4: Data Sosial (Bansos) & Kegiatan Desa — Rute Baca & Cetak PDF
+        Route::prefix('sosial')
+            ->name('sosial.')
+            ->group(function () {
+                Route::middleware('can:view-bansos')->group(function () {
+                    Route::get('/bansos', [PenerimaBansosController::class, 'index'])
+                        ->name('bansos.index');
+
+                    Route::get('/bansos/cetak-pdf', [PenerimaBansosController::class, 'cetakDaftarHadirPdf'])
+                        ->middleware('can:print-official-reports')
+                        ->name('bansos.cetak-pdf');
+
+                    Route::get('/bansos/cek-kk/{penduduk}', [PenerimaBansosController::class, 'cekBansosKk'])
                         ->whereNumber('penduduk')
-                        ->name('cek-bansos-kk');
-
-                    Route::get('/surat-masuk', [SuratMasukController::class, 'index'])
-                        ->name('surat-masuk.index');
-
-                    Route::get('/surat-masuk/cetak-agenda', [SuratMasukController::class, 'cetakAgendaPdf'])
-                        ->name('surat-masuk.cetak-agenda');
-
-                    Route::get('/surat-masuk/{suratMasuk}/berkas', [SuratMasukController::class, 'streamBerkas'])
-                        ->whereNumber('suratMasuk')
-                        ->name('surat-masuk.berkas');
+                        ->name('bansos.cek-kk');
                 });
 
-            // Modul 4: Data Sosial (Bansos) & Kegiatan Desa — Rute Baca & Cetak PDF (Sekdes, Operator Pelayanan, Kepala Desa)
-            Route::prefix('sosial')
-                ->name('sosial.')
-                ->group(function () {
-                    Route::middleware('can:view-bansos')->group(function () {
-                        Route::get('/bansos', [PenerimaBansosController::class, 'index'])
-                            ->name('bansos.index');
-
-                        Route::get('/bansos/cetak-pdf', [PenerimaBansosController::class, 'cetakDaftarHadirPdf'])
-                            ->name('bansos.cetak-pdf');
-
-                        Route::get('/bansos/cek-kk/{penduduk}', [PenerimaBansosController::class, 'cekBansosKk'])
-                            ->whereNumber('penduduk')
-                            ->name('bansos.cek-kk');
-                    });
-
-                    Route::get('/kegiatan', [KegiatanDesaController::class, 'index'])
-                        ->middleware('can:view-kegiatan')
-                        ->name('kegiatan.index');
-                });
-        });
+                Route::get('/kegiatan', [KegiatanDesaController::class, 'index'])
+                    ->middleware('can:view-kegiatan')
+                    ->name('kegiatan.index');
+            });
 
         // Modul 4: Data Sosial (Bansos) & Kegiatan Desa — Rute Tulis & Import/Export Excel (Sekdes & Operator Pelayanan)
         Route::prefix('sosial')
@@ -421,7 +427,7 @@ Route::prefix('panel')
                     ->whereNumber('dokumenPpid')
                     ->name('ppid.destroy');
 
-                // Tab 4: Manajemen Pengguna Internal
+                // Tab 5: Manajemen Pengguna Internal & Sub-Tab Peran & Hak Akses Dinamis
                 Route::get('/pengguna', [PenggunaController::class, 'index'])
                     ->name('pengguna.index');
 
@@ -436,6 +442,17 @@ Route::prefix('panel')
 
                 Route::delete('/pengguna/{pengguna}', [PenggunaController::class, 'destroy'])
                     ->name('pengguna.destroy');
+
+                Route::post('/peran', [RoleController::class, 'store'])
+                    ->name('peran.store');
+
+                Route::put('/peran/{role}', [RoleController::class, 'update'])
+                    ->whereNumber('role')
+                    ->name('peran.update');
+
+                Route::delete('/peran/{role}', [RoleController::class, 'destroy'])
+                    ->whereNumber('role')
+                    ->name('peran.destroy');
             });
     });
 

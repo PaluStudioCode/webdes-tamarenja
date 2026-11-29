@@ -21,6 +21,8 @@ class ProfilDesa extends Model
         'email_desa',
         'no_wa_pelayanan',
         'logo_desa_path',
+        'logo_kabupaten_path',
+        'hero_background_path',
         'nama_kepala_desa',
         'nip_kepala_desa',
         'sambutan_kepala_desa',

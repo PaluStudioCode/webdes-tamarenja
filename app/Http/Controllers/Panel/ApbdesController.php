@@ -70,12 +70,23 @@ class ApbdesController extends Controller
             $summary = $this->emptySummary();
         }
 
-        // Data perbandingan lintas tahun untuk Tab Grafik Multi-Tahun
+        // Data perbandingan lintas tahun untuk Tab Grafik Multi-Tahun (prioritas Perubahan bila sudah ada, selain itu Murni)
         $allActiveDocs = Apbdes::query()
             ->with('rincian')
-            ->where('is_aktif_publik', true)
             ->orderBy('tahun_anggaran')
-            ->get();
+            ->get()
+            ->groupBy('tahun_anggaran')
+            ->map(function ($docs) {
+                return $docs->first(function (Apbdes $d) {
+                    $jv = $d->jenis_dokumen instanceof JenisDokumenApbdes
+                        ? $d->jenis_dokumen->value
+                        : (string) $d->jenis_dokumen;
+
+                    return $jv === JenisDokumenApbdes::Perubahan->value;
+                }) ?? $docs->first();
+            })
+            ->filter()
+            ->values();
 
         $perbandinganLintasTahun = $allActiveDocs->map(function (Apbdes $doc) {
             $docSummary = $this->apbdesService->calculateSummaryAndBalance($doc);
@@ -262,7 +273,7 @@ class ApbdesController extends Controller
             if ($jenis) {
                 $query->where('jenis_dokumen', $jenis);
             } else {
-                $query->orderByDesc('is_aktif_publik');
+                $query->orderByRaw("CASE WHEN jenis_dokumen = 'perubahan' THEN 0 ELSE 1 END");
             }
 
             $apbdes = $query->first();
@@ -347,7 +358,6 @@ class ApbdesController extends Controller
             'jenis_label' => $doc->jenis_dokumen instanceof JenisDokumenApbdes
                 ? $doc->jenis_dokumen->label()
                 : ($jenisVal === 'perubahan' ? 'APBDes Perubahan (P-APBDes)' : 'APBDes Awal (Murni)'),
-            'is_aktif_publik' => (bool) $doc->is_aktif_publik,
             'is_terkunci' => (bool) $doc->is_terkunci,
             'nomor_perdes' => $doc->nomor_perdes,
             'tanggal_penetapan' => $doc->tanggal_penetapan?->format('Y-m-d'),

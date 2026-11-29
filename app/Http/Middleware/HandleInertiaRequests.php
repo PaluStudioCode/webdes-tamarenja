@@ -3,7 +3,6 @@
 namespace App\Http\Middleware;
 
 use App\Enums\StatusSuratKeluar;
-use App\Enums\UserRole;
 use App\Models\ProfilDesa;
 use App\Models\SuratKeluar;
 use App\Models\TahunAnggaran;
@@ -50,11 +49,11 @@ class HandleInertiaRequests extends Middleware
                     'id' => $user->id,
                     'name' => $user->name,
                     'email' => $user->email,
-                    'role' => $user->role instanceof UserRole ? $user->role->value : (string) $user->role,
-                    'role_label' => $user->role instanceof UserRole ? $user->role->label() : (string) $user->role,
+                    'role' => $user->roleName(),
+                    'role_label' => $user->roleLabel(),
                     'is_active' => (bool) $user->is_active,
                 ] : null,
-                'permissions' => $user ? $user->permissions() : [],
+                'permissions' => $user ? $user->permissionMap() : [],
             ],
             'profil_desa' => $profilDesa ? [
                 'nama_desa' => $profilDesa->nama_desa,
@@ -71,6 +70,14 @@ class HandleInertiaRequests extends Middleware
                 'logo_desa_path' => $profilDesa->logo_desa_path,
                 'logo_url' => $profilDesa->logo_desa_path
                     ? Storage::disk('public')->url($profilDesa->logo_desa_path)
+                    : null,
+                'logo_kabupaten_path' => $profilDesa->logo_kabupaten_path,
+                'logo_kabupaten_url' => $profilDesa->logo_kabupaten_path
+                    ? Storage::disk('public')->url($profilDesa->logo_kabupaten_path)
+                    : null,
+                'hero_background_path' => $profilDesa->hero_background_path,
+                'hero_background_url' => $profilDesa->hero_background_path
+                    ? Storage::disk('public')->url($profilDesa->hero_background_path)
                     : null,
                 'tahun_anggaran_aktif' => $tahunAktif,
                 'daftar_dusun' => $profilDesa->daftar_dusun ?? [],

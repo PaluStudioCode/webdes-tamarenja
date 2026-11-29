@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue';
 import { Head, router, usePage } from '@inertiajs/vue3';
 import {
     Ban,
+    Loader2,
     Plus,
     Printer,
 } from 'lucide-vue-next';
@@ -16,6 +17,7 @@ import BaseButton from '@/Components/BaseButton.vue';
 import BaseModal from '@/Components/BaseModal.vue';
 import BuatSuratLoketModal from '@/Components/BuatSuratLoketModal.vue';
 import { useConfirm } from '@/Composables/useConfirm';
+import { useFileDownload } from '@/Composables/useFileDownload';
 import { usePermissions } from '@/Composables/usePermissions';
 
 const props = defineProps({
@@ -67,9 +69,11 @@ const props = defineProps({
 
 const page = usePage();
 const confirm = useConfirm();
+const { downloadFile, isDownloading } = useFileDownload();
 const { can } = usePermissions();
 
 const isOperator = computed(() => can('manage_persuratan'));
+const canPrintReports = computed(() => can('print_reports'));
 
 const persuratanTabs = computed(() => [
     {
@@ -164,16 +168,65 @@ watch(
     { immediate: true },
 );
 
-// Pemicu otomatis pembukaan tab/unduhan PDF pasca-terbit dari loket
+// Pemicu otomatis unduhan PDF pasca-terbit dari loket tanpa membuka tab baru
+const lastAutoDownloadedUrl = ref('');
+
+function handleCetakAgenda() {
+    downloadFile(
+        `/panel/persuratan/surat-keluar/cetak-agenda?tahun=${props.tahun_surat}`,
+        {
+            key: 'cetak-agenda',
+            fallbackFilename: `Buku_Agenda_Surat_Keluar_TA_${props.tahun_surat}.pdf`,
+        },
+    );
+}
+
+function handleCetakSurat(row) {
+    if (!row?.id) {
+        return;
+    }
+
+    const safeNomor = String(row.nomor_surat || row.id).replace(
+        /[^A-Za-z0-9_-]/g,
+        '_',
+    );
+    downloadFile(`/panel/persuratan/surat-keluar/${row.id}/pdf`, {
+        key: `cetak-${row.id}`,
+        fallbackFilename: `Surat_${safeNomor}.pdf`,
+    });
+}
+
 watch(
     () => props.cetak_pdf_url,
     (url) => {
+        if (!url || url === lastAutoDownloadedUrl.value) {
+            return;
+        }
+
+        lastAutoDownloadedUrl.value = url;
+        const rowKey = props.cetak_id ? `cetak-${props.cetak_id}` : 'cetak-auto';
+        downloadFile(url, {
+            key: rowKey,
+            fallbackFilename: `Surat_Keluar_${props.cetak_id || 'Resmi'}.pdf`,
+        });
+
+        // Bersihkan query cetak_id agar refresh manual tidak memicu unduh ulang
         if (
-            url &&
             typeof window !== 'undefined' &&
-            typeof window.open === 'function'
+            typeof window.history?.replaceState === 'function' &&
+            window.location?.search?.includes('cetak_id=')
         ) {
-            window.open(url, '_blank');
+            try {
+                const cleanUrl = new URL(window.location.href);
+                cleanUrl.searchParams.delete('cetak_id');
+                window.history.replaceState(
+                    window.history.state,
+                    '',
+                    cleanUrl.pathname + cleanUrl.search + cleanUrl.hash,
+                );
+            } catch {
+                // Abaikan bila lingkungan tidak mendukung manipulasi URL
+            }
         }
     },
     { immediate: true },
@@ -232,14 +285,24 @@ async function submitBatalkan() {
                 :subtitle="`Buku Agenda Surat Keluar Resmi Tahun Anggaran ${tahun_surat}. Nomor urut dijaga utuh dan anti-bolong.`"
             >
                 <template #actions>
-                    <a
-                        :href="`/panel/persuratan/surat-keluar/cetak-agenda?tahun=${tahun_surat}`"
+                    <BaseButton
+                        v-if="canPrintReports"
+                        variant="outline"
+                        :loading="isDownloading('cetak-agenda')"
                         data-testid="btn-cetak-agenda-keluar"
-                        class="inline-flex h-10 items-center justify-center rounded-md border border-slate-300 bg-white px-4 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50"
+                        :data-download-url="`/panel/persuratan/surat-keluar/cetak-agenda?tahun=${tahun_surat}`"
+                        @click="handleCetakAgenda"
                     >
-                        <Printer class="mr-1.5 h-4 w-4" />
-                        <span>Cetak Agenda F4</span>
-                    </a>
+                        <Printer
+                            v-if="!isDownloading('cetak-agenda')"
+                            class="h-4 w-4"
+                        />
+                        <span>{{
+                            isDownloading('cetak-agenda')
+                                ? 'Memproses PDF...'
+                                : 'Cetak Agenda F4'
+                        }}</span>
+                    </BaseButton>
 
                     <BaseButton
                         v-if="isOperator"
@@ -247,7 +310,7 @@ async function submitBatalkan() {
                         data-testid="btn-buat-surat-loket"
                         @click="showBuatModal = true"
                     >
-                        <Plus class="mr-1.5 h-4 w-4" />
+                        <Plus class="h-4 w-4" />
                         <span>Buat Surat</span>
                     </BaseButton>
                 </template>
@@ -356,15 +419,24 @@ async function submitBatalkan() {
 
                 <template #cell-actions="{ row }">
                     <div class="flex items-center justify-end gap-1.5 whitespace-nowrap">
-                        <a
-                            v-if="row.status === 'terbit'"
-                            :href="`/panel/persuratan/surat-keluar/${row.id}/pdf`"
+                        <button
+                            v-if="row.status === 'terbit' && canPrintReports"
+                            type="button"
+                            :disabled="isDownloading(`cetak-${row.id}`)"
+                            :aria-busy="isDownloading(`cetak-${row.id}`) || undefined"
                             :data-testid="`btn-cetak-ulang-${row.id}`"
-                            class="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 shadow-xs transition-colors hover:bg-slate-50 hover:text-slate-900"
+                            :data-download-url="`/panel/persuratan/surat-keluar/${row.id}/pdf`"
+                            class="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 shadow-xs transition-colors hover:bg-slate-50 hover:text-slate-900 disabled:cursor-wait disabled:opacity-60"
+                            @click="handleCetakSurat(row)"
                         >
-                            <Printer class="h-3.5 w-3.5" />
+                            <Loader2
+                                v-if="isDownloading(`cetak-${row.id}`)"
+                                data-testid="button-spinner"
+                                class="h-3.5 w-3.5 animate-spin"
+                            />
+                            <Printer v-else class="h-3.5 w-3.5" />
                             <span>Cetak</span>
-                        </a>
+                        </button>
 
                         <button
                             v-if="row.status === 'terbit' && isOperator"

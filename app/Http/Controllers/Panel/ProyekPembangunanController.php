@@ -254,7 +254,6 @@ class ProyekPembangunanController extends Controller
             'foto_0_url' => $proyek->foto_0_path ? Storage::disk('public')->url($proyek->foto_0_path) : null,
             'foto_50_url' => $proyek->foto_50_path ? Storage::disk('public')->url($proyek->foto_50_path) : null,
             'foto_100_url' => $proyek->foto_100_path ? Storage::disk('public')->url($proyek->foto_100_path) : null,
-            'catatan_kendala' => $proyek->catatan_kendala,
         ];
     }
 

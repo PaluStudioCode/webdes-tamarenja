@@ -72,7 +72,6 @@ class SaveProyekPembangunanRequest extends FormRequest
             'latitude' => ['nullable', 'numeric', 'between:-90,90'],
             'longitude' => ['nullable', 'numeric', 'between:-180,180'],
             'progres_fisik' => ['nullable', 'integer', 'between:0,100'],
-            'catatan_kendala' => ['nullable', 'string', 'max:2000'],
             'foto_0' => [
                 'nullable',
                 'file',

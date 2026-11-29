@@ -40,7 +40,6 @@ class ApbdesService
                 $murni = Apbdes::create([
                     'tahun_anggaran' => $tahunAnggaran,
                     'jenis_dokumen' => JenisDokumenApbdes::Murni,
-                    'is_aktif_publik' => ! $perubahanExists,
                     'is_terkunci' => $perubahanExists,
                     'nomor_perdes' => $nomorPerdes,
                     'tanggal_penetapan' => $tanggalPenetapan,
@@ -62,7 +61,7 @@ class ApbdesService
     /**
      * Mekanisme Clone & Freeze:
      * Buat dokumen APBDes Perubahan pada tahun T dengan menyalin seluruh pagu & realisasi dari Murni tahun T,
-     * lalu kunci dokumen Murni (is_terkunci = true, is_aktif_publik = false) dan aktifkan Perubahan (is_aktif_publik = true).
+     * lalu kunci dokumen Murni (is_terkunci = true).
      */
     public function createPerubahanCloneAndFreeze(
         int $tahunAnggaran,
@@ -90,7 +89,6 @@ class ApbdesService
             $perubahan = Apbdes::create([
                 'tahun_anggaran' => $tahunAnggaran,
                 'jenis_dokumen' => JenisDokumenApbdes::Perubahan,
-                'is_aktif_publik' => true,
                 'is_terkunci' => false,
                 'nomor_perdes' => $nomorPerdes,
                 'tanggal_penetapan' => $tanggalPenetapan,
@@ -120,7 +118,6 @@ class ApbdesService
             // Bekukan dokumen Murni (Freeze)
             $murni->update([
                 'is_terkunci' => true,
-                'is_aktif_publik' => false,
             ]);
 
             return $perubahan->fresh(['rincian']);

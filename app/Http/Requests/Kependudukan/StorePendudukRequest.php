@@ -4,7 +4,6 @@ namespace App\Http\Requests\Kependudukan;
 
 use App\Enums\StatusKependudukan;
 use App\Enums\StatusKesejahteraan;
-use App\Models\KartuKeluarga;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -29,24 +28,6 @@ class StorePendudukRequest extends FormRequest
 
         if (! $this->filled('status_kependudukan')) {
             $this->merge(['status_kependudukan' => StatusKependudukan::Aktif->value]);
-        }
-
-        if (! $this->filled('status_kesejahteraan')) {
-            $kk = $this->filled('kartu_keluarga_id')
-                ? KartuKeluarga::query()->find($this->input('kartu_keluarga_id'))
-                : null;
-
-            if ($kk !== null) {
-                $kkStatus = $kk->status_kesejahteraan instanceof StatusKesejahteraan
-                    ? $kk->status_kesejahteraan->value
-                    : (string) $kk->status_kesejahteraan;
-
-                $this->merge([
-                    'status_kesejahteraan' => $kkStatus !== '' ? $kkStatus : StatusKesejahteraan::NonPrioritas->value,
-                ]);
-            } else {
-                $this->merge(['status_kesejahteraan' => StatusKesejahteraan::NonPrioritas->value]);
-            }
         }
     }
 

@@ -4,11 +4,9 @@ namespace Tests\Feature;
 
 use App\Enums\StatusKependudukan;
 use App\Enums\StatusKesejahteraan;
-use App\Enums\StatusPesertaBansos;
 use App\Enums\StatusProyek;
 use App\Enums\StatusPublikasi;
 use App\Enums\StatusSuratKeluar;
-use App\Enums\UserRole;
 use App\Models\Apbdes;
 use App\Models\ApbdesRincian;
 use App\Models\DokumenPpid;
@@ -80,20 +78,20 @@ class ModelAndSeederTest extends TestCase
         $pelayanan = User::where('email', 'pelayanan@desa.id')->firstOrFail();
         $kades = User::where('email', 'kades@desa.id')->firstOrFail();
 
-        $this->assertSame(UserRole::Sekdes, $sekdes->role);
+        $this->assertSame('sekdes', $sekdes->roleName());
         $this->assertTrue($sekdes->isSekdes());
         $this->assertFalse($sekdes->isKepalaDesa());
         $this->assertTrue($sekdes->is_active);
 
-        $this->assertSame(UserRole::KaurKeuangan, $keuangan->role);
+        $this->assertSame('kaur_keuangan', $keuangan->roleName());
         $this->assertTrue($keuangan->isKaurKeuangan());
         $this->assertTrue($keuangan->is_active);
 
-        $this->assertSame(UserRole::OperatorPelayanan, $pelayanan->role);
+        $this->assertSame('operator_pelayanan', $pelayanan->roleName());
         $this->assertTrue($pelayanan->isOperatorPelayanan());
         $this->assertTrue($pelayanan->is_active);
 
-        $this->assertSame(UserRole::KepalaDesa, $kades->role);
+        $this->assertSame('kepala_desa', $kades->roleName());
         $this->assertTrue($kades->isKepalaDesa());
         $this->assertTrue($kades->is_active);
 
@@ -214,15 +212,15 @@ class ModelAndSeederTest extends TestCase
             'tahun_anggaran' => 2026,
             'created_by' => $operator->id,
         ]);
-        $bansosGraduasi = PenerimaBansos::factory()->graduasi()->create([
-            'penduduk_id' => $kepala->id,
+        $bansosWafat = PenerimaBansos::factory()->create([
+            'penduduk_id' => $wargaWafat->id,
             'tahun_anggaran' => 2025,
             'created_by' => $operator->id,
         ]);
 
         $this->assertSame(1, PenerimaBansos::aktif()->count());
         $this->assertSame(1, PenerimaBansos::tahun(2026)->count());
-        $this->assertSame(StatusPesertaBansos::Graduasi, $bansosGraduasi->status_kepesertaan);
+        $this->assertSame($wargaWafat->id, $bansosWafat->penduduk->id);
         $this->assertSame($kepala->id, $bansosAktif->penduduk->id);
 
         $kegiatanPublik = KegiatanDesa::factory()->published()->create([

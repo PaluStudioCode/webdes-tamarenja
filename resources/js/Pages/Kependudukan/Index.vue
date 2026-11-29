@@ -20,6 +20,7 @@ import StatusBadge from '@/Components/StatusBadge.vue';
 import BaseButton from '@/Components/BaseButton.vue';
 import BaseCallout from '@/Components/BaseCallout.vue';
 import { useConfirm } from '@/Composables/useConfirm';
+import { useFileDownload } from '@/Composables/useFileDownload';
 import { usePermissions } from '@/Composables/usePermissions';
 import { formatNumber } from '@/Utils/formatters';
 import {
@@ -49,10 +50,6 @@ const props = defineProps({
     kartu_keluarga: {
         type: Object,
         default: () => ({ data: [], total: 0 }),
-    },
-    kartu_keluarga_options: {
-        type: Array,
-        default: () => [],
     },
     daftar_dusun: {
         type: Array,
@@ -97,6 +94,8 @@ const filterBarConfig = computed(() => [
     },
 ]);
 
+const { downloadFile, isDownloading } = useFileDownload();
+
 const exportExcelUrl = computed(() => {
     const base = '/panel/kependudukan/export-excel';
     const params = new URLSearchParams();
@@ -108,6 +107,13 @@ const exportExcelUrl = computed(() => {
     const qs = params.toString();
     return qs ? `${base}?${qs}` : base;
 });
+
+function handleExportKependudukanExcel() {
+    downloadFile(exportExcelUrl.value, {
+        key: 'export-kependudukan-excel',
+        fallbackFilename: 'Data_Kependudukan_Desa_Tamarenja.xlsx',
+    });
+}
 
 function applyFilters(overrides = {}) {
     const payload = {
@@ -250,11 +256,7 @@ function openCreatePendudukModal(kkRowOrId = null) {
             ? kkRowOrId
             : (props.kartu_keluarga?.data || []).find(
                   (k) => k.id === kkRowOrId,
-              ) ||
-              (props.kartu_keluarga_options || []).find(
-                  (k) => k.id === kkRowOrId,
-              ) ||
-              null;
+              ) || null;
     isPendudukModalOpen.value = true;
 }
 
@@ -343,6 +345,7 @@ function getKkRowActions(row) {
             icon: Trash2,
             variant: 'danger',
             operatorOnly: true,
+            permission: 'manage_kependudukan',
             onClick: () => handleDeleteKk(row),
         },
     ];
@@ -357,14 +360,23 @@ function getKkRowActions(row) {
             <!-- Header Halaman & Aksi Utama (Khusus Operator Desa) -->
             <PageHeader title="Master Data Kependudukan">
                 <template v-if="isOperator" #actions>
-                    <a
-                        :href="exportExcelUrl"
+                    <BaseButton
+                        variant="secondary"
+                        :loading="isDownloading('export-kependudukan-excel')"
                         data-testid="btn-export-excel"
-                        class="inline-flex h-10 items-center justify-center gap-2 rounded-md border border-slate-300 bg-white px-3.5 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50"
+                        :data-download-url="exportExcelUrl"
+                        @click="handleExportKependudukanExcel"
                     >
-                        <Download class="h-4 w-4 text-slate-500" />
-                        <span>Export Excel</span>
-                    </a>
+                        <Download
+                            v-if="!isDownloading('export-kependudukan-excel')"
+                            class="h-4 w-4 text-slate-500"
+                        />
+                        <span>{{
+                            isDownloading('export-kependudukan-excel')
+                                ? 'Menyiapkan Excel...'
+                                : 'Export Excel'
+                        }}</span>
+                    </BaseButton>
 
                     <BaseButton
                         variant="secondary"
@@ -458,6 +470,7 @@ function getKkRowActions(row) {
                     :columns="kkColumns"
                     :rows="kartu_keluarga"
                     :row-actions="getKkRowActions"
+                    :can-manage="isOperator"
                     :responsive-actions="true"
                     empty-text="Belum ada data Kartu Keluarga atau Penduduk yang sesuai dengan pencarian/filter."
                     :empty-action-label="isOperator ? '+ Tambah KK' : ''"
@@ -583,7 +596,6 @@ function getKkRowActions(row) {
             :show="isPendudukModalOpen"
             :editing-penduduk="editingPenduduk"
             :target-kk="targetKkForNewMember"
-            :kartu-keluarga-options="kartu_keluarga_options"
             @close="closePendudukModal"
         />
 

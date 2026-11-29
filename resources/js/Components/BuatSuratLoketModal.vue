@@ -525,8 +525,12 @@ function submitSuratLoket() {
                         :loading="isSubmitting"
                         data-testid="btn-submit-terbitkan-surat"
                     >
-                        <Printer class="mr-1.5 h-4 w-4" />
-                        <span>Terbitkan dan cetak</span>
+                        <Printer v-if="!isSubmitting" class="h-4 w-4" />
+                        <span>{{
+                            isSubmitting
+                                ? 'Menerbitkan Surat...'
+                                : 'Terbitkan dan cetak'
+                        }}</span>
                     </BaseButton>
                 </div>
             </section>

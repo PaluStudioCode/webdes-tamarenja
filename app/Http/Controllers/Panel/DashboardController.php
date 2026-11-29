@@ -5,7 +5,6 @@ namespace App\Http\Controllers\Panel;
 use App\Enums\JenisBansos;
 use App\Enums\JenisDokumenApbdes;
 use App\Enums\StatusKependudukan;
-use App\Enums\StatusPesertaBansos;
 use App\Enums\StatusProyek;
 use App\Enums\StatusSuratKeluar;
 use App\Enums\SumberDanaProyek;
@@ -266,7 +265,6 @@ class DashboardController extends Controller
                 'volume_fisik' => $p->volume_fisik,
                 'waktu_pelaksanaan' => $p->waktu_pelaksanaan,
                 'pelaksana_kegiatan' => $p->pelaksana_kegiatan,
-                'catatan_kendala' => $p->catatan_kendala,
                 'foto_0_path' => $p->foto_0_path,
                 'foto_50_path' => $p->foto_50_path,
                 'foto_100_path' => $p->foto_100_path,
@@ -326,7 +324,7 @@ class DashboardController extends Controller
 
         $penerimaAktif = PenerimaBansos::query()
             ->where('tahun_anggaran', $tahunAnggaran)
-            ->where('status_kepesertaan', StatusPesertaBansos::Aktif)
+            ->aktif()
             ->count();
 
         $kkBelumMenerimaCount = $this->bansosService

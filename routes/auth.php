@@ -15,10 +15,8 @@ Route::middleware('guest')->group(function () {
 
 Route::middleware(['auth', 'active'])->group(function () {
     Route::put('password', [PasswordController::class, 'update'])
-        ->middleware('role:sekdes,kaur_keuangan,operator_pelayanan,kepala_desa')
         ->name('password.update');
 
     Route::post('logout', [AuthenticatedSessionController::class, 'destroy'])
-        ->middleware('role:sekdes,kaur_keuangan,operator_pelayanan,kepala_desa')
         ->name('logout');
 });

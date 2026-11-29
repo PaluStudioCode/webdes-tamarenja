@@ -6,9 +6,7 @@ use App\Enums\JenisBansos;
 use App\Enums\JenisSurat;
 use App\Enums\StatusKependudukan;
 use App\Enums\StatusKesejahteraan;
-use App\Enums\StatusPesertaBansos;
 use App\Enums\StatusSuratKeluar;
-use App\Enums\UserRole;
 use App\Models\KartuKeluarga;
 use App\Models\Penduduk;
 use App\Models\PenerimaBansos;
@@ -30,13 +28,11 @@ class KependudukanCrudAndMutasiTest extends TestCase
     {
         parent::setUp();
 
-        $this->operator = User::factory()->create([
-            'role' => UserRole::OperatorPelayanan,
+        $this->operator = User::factory()->operatorPelayanan()->create([
             'is_active' => true,
         ]);
 
-        $this->kades = User::factory()->create([
-            'role' => UserRole::KepalaDesa,
+        $this->kades = User::factory()->kepalaDesa()->create([
             'is_active' => true,
         ]);
     }
@@ -352,7 +348,10 @@ class KependudukanCrudAndMutasiTest extends TestCase
 
     public function test_mutasi_pindah_keluar_updates_active_bansos_and_reactivation_requires_catatan_mutasi(): void
     {
-        $kk = KartuKeluarga::factory()->create(['nomor_kk' => '7203080101260020']);
+        $kk = KartuKeluarga::factory()->create([
+            'nomor_kk' => '7203080101260020',
+            'status_kesejahteraan' => StatusKesejahteraan::DtsenDesil1,
+        ]);
 
         $kepala = Penduduk::factory()->create([
             'kartu_keluarga_id' => $kk->id,
@@ -360,7 +359,6 @@ class KependudukanCrudAndMutasiTest extends TestCase
             'nama_lengkap' => 'Hasanuddin',
             'hubungan_keluarga' => 'kepala_keluarga',
             'status_kependudukan' => StatusKependudukan::Aktif,
-            'status_kesejahteraan' => StatusKesejahteraan::DtsenDesil1,
         ]);
 
         $istri = Penduduk::factory()->create([
@@ -369,29 +367,14 @@ class KependudukanCrudAndMutasiTest extends TestCase
             'nama_lengkap' => 'Siti Aminah',
             'hubungan_keluarga' => 'istri',
             'status_kependudukan' => StatusKependudukan::Aktif,
-            'status_kesejahteraan' => StatusKesejahteraan::DtsenDesil1,
         ]);
 
-        // Buat 1 Bansos Aktif & 1 Bansos Graduasi milik Kepala Keluarga
         $bansosAktif = PenerimaBansos::create([
             'penduduk_id' => $kepala->id,
             'jenis_bantuan' => JenisBansos::Pkh,
             'bentuk_nominal' => 'Rp 750.000 / Tahap',
             'tahun_anggaran' => 2026,
             'tahap_penyaluran' => 'Tahap I',
-            'kategori_ekonomi' => StatusKesejahteraan::DtsenDesil1,
-            'status_kepesertaan' => StatusPesertaBansos::Aktif,
-            'created_by' => $this->operator->id,
-        ]);
-
-        $bansosGraduasi = PenerimaBansos::create([
-            'penduduk_id' => $kepala->id,
-            'jenis_bantuan' => JenisBansos::BltDd,
-            'bentuk_nominal' => 'Rp 300.000 / Bulan',
-            'tahun_anggaran' => 2025,
-            'tahap_penyaluran' => 'Tahap I',
-            'kategori_ekonomi' => StatusKesejahteraan::DtsenDesil2,
-            'status_kepesertaan' => StatusPesertaBansos::Graduasi,
             'created_by' => $this->operator->id,
         ]);
 
@@ -406,9 +389,7 @@ class KependudukanCrudAndMutasiTest extends TestCase
             ->assertSessionHas('kepala_keluarga_reminder');
 
         $this->assertSame(StatusKependudukan::PindahKeluar, $kepala->fresh()->status_kependudukan);
-        $this->assertSame(StatusPesertaBansos::Pindah, $bansosAktif->fresh()->status_kepesertaan);
-        // Riwayat graduasi lama tidak boleh ikut berubah
-        $this->assertSame(StatusPesertaBansos::Graduasi, $bansosGraduasi->fresh()->status_kepesertaan);
+        $this->assertFalse(PenerimaBansos::query()->aktif()->whereKey($bansosAktif->id)->exists());
 
         // Pastikan endpoint detail KK juga mendeteksi peringatan Kepala Keluarga non-aktif sementara Istri masih aktif
         $this->actingAs($this->operator)
@@ -441,7 +422,10 @@ class KependudukanCrudAndMutasiTest extends TestCase
 
     public function test_mutasi_meninggal_dunia_updates_active_bansos_and_blocks_reactivation_if_terbit_surat_kematian_exists(): void
     {
-        $kk = KartuKeluarga::factory()->create(['nomor_kk' => '7203080101260030']);
+        $kk = KartuKeluarga::factory()->create([
+            'nomor_kk' => '7203080101260030',
+            'status_kesejahteraan' => StatusKesejahteraan::DtsenDesil2,
+        ]);
 
         $warga = Penduduk::factory()->create([
             'kartu_keluarga_id' => $kk->id,
@@ -449,7 +433,6 @@ class KependudukanCrudAndMutasiTest extends TestCase
             'nama_lengkap' => 'Darwis',
             'hubungan_keluarga' => 'kepala_keluarga',
             'status_kependudukan' => StatusKependudukan::Aktif,
-            'status_kesejahteraan' => StatusKesejahteraan::DtsenDesil2,
         ]);
 
         $bansosAktif = PenerimaBansos::create([
@@ -458,8 +441,6 @@ class KependudukanCrudAndMutasiTest extends TestCase
             'bentuk_nominal' => 'Rp 200.000 / Bulan',
             'tahun_anggaran' => 2026,
             'tahap_penyaluran' => 'Tahap I',
-            'kategori_ekonomi' => StatusKesejahteraan::DtsenDesil2,
-            'status_kepesertaan' => StatusPesertaBansos::Aktif,
             'created_by' => $this->operator->id,
         ]);
 
@@ -473,9 +454,9 @@ class KependudukanCrudAndMutasiTest extends TestCase
             ->assertSessionHasNoErrors();
 
         $this->assertSame(StatusKependudukan::MeninggalDunia, $warga->fresh()->status_kependudukan);
-        $this->assertSame(StatusPesertaBansos::MeninggalDunia, $bansosAktif->fresh()->status_kepesertaan);
+        $this->assertFalse(PenerimaBansos::query()->aktif()->whereKey($bansosAktif->id)->exists());
 
-        // 2. Koreksi Meninggal Dunia -> Aktif ketika BELUM ada Surat Kematian terbit -> DIIZINKAN (Bansos lama tetap meninggal_dunia)
+        // 2. Koreksi Meninggal Dunia -> Aktif ketika BELUM ada Surat Kematian terbit -> DIIZINKAN
         $this->actingAs($this->operator)
             ->patch(route('panel.kependudukan.penduduk.mutasi', $warga), [
                 'status_kependudukan' => StatusKependudukan::Aktif->value,
@@ -484,7 +465,7 @@ class KependudukanCrudAndMutasiTest extends TestCase
             ->assertSessionHasNoErrors();
 
         $this->assertSame(StatusKependudukan::Aktif, $warga->fresh()->status_kependudukan);
-        $this->assertSame(StatusPesertaBansos::MeninggalDunia, $bansosAktif->fresh()->status_kepesertaan);
+        $this->assertTrue(PenerimaBansos::query()->aktif()->whereKey($bansosAktif->id)->exists());
 
         // 3. Ubah kembali ke Meninggal Dunia & buat Surat Kematian berstatus Terbit
         $warga->update(['status_kependudukan' => StatusKependudukan::MeninggalDunia]);

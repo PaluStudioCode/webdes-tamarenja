@@ -1,7 +1,8 @@
 <script setup>
 import { computed } from 'vue';
 import { Link } from '@inertiajs/vue3';
-import { ArrowRight, Download, FileText } from 'lucide-vue-next';
+import { ArrowRight, Download, FileText, Loader2 } from 'lucide-vue-next';
+import { useFileDownload } from '@/Composables/useFileDownload';
 
 const props = defineProps({
     dokumenPpidTerbaru: {
@@ -10,9 +11,23 @@ const props = defineProps({
     },
 });
 
+const { downloadFile, isDownloading } = useFileDownload();
+
 const topDokumenPpid = computed(() =>
     (props.dokumenPpidTerbaru || []).slice(0, 4),
 );
+
+function handleDownloadPpid(dok) {
+    const url = dok.download_url || `/unduhan/${dok.id}/file`;
+    const safeTitle = String(dok.judul_dokumen || `dokumen-${dok.id}`).replace(
+        /[^A-Za-z0-9_-]/g,
+        '_',
+    );
+    downloadFile(url, {
+        key: `beranda-ppid-${dok.id}`,
+        fallbackFilename: `${safeTitle}.pdf`,
+    });
+}
 
 function formatUkuranKb(kb) {
     const val = Number(kb || 0);
@@ -73,14 +88,31 @@ function formatUkuranKb(kb) {
                 </div>
 
                 <div class="shrink-0">
-                    <a
-                        :href="dok.download_url"
+                    <button
+                        type="button"
+                        :disabled="isDownloading(`beranda-ppid-${dok.id}`)"
+                        :aria-busy="
+                            isDownloading(`beranda-ppid-${dok.id}`) || undefined
+                        "
                         data-testid="beranda-ppid-download-btn"
-                        class="inline-flex h-10 items-center justify-center gap-1.5 rounded-md border border-slate-300 bg-white px-3.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 hover:text-slate-900"
+                        :data-download-url="
+                            dok.download_url || `/unduhan/${dok.id}/file`
+                        "
+                        class="inline-flex h-10 items-center justify-center gap-1.5 rounded-md border border-slate-300 bg-white px-3.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 hover:text-slate-900 disabled:cursor-wait disabled:opacity-60"
+                        @click="handleDownloadPpid(dok)"
                     >
-                        <Download class="h-3.5 w-3.5" />
-                        <span>Unduh PDF</span>
-                    </a>
+                        <Loader2
+                            v-if="isDownloading(`beranda-ppid-${dok.id}`)"
+                            data-testid="button-spinner"
+                            class="h-3.5 w-3.5 animate-spin"
+                        />
+                        <Download v-else class="h-3.5 w-3.5" />
+                        <span>{{
+                            isDownloading(`beranda-ppid-${dok.id}`)
+                                ? 'Mengunduh...'
+                                : 'Unduh PDF'
+                        }}</span>
+                    </button>
                 </div>
             </article>
         </div>

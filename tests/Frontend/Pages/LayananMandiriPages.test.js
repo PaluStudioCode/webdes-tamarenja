@@ -83,8 +83,6 @@ describe('Layanan Mandiri & Verifikasi QR Pages (Sub-Fase 10.2)', () => {
                             bentuk_nominal: 'Rp 300.000 / Bulan',
                             tahun_anggaran: 2026,
                             tahap_penyaluran: 'Tahap I',
-                            status_kepesertaan: 'aktif',
-                            status_label: 'Aktif',
                         },
                     ],
                 },

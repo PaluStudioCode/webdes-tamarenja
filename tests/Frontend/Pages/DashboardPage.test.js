@@ -1,7 +1,14 @@
-import { mount } from '@vue/test-utils';
+import { flushPromises, mount } from '@vue/test-utils';
 import { usePage } from '@inertiajs/vue3';
+import axios from 'axios';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import Dashboard from '@/Pages/Panel/Dashboard.vue';
+
+vi.mock('axios', () => ({
+    default: {
+        get: vi.fn(),
+    },
+}));
 
 vi.mock('vue-chartjs', () => ({
     Bar: {
@@ -78,7 +85,6 @@ const sampleDashboardProps = {
                 progres_fisik: 70,
                 status_proyek: 'sedang_dikerjakan',
                 status_label: 'Sedang Dikerjakan',
-                catatan_kendala: 'Menunggu pengiriman material batu kali.',
             },
         ],
     },
@@ -112,8 +118,7 @@ describe('Dashboard (/panel/dashboard)', () => {
         });
 
         expect(wrapper.get('[data-testid="dashboard-title"]').text()).toBe('Dashboard');
-        expect(wrapper.get('[data-testid="dashboard-year-badge"]').text()).toContain('TA 2026');
-        expect(wrapper.get('[data-testid="dashboard-year-badge"]').text()).toContain('1 Jan – 31 Des 2026');
+        expect(wrapper.find('[data-testid="dashboard-year-badge"]').exists()).toBe(false);
 
         const statCards = wrapper.findAll('[data-testid="stat-card"]');
         expect(statCards).toHaveLength(4);
@@ -149,7 +154,16 @@ describe('Dashboard (/panel/dashboard)', () => {
         expect(statCards[3].attributes('href')).toBe('/panel/persuratan/surat-keluar');
     });
 
-    it('merender Grafik Serapan 5 Bidang APBDes (beserta skeleton & empty state) dan 5 pintasan Cetak Laporan PDF F4 dengan parameter query yang akurat', () => {
+    it('merender Grafik Serapan 5 Bidang APBDes (beserta skeleton & empty state) dan pintasan Cetak Laporan PDF F4 dengan animasi loading tanpa tab baru', async () => {
+        let resolvePdf;
+        axios.get.mockImplementation(
+            () =>
+                new Promise((resolve) => {
+                    resolvePdf = resolve;
+                }),
+        );
+        const openSpy = vi.spyOn(window, 'open').mockImplementation(() => null);
+
         const wrapper = mount(Dashboard, {
             props: sampleDashboardProps,
         });
@@ -160,22 +174,46 @@ describe('Dashboard (/panel/dashboard)', () => {
         expect(wrapper.find('[data-testid="apbdes-chart-empty"]').exists()).toBe(false);
         expect(wrapper.get('[data-testid="dashboard-apbdes-link"]').attributes('href')).toBe('/panel/apbdes');
 
-        // 5 Pintasan cetak PDF F4 menggunakan query param sesuai controller
-        expect(wrapper.get('[data-testid="pdf-shortcut-apbdes"]').attributes('href')).toBe(
+        // Pintasan cetak PDF F4 berupa <button> (tanpa target="_blank") dengan URL query akurat
+        const btnApbdes = wrapper.get('[data-testid="pdf-shortcut-apbdes"]');
+        expect(btnApbdes.element.tagName).toBe('BUTTON');
+        expect(btnApbdes.attributes('target')).toBeUndefined();
+        expect(btnApbdes.attributes('data-download-url')).toBe(
             '/panel/apbdes/cetak-pdf?tahun=2026&jenis_dokumen=perubahan',
         );
-        expect(wrapper.get('[data-testid="pdf-shortcut-pembangunan"]').attributes('href')).toBe(
+        expect(wrapper.get('[data-testid="pdf-shortcut-pembangunan"]').attributes('data-download-url')).toBe(
             '/panel/pembangunan/cetak-pdf?tahun=2026',
         );
-        expect(wrapper.get('[data-testid="pdf-shortcut-surat-keluar"]').attributes('href')).toBe(
+        expect(wrapper.get('[data-testid="pdf-shortcut-surat-keluar"]').attributes('data-download-url')).toBe(
             '/panel/persuratan/surat-keluar/cetak-agenda?tahun=2026',
         );
-        expect(wrapper.get('[data-testid="pdf-shortcut-surat-masuk"]').attributes('href')).toBe(
+        expect(wrapper.get('[data-testid="pdf-shortcut-surat-masuk"]').attributes('data-download-url')).toBe(
             '/panel/persuratan/surat-masuk/cetak-agenda?tahun=2026',
         );
-        expect(wrapper.get('[data-testid="pdf-shortcut-bansos"]').attributes('href')).toBe(
-            '/panel/sosial/bansos/cetak-pdf?tahun=2026',
+        expect(wrapper.find('[data-testid="pdf-shortcut-bansos"]').exists()).toBe(false);
+
+        // Klik pintasan APBDes -> tampilkan spinner loading di tombol, panggil axios blob, dan tidak membuka tab baru
+        await btnApbdes.trigger('click');
+        expect(btnApbdes.attributes('disabled')).toBeDefined();
+        expect(btnApbdes.find('[data-testid="button-spinner"]').exists()).toBe(true);
+        expect(btnApbdes.text()).toContain('Menyiapkan PDF F4...');
+        expect(axios.get).toHaveBeenCalledWith(
+            '/panel/apbdes/cetak-pdf?tahun=2026&jenis_dokumen=perubahan',
+            expect.objectContaining({ responseType: 'blob' }),
         );
+        expect(openSpy).not.toHaveBeenCalled();
+
+        resolvePdf({
+            data: new Blob(['%PDF-1.4'], { type: 'application/pdf' }),
+            headers: {
+                'content-type': 'application/pdf',
+                'content-disposition': 'attachment; filename="APBDes_2026.pdf"',
+            },
+        });
+        await flushPromises();
+        expect(btnApbdes.find('[data-testid="button-spinner"]').exists()).toBe(false);
+        expect(btnApbdes.attributes('disabled')).toBeUndefined();
+        openSpy.mockRestore();
 
         // State loadingChart menampilkan skeleton
         const wrapperSkeleton = mount(Dashboard, {
@@ -251,7 +289,7 @@ describe('Dashboard (/panel/dashboard)', () => {
         expect(keuanganWrap.find('[data-testid="pdf-shortcut-surat-masuk"]').exists()).toBe(false);
         expect(keuanganWrap.find('[data-testid="pdf-shortcut-bansos"]').exists()).toBe(false);
 
-        // 2. Operator Pelayanan: 3 StatCard (Kependudukan + Surat + Bansos), tanpa grafik APBDes & tanpa tabel proyek, hanya 3 PDF shortcut
+        // 2. Operator Pelayanan: 3 StatCard (Kependudukan + Surat + Bansos), tanpa grafik APBDes & tanpa tabel proyek, 2 PDF shortcut (surat)
         setupAuthRole('operator_pelayanan');
         const pelayananWrap = mount(Dashboard, { props: sampleDashboardProps });
 
@@ -266,6 +304,6 @@ describe('Dashboard (/panel/dashboard)', () => {
         expect(pelayananWrap.find('[data-testid="pdf-shortcut-pembangunan"]').exists()).toBe(false);
         expect(pelayananWrap.find('[data-testid="pdf-shortcut-surat-keluar"]').exists()).toBe(true);
         expect(pelayananWrap.find('[data-testid="pdf-shortcut-surat-masuk"]').exists()).toBe(true);
-        expect(pelayananWrap.find('[data-testid="pdf-shortcut-bansos"]').exists()).toBe(true);
+        expect(pelayananWrap.find('[data-testid="pdf-shortcut-bansos"]').exists()).toBe(false);
     });
 });

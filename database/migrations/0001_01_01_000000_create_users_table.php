@@ -16,7 +16,6 @@ return new class extends Migration
             $table->string('name', 150);
             $table->string('email', 150)->unique();
             $table->string('password', 255);
-            $table->string('role', 30)->default('operator_pelayanan');
             $table->boolean('is_active')->default(true);
             $table->timestamp('last_login_at')->nullable();
             $table->rememberToken();

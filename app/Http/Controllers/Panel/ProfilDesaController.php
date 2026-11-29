@@ -50,6 +50,14 @@ class ProfilDesaController extends Controller
                 'logo_url' => $profil->logo_desa_path
                     ? Storage::disk('public')->url($profil->logo_desa_path)
                     : null,
+                'logo_kabupaten_path' => $profil->logo_kabupaten_path,
+                'logo_kabupaten_url' => $profil->logo_kabupaten_path
+                    ? Storage::disk('public')->url($profil->logo_kabupaten_path)
+                    : null,
+                'hero_background_path' => $profil->hero_background_path,
+                'hero_background_url' => $profil->hero_background_path
+                    ? Storage::disk('public')->url($profil->hero_background_path)
+                    : null,
                 'nama_kepala_desa' => $profil->nama_kepala_desa,
                 'nip_kepala_desa' => $profil->nip_kepala_desa,
                 'sambutan_kepala_desa' => $profil->sambutan_kepala_desa,
@@ -82,11 +90,34 @@ class ProfilDesaController extends Controller
 
         $oldLogoPath = $profil->logo_desa_path;
         $newLogoPath = null;
+        $oldLogoKabupatenPath = $profil->logo_kabupaten_path;
+        $newLogoKabupatenPath = null;
+        $oldHeroPath = $profil->hero_background_path;
+        $newHeroPath = null;
+        $shouldRemoveHero = (bool) ($validated['hapus_hero_background'] ?? false);
 
-        DB::transaction(function () use ($request, $profil, $validated, &$newLogoPath): void {
+        DB::transaction(function () use ($request, $profil, $validated, &$newLogoPath, &$newLogoKabupatenPath, &$newHeroPath, $shouldRemoveHero): void {
             if ($request->hasFile('logo_desa')) {
                 $newLogoPath = $this->imageUploadService->uploadLogo(
                     $request->file('logo_desa'),
+                    'public'
+                );
+            }
+
+            if ($request->hasFile('logo_kabupaten')) {
+                $newLogoKabupatenPath = $this->imageUploadService->uploadLogo(
+                    $request->file('logo_kabupaten'),
+                    'public'
+                );
+            }
+
+            if ($request->hasFile('hero_background')) {
+                $newHeroPath = $this->imageUploadService->uploadFieldPhoto(
+                    $request->file('hero_background'),
+                    'hero',
+                    'webp',
+                    1920,
+                    85,
                     'public'
                 );
             }
@@ -128,14 +159,42 @@ class ProfilDesaController extends Controller
                 $profil->logo_desa_path = $newLogoPath;
             }
 
+            if ($newLogoKabupatenPath !== null) {
+                $profil->logo_kabupaten_path = $newLogoKabupatenPath;
+            }
+
+            if ($newHeroPath !== null) {
+                $profil->hero_background_path = $newHeroPath;
+            } elseif ($shouldRemoveHero) {
+                $profil->hero_background_path = null;
+            }
+
             $profil->save();
 
             $this->tahunAnggaranService->setActiveYear((int) $validated['tahun_anggaran_aktif']);
         });
 
         // Hapus berkas lama setelah transaksi database berhasil
-        if ($newLogoPath !== null && $oldLogoPath && $oldLogoPath !== $newLogoPath) {
+        if (
+            $newLogoPath !== null
+            && $oldLogoPath
+            && $oldLogoPath !== $newLogoPath
+            && $oldLogoPath !== $profil->logo_kabupaten_path
+        ) {
             $this->imageUploadService->deleteIfExists($oldLogoPath, 'public');
+        }
+
+        if (
+            $newLogoKabupatenPath !== null
+            && $oldLogoKabupatenPath
+            && $oldLogoKabupatenPath !== $newLogoKabupatenPath
+            && $oldLogoKabupatenPath !== $profil->logo_desa_path
+        ) {
+            $this->imageUploadService->deleteIfExists($oldLogoKabupatenPath, 'public');
+        }
+
+        if ($oldHeroPath && ($newHeroPath !== null || $shouldRemoveHero) && $oldHeroPath !== $newHeroPath) {
+            $this->imageUploadService->deleteIfExists($oldHeroPath, 'public');
         }
 
         return back()->with('notification', [

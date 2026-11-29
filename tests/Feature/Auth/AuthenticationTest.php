@@ -2,7 +2,6 @@
 
 namespace Tests\Feature\Auth;
 
-use App\Enums\UserRole;
 use App\Models\ProfilDesa;
 use App\Models\User;
 use Database\Seeders\EssentialDesaSeeder;
@@ -42,8 +41,7 @@ class AuthenticationTest extends TestCase
         $this->seed(EssentialDesaSeeder::class);
         $profil = ProfilDesa::singleton();
 
-        $user = User::factory()->create([
-            'role' => UserRole::Sekdes,
+        $user = User::factory()->sekdes()->create([
             'is_active' => true,
             'last_login_at' => null,
         ]);

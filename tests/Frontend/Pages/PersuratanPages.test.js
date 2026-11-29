@@ -138,7 +138,14 @@ describe('Sub-Fase 7.3: Antarmuka Grup Persuratan (/panel/persuratan/*), Cek Ban
         expect(wrapper.find('[data-testid="textarea-umum-isi-keterangan"]').exists()).toBe(true);
     });
 
-    it('Persuratan/SuratKeluar memicu pembukaan tab/unduhan URL PDF pasca-terbit dan konfirmasi pembatalan via useConfirm()', async () => {
+    it('Persuratan/SuratKeluar memicu unduhan PDF pasca-terbit tanpa membuka tab baru, menampilkan loading di tombol cetak, dan konfirmasi pembatalan via useConfirm()', async () => {
+        let resolveAutoPdf;
+        axios.get.mockImplementation(
+            () =>
+                new Promise((resolve) => {
+                    resolveAutoPdf = resolve;
+                }),
+        );
         const openSpy = vi.spyOn(window, 'open').mockImplementation(() => null);
         const patchSpy = vi.spyOn(router, 'patch').mockImplementation(() => {});
 
@@ -187,11 +194,26 @@ describe('Sub-Fase 7.3: Antarmuka Grup Persuratan (/panel/persuratan/*), Cek Ban
             },
         });
 
-        // 1. Pemicu buka PDF otomatis saat halaman dimuat pasca-terbit
-        expect(openSpy).toHaveBeenCalledWith(
+        // 1. Pemicu unduhan PDF otomatis via axios blob tanpa membuka tab baru + spinner aktif di tombol baris terkait
+        expect(openSpy).not.toHaveBeenCalled();
+        expect(axios.get).toHaveBeenCalledWith(
             '/panel/persuratan/surat-keluar/88/pdf',
-            '_blank',
+            expect.objectContaining({ responseType: 'blob' }),
         );
+        const btnCetakBaris = wrapper.get('[data-testid="btn-cetak-ulang-88"]');
+        expect(btnCetakBaris.element.tagName).toBe('BUTTON');
+        expect(btnCetakBaris.find('[data-testid="button-spinner"]').exists()).toBe(true);
+
+        resolveAutoPdf({
+            data: new Blob(['%PDF-1.4'], { type: 'application/pdf' }),
+            headers: {
+                'content-type': 'application/pdf',
+                'content-disposition': 'attachment; filename="Surat_SKU_88.pdf"',
+            },
+        });
+        await flushPromises();
+        expect(btnCetakBaris.find('[data-testid="button-spinner"]').exists()).toBe(false);
+        openSpy.mockRestore();
 
         // 2. Tombol Buat Surat di Loket membuka BuatSuratLoketModal
         expect(wrapper.findComponent(BuatSuratLoketModal).props('show')).toBe(false);
@@ -321,6 +343,48 @@ describe('Sub-Fase 7.3: Antarmuka Grup Persuratan (/panel/persuratan/*), Cek Ban
             { alasan_penolakan: 'Mohon lampirkan pengantar RT setempat' },
             expect.any(Object),
         );
+
+        // 3. Uji Verifikasi "Terbitkan dan cetak" -> mengunduh PDF via axios blob tanpa membuka tab baru
+        const openSpy = vi.spyOn(window, 'open').mockImplementation(() => null);
+        let resolveVerifikasiPdf;
+        axios.get.mockImplementationOnce(
+            () =>
+                new Promise((resolve) => {
+                    resolveVerifikasiPdf = resolve;
+                }),
+        );
+        const postSpy = vi
+            .spyOn(router, 'post')
+            .mockImplementation((_url, _payload, options) => {
+                options?.onSuccess?.();
+                options?.onFinish?.();
+            });
+
+        await wrapper.find('[data-testid="btn-verifikasi-antrean-102"]').trigger('click');
+        const btnConfirmVerifikasi = wrapper.get('[data-testid="btn-confirm-verifikasi"]');
+        await btnConfirmVerifikasi.trigger('click');
+
+        expect(postSpy).toHaveBeenCalledWith(
+            '/panel/persuratan/antrean/102/verifikasi',
+            expect.any(Object),
+            expect.any(Object),
+        );
+        expect(openSpy).not.toHaveBeenCalled();
+        expect(axios.get).toHaveBeenCalledWith(
+            '/panel/persuratan/surat-keluar/102/pdf',
+            expect.objectContaining({ responseType: 'blob' }),
+        );
+        expect(btnConfirmVerifikasi.find('[data-testid="button-spinner"]').exists()).toBe(true);
+
+        resolveVerifikasiPdf({
+            data: new Blob(['%PDF-1.4'], { type: 'application/pdf' }),
+            headers: {
+                'content-type': 'application/pdf',
+                'content-disposition': 'attachment; filename="Surat_SKTM_102.pdf"',
+            },
+        });
+        await flushPromises();
+        openSpy.mockRestore();
     });
 
     it('Persuratan/SuratMasuk membuka berkas scan di tab baru langsung dan menyembunyikan seluruh aksi tulis bagi kepala_desa (Read-Only)', async () => {

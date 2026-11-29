@@ -4,10 +4,8 @@ namespace App\Services;
 
 use App\Enums\JenisSurat;
 use App\Enums\StatusKependudukan;
-use App\Enums\StatusPesertaBansos;
 use App\Enums\StatusSuratKeluar;
 use App\Models\Penduduk;
-use App\Models\PenerimaBansos;
 use App\Models\SuratKeluar;
 use App\Models\User;
 use App\Support\SuratTemplateSchemaValidator;
@@ -292,8 +290,7 @@ class SuratKeluarService
 
     /**
      * Trigger atomik saat Surat Keterangan Kematian diterbitkan:
-     * 1. Ubah status_kependudukan warga menjadi `meninggal_dunia`
-     * 2. Ubah seluruh kepesertaan Bansos `aktif` warga tersebut menjadi `meninggal_dunia`
+     * Ubah status_kependudukan warga menjadi `meninggal_dunia`.
      *
      * @param  array<string, mixed>  $dataKhusus
      */
@@ -312,13 +309,6 @@ class SuratKeluarService
             'tanggal_mutasi' => $tanggalMeninggal,
             'catatan_mutasi' => "Otomatis dari penerbitan Surat Keterangan Kematian Nomor: {$nomorSurat}",
         ]);
-
-        PenerimaBansos::query()
-            ->where('penduduk_id', $penduduk->id)
-            ->where('status_kepesertaan', StatusPesertaBansos::Aktif->value)
-            ->update([
-                'status_kepesertaan' => StatusPesertaBansos::MeninggalDunia->value,
-            ]);
     }
 
     /**

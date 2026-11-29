@@ -2,8 +2,8 @@
 
 namespace Database\Factories;
 
-use App\Enums\UserRole;
 use App\Models\User;
+use App\Services\RbacService;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
@@ -29,11 +29,20 @@ class UserFactory extends Factory
             'name' => fake()->name(),
             'email' => fake()->unique()->safeEmail(),
             'password' => static::$password ??= Hash::make('password'),
-            'role' => UserRole::Sekdes,
             'is_active' => true,
             'last_login_at' => null,
             'remember_token' => Str::random(10),
         ];
+    }
+
+    public function configure(): static
+    {
+        return $this->afterCreating(function (User $user): void {
+            if ($user->roles()->doesntExist()) {
+                app(RbacService::class)->ensureSeeded();
+                $user->syncRoles(['sekdes']);
+            }
+        });
     }
 
     /**
@@ -41,9 +50,7 @@ class UserFactory extends Factory
      */
     public function sekdes(): static
     {
-        return $this->state(fn (array $attributes) => [
-            'role' => UserRole::Sekdes,
-        ]);
+        return $this->withRole('sekdes');
     }
 
     /**
@@ -51,9 +58,7 @@ class UserFactory extends Factory
      */
     public function kaurKeuangan(): static
     {
-        return $this->state(fn (array $attributes) => [
-            'role' => UserRole::KaurKeuangan,
-        ]);
+        return $this->withRole('kaur_keuangan');
     }
 
     /**
@@ -61,9 +66,7 @@ class UserFactory extends Factory
      */
     public function operatorPelayanan(): static
     {
-        return $this->state(fn (array $attributes) => [
-            'role' => UserRole::OperatorPelayanan,
-        ]);
+        return $this->withRole('operator_pelayanan');
     }
 
     /**
@@ -71,9 +74,7 @@ class UserFactory extends Factory
      */
     public function kepalaDesa(): static
     {
-        return $this->state(fn (array $attributes) => [
-            'role' => UserRole::KepalaDesa,
-        ]);
+        return $this->withRole('kepala_desa');
     }
 
     /**
@@ -84,5 +85,26 @@ class UserFactory extends Factory
         return $this->state(fn (array $attributes) => [
             'is_active' => false,
         ]);
+    }
+
+    /**
+     * Pasangkan peran Spatie (bawaan maupun kustom) setelah akun dibuat.
+     */
+    public function withRole(string $roleName): static
+    {
+        return $this->afterCreating(function (User $user) use ($roleName): void {
+            app(RbacService::class)->ensureSeeded();
+            $user->syncRoles([$roleName]);
+        });
+    }
+
+    /**
+     * Lepas seluruh peran Spatie (untuk pengujian edge-case akun tanpa peran).
+     */
+    public function withoutRole(): static
+    {
+        return $this->afterCreating(function (User $user): void {
+            $user->syncRoles([]);
+        });
     }
 }

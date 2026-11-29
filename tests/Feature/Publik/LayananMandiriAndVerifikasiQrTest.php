@@ -5,7 +5,6 @@ namespace Tests\Feature\Publik;
 use App\Enums\JenisBansos;
 use App\Enums\JenisSurat;
 use App\Enums\StatusKependudukan;
-use App\Enums\StatusPesertaBansos;
 use App\Enums\StatusSuratKeluar;
 use App\Http\Requests\Publik\SubmitPengajuanSuratOnlineRequest;
 use App\Models\KartuKeluarga;
@@ -192,8 +191,6 @@ class LayananMandiriAndVerifikasiQrTest extends TestCase
             'bentuk_nominal' => 'Rp 300.000 / Bulan',
             'tahun_anggaran' => 2025,
             'tahap_penyaluran' => 'Tahap I',
-            'status_kesejahteraan_saat_terima' => 'dtsen_desil_1',
-            'status_kepesertaan' => StatusPesertaBansos::Graduasi,
             'created_by' => $this->operator->id,
         ]);
 
@@ -203,8 +200,6 @@ class LayananMandiriAndVerifikasiQrTest extends TestCase
             'bentuk_nominal' => 'Rp 750.000 / Tahap',
             'tahun_anggaran' => 2026,
             'tahap_penyaluran' => 'Tahap II',
-            'status_kesejahteraan_saat_terima' => 'dtsen_desil_1',
-            'status_kepesertaan' => StatusPesertaBansos::Aktif,
             'created_by' => $this->operator->id,
         ]);
 
@@ -215,8 +210,6 @@ class LayananMandiriAndVerifikasiQrTest extends TestCase
             'bentuk_nominal' => 'Sembako Pangan',
             'tahun_anggaran' => 2026,
             'tahap_penyaluran' => 'Tahap I',
-            'status_kesejahteraan_saat_terima' => 'dtsen_desil_2',
-            'status_kepesertaan' => StatusPesertaBansos::Aktif,
             'created_by' => $this->operator->id,
         ]);
 

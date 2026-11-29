@@ -47,7 +47,7 @@ const emit = defineEmits(['close']);
 const page = usePage();
 const { can } = usePermissions();
 const isOperator = computed(() => can('manage_pembangunan'));
-const canManagePengaturan = computed(() => can('manage_pengaturan'));
+const canManagePengaturan = computed(() => can('manage_settings'));
 
 const form = useForm({
     tahun_anggaran: props.tahunAnggaran,
@@ -60,7 +60,6 @@ const form = useForm({
     waktu_pelaksanaan: '',
     pelaksana_kegiatan: '',
     progres_fisik: 0,
-    catatan_kendala: '',
     latitude: null,
     longitude: null,
     foto_0: null,
@@ -119,7 +118,6 @@ function initFormData() {
         form.waktu_pelaksanaan = props.proyek.waktu_pelaksanaan ?? '';
         form.pelaksana_kegiatan = props.proyek.pelaksana_kegiatan ?? '';
         form.progres_fisik = Number(props.proyek.progres_fisik ?? 0);
-        form.catatan_kendala = props.proyek.catatan_kendala ?? '';
         form.latitude = props.proyek.latitude !== null && props.proyek.latitude !== undefined
             ? Number(props.proyek.latitude)
             : null;
@@ -143,7 +141,6 @@ function initFormData() {
     form.waktu_pelaksanaan = '';
     form.pelaksana_kegiatan = '';
     form.progres_fisik = 0;
-    form.catatan_kendala = '';
     form.latitude = null;
     form.longitude = null;
     form.foto_0 = null;

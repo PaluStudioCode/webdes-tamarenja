@@ -21,7 +21,9 @@ import DataTable from '@/Components/DataTable.vue';
 import StatusBadge from '@/Components/StatusBadge.vue';
 import ProyekModal from '@/Components/ProyekModal.vue';
 import ProyekDetailModal from '@/Components/ProyekDetailModal.vue';
+import BaseButton from '@/Components/BaseButton.vue';
 import { useConfirm } from '@/Composables/useConfirm';
+import { useFileDownload } from '@/Composables/useFileDownload';
 import { usePermissions } from '@/Composables/usePermissions';
 import { formatRupiah } from '@/Utils/formatters';
 
@@ -62,7 +64,16 @@ const props = defineProps({
 
 const page = usePage();
 const confirm = useConfirm();
+const { downloadFile, isDownloading } = useFileDownload();
 const { can } = usePermissions();
+const canPrintReports = computed(() => can('print_reports'));
+
+function handleCetakRekapProyek() {
+    downloadFile(`/panel/pembangunan/cetak-pdf?tahun=${props.tahun_anggaran}`, {
+        key: 'cetak-rekap-proyek',
+        fallbackFilename: `Rekapitulasi_Proyek_Pembangunan_TA_${props.tahun_anggaran}.pdf`,
+    });
+}
 
 const isOperator = computed(() => can('manage_pembangunan'));
 
@@ -202,14 +213,24 @@ async function confirmDeleteProyek(proyekItem) {
                 subtitle="Katalog transparansi proyek fisik desa, pemantauan progres berkala, titik lokasi GPS, dan dokumentasi foto lapangan (0%–50%–100%) untuk publik."
             >
                 <template #actions>
-                    <a
-                        :href="`/panel/pembangunan/cetak-pdf?tahun=${tahun_anggaran}`"
+                    <BaseButton
+                        v-if="canPrintReports"
+                        variant="outline"
+                        :loading="isDownloading('cetak-rekap-proyek')"
                         data-testid="btn-cetak-rekap-proyek"
-                        class="inline-flex h-10 items-center justify-center rounded-md border border-slate-300 bg-white px-4 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50"
+                        :data-download-url="`/panel/pembangunan/cetak-pdf?tahun=${tahun_anggaran}`"
+                        @click="handleCetakRekapProyek"
                     >
-                        <Printer class="mr-1.5 h-4 w-4" />
-                        <span>Cetak Rekap F4</span>
-                    </a>
+                        <Printer
+                            v-if="!isDownloading('cetak-rekap-proyek')"
+                            class="h-4 w-4"
+                        />
+                        <span>{{
+                            isDownloading('cetak-rekap-proyek')
+                                ? 'Memproses PDF...'
+                                : 'Cetak Rekap F4'
+                        }}</span>
+                    </BaseButton>
 
                     <button
                         v-if="isOperator"

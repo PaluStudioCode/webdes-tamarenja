@@ -103,7 +103,7 @@ class PendudukExport extends StringValueBinder implements FromCollection, Should
                 $q->where('status_kependudukan', $statusKependudukan);
             })
             ->when($statusKesejahteraan !== '', function (Builder $q) use ($statusKesejahteraan) {
-                $q->where('status_kesejahteraan', $statusKesejahteraan);
+                $q->whereHas('kartuKeluarga', fn (Builder $kkQ) => $kkQ->where('status_kesejahteraan', $statusKesejahteraan));
             })
             ->orderBy(
                 KartuKeluarga::select('nomor_kk')

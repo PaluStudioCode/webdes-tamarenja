@@ -6,6 +6,7 @@ use App\Enums\StatusKependudukan;
 use App\Enums\StatusKesejahteraan;
 use Database\Factories\PendudukFactory;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -35,7 +36,6 @@ class Penduduk extends Model
         'pekerjaan',
         'status_perkawinan',
         'hubungan_keluarga',
-        'status_kesejahteraan',
         'jenis_bpjs',
         'status_kependudukan',
         'tanggal_mutasi',
@@ -47,9 +47,19 @@ class Penduduk extends Model
         return [
             'tanggal_lahir' => 'date',
             'tanggal_mutasi' => 'date',
-            'status_kesejahteraan' => StatusKesejahteraan::class,
             'status_kependudukan' => StatusKependudukan::class,
         ];
+    }
+
+    /**
+     * Status kesejahteraan warga merujuk penuh ke Kartu Keluarga (normalisasi 3NF).
+     */
+    protected function statusKesejahteraan(): Attribute
+    {
+        return Attribute::make(
+            get: fn (): StatusKesejahteraan => $this->kartuKeluarga?->status_kesejahteraan
+                ?? StatusKesejahteraan::NonPrioritas,
+        );
     }
 
     public function kartuKeluarga(): BelongsTo
@@ -74,12 +84,6 @@ class Penduduk extends Model
 
     public function scopePrioritasDtsen(Builder $query): Builder
     {
-        return $query->whereIn('status_kesejahteraan', [
-            StatusKesejahteraan::DtsenDesil1,
-            StatusKesejahteraan::DtsenDesil2,
-            StatusKesejahteraan::DtsenDesil3,
-            StatusKesejahteraan::DtsenDesil4,
-            StatusKesejahteraan::DtsenDesil5,
-        ]);
+        return $query->whereHas('kartuKeluarga', fn (Builder $kkQuery) => $kkQuery->prioritasDtsen());
     }
 }

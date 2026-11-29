@@ -35,7 +35,6 @@ class ProyekPembangunan extends Model
         'foto_0_path',
         'foto_50_path',
         'foto_100_path',
-        'catatan_kendala',
         'created_by',
     ];
 

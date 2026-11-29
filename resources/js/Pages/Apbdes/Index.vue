@@ -15,6 +15,7 @@ import StatCard from '@/Components/StatCard.vue';
 import ContextualTabs from '@/Components/ContextualTabs.vue';
 import BaseButton from '@/Components/BaseButton.vue';
 import { useConfirm } from '@/Composables/useConfirm';
+import { useFileDownload } from '@/Composables/useFileDownload';
 import { useNotification } from '@/Composables/useNotification';
 import { usePermissions } from '@/Composables/usePermissions';
 import { formatPercentage, formatRupiah } from '@/Utils/formatters';
@@ -70,10 +71,23 @@ const props = defineProps({
 
 const page = usePage();
 const confirm = useConfirm();
+const { downloadFile, isDownloading } = useFileDownload();
 const notify = useNotification();
 const { can } = usePermissions();
 
+function handleCetakPdfApbdes() {
+    if (!currentDocument.value?.id) {
+        return;
+    }
+
+    downloadFile(`/panel/apbdes/${currentDocument.value.id}/cetak-pdf`, {
+        key: 'cetak-pdf-apbdes',
+        fallbackFilename: `Laporan_Realisasi_APBDes_TA_${props.tahun_anggaran}.pdf`,
+    });
+}
+
 const isOperator = computed(() => can('manage_apbdes'));
+const canPrintReports = computed(() => can('print_reports'));
 const activeTab = ref('rincian');
 
 const tabs = [
@@ -441,16 +455,25 @@ function saveApbdesDocument() {
                 :subtitle="`Periode ${periodeTahunLengkap} • Pengelolaan 14 pos anggaran baku, mekanisme Clone & Freeze P-APBDes, serta grafik serapan multi-tahun.`"
             >
                 <template #actions>
-                    <a
-                        v-if="hasDocument"
-                        :href="`/panel/apbdes/${currentDocument?.id}/cetak-pdf`"
+                    <BaseButton
+                        v-if="hasDocument && canPrintReports"
+                        variant="outline"
+                        :loading="isDownloading('cetak-pdf-apbdes')"
                         :title="`Unduh PDF F4 untuk ${currentDocument?.jenis_label || 'APBDes'}`"
                         data-testid="btn-cetak-pdf-apbdes"
-                        class="inline-flex h-10 items-center justify-center rounded-md border border-slate-300 bg-white px-4 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50"
+                        :data-download-url="`/panel/apbdes/${currentDocument?.id}/cetak-pdf`"
+                        @click="handleCetakPdfApbdes"
                     >
-                        <Printer class="mr-1.5 h-4 w-4" />
-                        <span>Cetak Realisasi F4</span>
-                    </a>
+                        <Printer
+                            v-if="!isDownloading('cetak-pdf-apbdes')"
+                            class="h-4 w-4"
+                        />
+                        <span>{{
+                            isDownloading('cetak-pdf-apbdes')
+                                ? 'Memproses PDF...'
+                                : 'Cetak Realisasi F4'
+                        }}</span>
+                    </BaseButton>
 
                     <BaseButton
                         v-if="isOperator && hasDocument && !has_perubahan"
@@ -459,7 +482,10 @@ function saveApbdesDocument() {
                         data-testid="btn-buat-perubahan"
                         @click="handleCreatePerubahan"
                     >
-                        <CopyPlus class="mr-1.5 h-4 w-4" />
+                        <CopyPlus
+                            v-if="!isCreatingPerubahan"
+                            class="h-4 w-4"
+                        />
                         <span>Buat APBDes Perubahan</span>
                     </BaseButton>
                 </template>

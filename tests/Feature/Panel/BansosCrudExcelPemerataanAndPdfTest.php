@@ -5,8 +5,6 @@ namespace Tests\Feature\Panel;
 use App\Enums\JenisBansos;
 use App\Enums\StatusKependudukan;
 use App\Enums\StatusKesejahteraan;
-use App\Enums\StatusPesertaBansos;
-use App\Enums\UserRole;
 use App\Models\KartuKeluarga;
 use App\Models\Penduduk;
 use App\Models\PenerimaBansos;
@@ -31,13 +29,11 @@ class BansosCrudExcelPemerataanAndPdfTest extends TestCase
     {
         parent::setUp();
 
-        $this->operator = User::factory()->create([
-            'role' => UserRole::OperatorPelayanan,
+        $this->operator = User::factory()->operatorPelayanan()->create([
             'is_active' => true,
         ]);
 
-        $this->kades = User::factory()->create([
-            'role' => UserRole::KepalaDesa,
+        $this->kades = User::factory()->kepalaDesa()->create([
             'is_active' => true,
         ]);
 
@@ -57,26 +53,26 @@ class BansosCrudExcelPemerataanAndPdfTest extends TestCase
     }
 
     #[Test]
-    public function menolak_bansos_baru_bagi_warga_wafat_atau_pindah_dan_menyimpan_snapshot_kategori_ekonomi_dengan_akurat(): void
+    public function menolak_bansos_baru_bagi_warga_wafat_atau_pindah_dan_mencatat_penerima_aktif_dengan_akurat(): void
     {
-        $kk = KartuKeluarga::factory()->create(['dusun' => 'Dusun I']);
+        $kk = KartuKeluarga::factory()->create([
+            'dusun' => 'Dusun I',
+            'status_kesejahteraan' => StatusKesejahteraan::DtsenDesil1,
+        ]);
 
         $wargaAktifDesil1 = Penduduk::factory()->create([
             'kartu_keluarga_id' => $kk->id,
             'status_kependudukan' => StatusKependudukan::Aktif,
-            'status_kesejahteraan' => StatusKesejahteraan::DtsenDesil1,
         ]);
 
         $wargaWafat = Penduduk::factory()->create([
             'kartu_keluarga_id' => $kk->id,
             'status_kependudukan' => StatusKependudukan::MeninggalDunia,
-            'status_kesejahteraan' => StatusKesejahteraan::DtsenDesil1,
         ]);
 
         $wargaPindah = Penduduk::factory()->create([
             'kartu_keluarga_id' => $kk->id,
             'status_kependudukan' => StatusKependudukan::PindahKeluar,
-            'status_kesejahteraan' => StatusKesejahteraan::DtsenDesil2,
         ]);
 
         // 1. Warga wafat ditolak
@@ -101,7 +97,7 @@ class BansosCrudExcelPemerataanAndPdfTest extends TestCase
             ])
             ->assertSessionHasErrors('penduduk_id');
 
-        // 3. Warga aktif berhasil & snapshot kategori_ekonomi terekam akurat sesuai penduduk.status_kesejahteraan
+        // 3. Warga aktif Desil 1 berhasil disimpan dan status kesejahteraan dibaca langsung dari relasi KK
         $this->actingAs($this->operator)
             ->post('/panel/sosial/bansos', [
                 'penduduk_id' => $wargaAktifDesil1->id,
@@ -114,40 +110,37 @@ class BansosCrudExcelPemerataanAndPdfTest extends TestCase
             ->assertRedirect()
             ->assertSessionHasNoErrors();
 
-        $bansos = PenerimaBansos::query()->where('penduduk_id', $wargaAktifDesil1->id)->firstOrFail();
-        $this->assertSame(StatusKesejahteraan::DtsenDesil1, $bansos->kategori_ekonomi);
-        $this->assertSame(StatusPesertaBansos::Aktif, $bansos->status_kepesertaan);
-
-        // Bila di kemudian hari status_kesejahteraan penduduk berubah ke non_prioritas, snapshot lama pada bansos tetap dtsen_desil_1
-        $wargaAktifDesil1->update(['status_kesejahteraan' => StatusKesejahteraan::NonPrioritas]);
-        $this->assertSame(StatusKesejahteraan::DtsenDesil1, $bansos->fresh()->kategori_ekonomi);
+        $bansos = PenerimaBansos::query()->with('penduduk.kartuKeluarga')->where('penduduk_id', $wargaAktifDesil1->id)->firstOrFail();
+        $this->assertSame(StatusKesejahteraan::DtsenDesil1, $bansos->penduduk->status_kesejahteraan);
+        $this->assertTrue(PenerimaBansos::query()->aktif()->whereKey($bansos->id)->exists());
     }
 
     #[Test]
-    public function ketepatan_filter_pemerataan_kk_dan_mode_individu_mengecualikan_kk_yang_kepala_keluarganya_sudah_menerima_atau_graduasi(): void
+    public function ketepatan_filter_pemerataan_kk_dan_mode_individu_mengecualikan_kk_yang_sudah_menerima(): void
     {
-        // KK 1: Kepala keluarga sudah menerima BLT-DD aktif di 2026 -> Istri & Anak Desil 1 di KK 1 TIDAK BOLEH muncul di Pemerataan KK
-        $kk1 = KartuKeluarga::factory()->create(['nomor_kk' => '7203080101200001', 'dusun' => 'Dusun I']);
+        // KK 1: Kepala keluarga sudah menerima BLT-DD di 2026 -> Istri & Anak Desil 1 di KK 1 TIDAK BOLEH muncul di Pemerataan KK
+        $kk1 = KartuKeluarga::factory()->create([
+            'nomor_kk' => '7203080101200001',
+            'dusun' => 'Dusun I',
+            'status_kesejahteraan' => StatusKesejahteraan::DtsenDesil1,
+        ]);
         $kepalaKk1 = Penduduk::factory()->create([
             'kartu_keluarga_id' => $kk1->id,
             'nama_lengkap' => 'Kepala KK Satu',
             'hubungan_keluarga' => 'kepala_keluarga',
             'status_kependudukan' => StatusKependudukan::Aktif,
-            'status_kesejahteraan' => StatusKesejahteraan::DtsenDesil1,
         ]);
         $istriKk1 = Penduduk::factory()->create([
             'kartu_keluarga_id' => $kk1->id,
             'nama_lengkap' => 'Istri KK Satu',
             'hubungan_keluarga' => 'istri',
             'status_kependudukan' => StatusKependudukan::Aktif,
-            'status_kesejahteraan' => StatusKesejahteraan::DtsenDesil1,
         ]);
         $anakKk1 = Penduduk::factory()->create([
             'kartu_keluarga_id' => $kk1->id,
             'nama_lengkap' => 'Anak KK Satu',
             'hubungan_keluarga' => 'anak',
             'status_kependudukan' => StatusKependudukan::Aktif,
-            'status_kesejahteraan' => StatusKesejahteraan::DtsenDesil1,
         ]);
 
         PenerimaBansos::create([
@@ -156,19 +149,20 @@ class BansosCrudExcelPemerataanAndPdfTest extends TestCase
             'bentuk_nominal' => 'Rp 300.000',
             'tahun_anggaran' => 2026,
             'tahap_penyaluran' => 'Tahap I',
-            'kategori_ekonomi' => StatusKesejahteraan::DtsenDesil1,
-            'status_kepesertaan' => StatusPesertaBansos::Aktif,
             'created_by' => $this->operator->id,
         ]);
 
-        // KK 2: Memiliki catatan penerima_bansos berstatus GRADUASI di tahun 2026 -> Tetap dikecualikan di tahun 2026
-        $kk2 = KartuKeluarga::factory()->create(['nomor_kk' => '7203080101200002', 'dusun' => 'Dusun I']);
+        // KK 2: Memiliki catatan penerima_bansos di tahun 2026 -> Tetap dikecualikan di tahun 2026
+        $kk2 = KartuKeluarga::factory()->create([
+            'nomor_kk' => '7203080101200002',
+            'dusun' => 'Dusun I',
+            'status_kesejahteraan' => StatusKesejahteraan::DtsenDesil2,
+        ]);
         $kepalaKk2 = Penduduk::factory()->create([
             'kartu_keluarga_id' => $kk2->id,
-            'nama_lengkap' => 'Kepala KK Dua Graduasi',
+            'nama_lengkap' => 'Kepala KK Dua Sudah Terima',
             'hubungan_keluarga' => 'kepala_keluarga',
             'status_kependudukan' => StatusKependudukan::Aktif,
-            'status_kesejahteraan' => StatusKesejahteraan::DtsenDesil2,
         ]);
 
         PenerimaBansos::create([
@@ -177,19 +171,20 @@ class BansosCrudExcelPemerataanAndPdfTest extends TestCase
             'bentuk_nominal' => 'Rp 500.000',
             'tahun_anggaran' => 2026,
             'tahap_penyaluran' => 'Tahap I',
-            'kategori_ekonomi' => StatusKesejahteraan::DtsenDesil2,
-            'status_kepesertaan' => StatusPesertaBansos::Graduasi,
             'created_by' => $this->operator->id,
         ]);
 
-        // KK 3: Desil 1 & Desil 3-4, belum menerima bantuan apa pun di tahun 2026 (hanya pernah di tahun 2025) -> WAJIB MUNCUL di Pemerataan KK
-        $kk3 = KartuKeluarga::factory()->create(['nomor_kk' => '7203080101200003', 'dusun' => 'Dusun II']);
+        // KK 3: Desil 3, belum menerima bantuan apa pun di tahun 2026 (hanya pernah di tahun 2025) -> WAJIB MUNCUL di Pemerataan KK
+        $kk3 = KartuKeluarga::factory()->create([
+            'nomor_kk' => '7203080101200003',
+            'dusun' => 'Dusun II',
+            'status_kesejahteraan' => StatusKesejahteraan::DtsenDesil34,
+        ]);
         $kepalaKk3 = Penduduk::factory()->create([
             'kartu_keluarga_id' => $kk3->id,
             'nama_lengkap' => 'Kepala KK Tiga Belum Terima',
             'hubungan_keluarga' => 'kepala_keluarga',
             'status_kependudukan' => StatusKependudukan::Aktif,
-            'status_kesejahteraan' => StatusKesejahteraan::DtsenDesil34,
         ]);
 
         PenerimaBansos::create([
@@ -198,19 +193,20 @@ class BansosCrudExcelPemerataanAndPdfTest extends TestCase
             'bentuk_nominal' => 'Beras 10 Kg',
             'tahun_anggaran' => 2025,
             'tahap_penyaluran' => 'Tahap IV',
-            'kategori_ekonomi' => StatusKesejahteraan::DtsenDesil34,
-            'status_kepesertaan' => StatusPesertaBansos::Aktif,
             'created_by' => $this->operator->id,
         ]);
 
         // KK 4: Non-prioritas (Mampu) -> TIDAK BOLEH muncul
-        $kk4 = KartuKeluarga::factory()->create(['nomor_kk' => '7203080101200004', 'dusun' => 'Dusun III']);
+        $kk4 = KartuKeluarga::factory()->create([
+            'nomor_kk' => '7203080101200004',
+            'dusun' => 'Dusun III',
+            'status_kesejahteraan' => StatusKesejahteraan::NonPrioritas,
+        ]);
         Penduduk::factory()->create([
             'kartu_keluarga_id' => $kk4->id,
             'nama_lengkap' => 'Kepala KK Empat Mampu',
             'hubungan_keluarga' => 'kepala_keluarga',
             'status_kependudukan' => StatusKependudukan::Aktif,
-            'status_kesejahteraan' => StatusKesejahteraan::NonPrioritas,
         ]);
 
         $response = $this->actingAs($this->operator)
@@ -242,27 +238,27 @@ class BansosCrudExcelPemerataanAndPdfTest extends TestCase
     {
         Storage::fake('private');
 
-        $kk = KartuKeluarga::factory()->create(['dusun' => 'Dusun I']);
+        $kk = KartuKeluarga::factory()->create([
+            'dusun' => 'Dusun I',
+            'status_kesejahteraan' => StatusKesejahteraan::DtsenDesil1,
+        ]);
         $warga1 = Penduduk::factory()->create([
             'kartu_keluarga_id' => $kk->id,
             'nik' => '7203081111110001',
             'nama_lengkap' => 'Warga Satu Aktif',
             'status_kependudukan' => StatusKependudukan::Aktif,
-            'status_kesejahteraan' => StatusKesejahteraan::DtsenDesil2,
         ]);
         $warga2 = Penduduk::factory()->create([
             'kartu_keluarga_id' => $kk->id,
             'nik' => '7203081111110002',
             'nama_lengkap' => 'Warga Dua Soft Deleted',
             'status_kependudukan' => StatusKependudukan::Aktif,
-            'status_kesejahteraan' => StatusKesejahteraan::DtsenDesil1,
         ]);
         $wargaWafat = Penduduk::factory()->create([
             'kartu_keluarga_id' => $kk->id,
             'nik' => '7203081111110003',
             'nama_lengkap' => 'Warga Tiga Wafat',
             'status_kependudukan' => StatusKependudukan::MeninggalDunia,
-            'status_kesejahteraan' => StatusKesejahteraan::DtsenDesil1,
         ]);
 
         // Buat baris soft-deleted untuk warga2 pada (blt_dd, 2026, Tahap I)
@@ -272,8 +268,6 @@ class BansosCrudExcelPemerataanAndPdfTest extends TestCase
             'bentuk_nominal' => 'Rp 300.000',
             'tahun_anggaran' => 2026,
             'tahap_penyaluran' => 'Tahap I',
-            'kategori_ekonomi' => StatusKesejahteraan::DtsenDesil1,
-            'status_kepesertaan' => StatusPesertaBansos::Aktif,
             'created_by' => $this->operator->id,
         ]);
         $trashedRecord->delete();
@@ -284,10 +278,10 @@ class BansosCrudExcelPemerataanAndPdfTest extends TestCase
         // Baris 3: warga2 (restore soft-deleted + update bentuk_nominal)
         // Baris 4: wargaWafat (gagal validasi karena wafat)
         $csvContent = implode("\n", [
-            'nik,nama_lengkap,jenis_bantuan,bentuk_nominal,tahun_anggaran,tahap_penyaluran,status_kepesertaan,keterangan',
-            "'7203081111110001,Warga Satu Aktif,pkh,Rp 600.000 / Tahap,2026,Tahap I,aktif,PKH Tahap I",
-            '7203081111110002,Warga Dua Soft Deleted,blt_dd,Rp 900.000 / Triwulan,2026,Tahap I,aktif,Dipulihkan via Import',
-            '7203081111110003,Warga Tiga Wafat,bpnt,Beras 10 Kg,2026,Tahap I,aktif,Harus ditolak',
+            'nik,nama_lengkap,jenis_bantuan,bentuk_nominal,tahun_anggaran,tahap_penyaluran,keterangan',
+            "'7203081111110001,Warga Satu Aktif,pkh,Rp 600.000 / Tahap,2026,Tahap I,PKH Tahap I",
+            '7203081111110002,Warga Dua Soft Deleted,blt_dd,Rp 900.000 / Triwulan,2026,Tahap I,Dipulihkan via Import',
+            '7203081111110003,Warga Tiga Wafat,bpnt,Beras 10 Kg,2026,Tahap I,Harus ditolak',
         ]);
 
         $file = UploadedFile::fake()->createWithContent('import_bansos.csv', $csvContent);
@@ -327,12 +321,14 @@ class BansosCrudExcelPemerataanAndPdfTest extends TestCase
     #[Test]
     public function export_excel_cetak_pdf_f4_landscape_dan_proteksi_rbac_kepala_desa(): void
     {
-        $kk = KartuKeluarga::factory()->create(['dusun' => 'Dusun I']);
+        $kk = KartuKeluarga::factory()->create([
+            'dusun' => 'Dusun I',
+            'status_kesejahteraan' => StatusKesejahteraan::DtsenDesil1,
+        ]);
         $warga = Penduduk::factory()->create([
             'kartu_keluarga_id' => $kk->id,
             'nama_lengkap' => 'Siti Rahmawati',
             'status_kependudukan' => StatusKependudukan::Aktif,
-            'status_kesejahteraan' => StatusKesejahteraan::DtsenDesil1,
         ]);
 
         $bansos = PenerimaBansos::create([
@@ -341,8 +337,6 @@ class BansosCrudExcelPemerataanAndPdfTest extends TestCase
             'bentuk_nominal' => 'Rp 300.000 / Bulan',
             'tahun_anggaran' => 2026,
             'tahap_penyaluran' => 'Tahap I',
-            'kategori_ekonomi' => StatusKesejahteraan::DtsenDesil1,
-            'status_kepesertaan' => StatusPesertaBansos::Aktif,
             'created_by' => $this->operator->id,
         ]);
 
@@ -398,14 +392,17 @@ class BansosCrudExcelPemerataanAndPdfTest extends TestCase
     #[Test]
     public function menolak_bantuan_ganda_sejenis_dalam_satu_kk_pada_tahun_anggaran_yang_sama(): void
     {
-        $kk = KartuKeluarga::factory()->create(['nomor_kk' => '7203080101990001', 'dusun' => 'Dusun I']);
+        $kk = KartuKeluarga::factory()->create([
+            'nomor_kk' => '7203080101990001',
+            'dusun' => 'Dusun I',
+            'status_kesejahteraan' => StatusKesejahteraan::DtsenDesil1,
+        ]);
 
         $suami = Penduduk::factory()->create([
             'kartu_keluarga_id' => $kk->id,
             'nama_lengkap' => 'Budi Suami',
             'hubungan_keluarga' => 'kepala_keluarga',
             'status_kependudukan' => StatusKependudukan::Aktif,
-            'status_kesejahteraan' => StatusKesejahteraan::DtsenDesil1,
         ]);
 
         $istri = Penduduk::factory()->create([
@@ -413,7 +410,6 @@ class BansosCrudExcelPemerataanAndPdfTest extends TestCase
             'nama_lengkap' => 'Siti Istri',
             'hubungan_keluarga' => 'istri',
             'status_kependudukan' => StatusKependudukan::Aktif,
-            'status_kesejahteraan' => StatusKesejahteraan::DtsenDesil1,
         ]);
 
         // 1. Daftarkan suami untuk BLT-DD 2026 -> Berhasil
@@ -452,7 +448,6 @@ class BansosCrudExcelPemerataanAndPdfTest extends TestCase
                 'bentuk_nominal' => 'Rp 600.000 / 2 Bulan',
                 'tahun_anggaran' => 2026,
                 'tahap_penyaluran' => 'Tahap I',
-                'status_kepesertaan' => StatusPesertaBansos::Aktif->value,
             ])
             ->assertRedirect()
             ->assertSessionHasNoErrors();
@@ -463,14 +458,17 @@ class BansosCrudExcelPemerataanAndPdfTest extends TestCase
     #[Test]
     public function pencatatan_tiga_kategori_bansos_mengizinkan_lebih_dari_satu_anggota_kk_pada_bansos_perorangan_dan_mewajibkan_nama_kelompok_pada_bantuan_kelompok(): void
     {
-        $kk = KartuKeluarga::factory()->create(['nomor_kk' => '7203080101990088', 'dusun' => 'Dusun I']);
+        $kk = KartuKeluarga::factory()->create([
+            'nomor_kk' => '7203080101990088',
+            'dusun' => 'Dusun I',
+            'status_kesejahteraan' => StatusKesejahteraan::DtsenDesil2,
+        ]);
 
         $kepala = Penduduk::factory()->create([
             'kartu_keluarga_id' => $kk->id,
             'nama_lengkap' => 'Ahmad Petani',
             'hubungan_keluarga' => 'kepala_keluarga',
             'status_kependudukan' => StatusKependudukan::Aktif,
-            'status_kesejahteraan' => StatusKesejahteraan::DtsenDesil2,
         ]);
 
         $anak1 = Penduduk::factory()->create([
@@ -478,7 +476,6 @@ class BansosCrudExcelPemerataanAndPdfTest extends TestCase
             'nama_lengkap' => 'Rina Anak Pertama',
             'hubungan_keluarga' => 'anak',
             'status_kependudukan' => StatusKependudukan::Aktif,
-            'status_kesejahteraan' => StatusKesejahteraan::DtsenDesil2,
         ]);
 
         $anak2 = Penduduk::factory()->create([
@@ -486,7 +483,6 @@ class BansosCrudExcelPemerataanAndPdfTest extends TestCase
             'nama_lengkap' => 'Dodi Anak Kedua',
             'hubungan_keluarga' => 'anak',
             'status_kependudukan' => StatusKependudukan::Aktif,
-            'status_kesejahteraan' => StatusKesejahteraan::DtsenDesil2,
         ]);
 
         // 1. Kategori Perorangan (PIP): Anak 1 & Anak 2 dalam 1 KK yang sama BOLEH sama-sama menerima PIP aktif
@@ -560,16 +556,27 @@ class BansosCrudExcelPemerataanAndPdfTest extends TestCase
     #[Test]
     public function input_banyak_penerima_sekaligus_mewajibkan_nik_desil_1_sampai_5_dan_menolak_nik_yang_sudah_menerima(): void
     {
-        $kk1 = KartuKeluarga::factory()->create(['nomor_kk' => '7203080101880001', 'dusun' => 'Dusun I']);
-        $kk2 = KartuKeluarga::factory()->create(['nomor_kk' => '7203080101880002', 'dusun' => 'Dusun II']);
-        $kk3 = KartuKeluarga::factory()->create(['nomor_kk' => '7203080101880003', 'dusun' => 'Dusun III']);
+        $kk1 = KartuKeluarga::factory()->create([
+            'nomor_kk' => '7203080101880001',
+            'dusun' => 'Dusun I',
+            'status_kesejahteraan' => StatusKesejahteraan::DtsenDesil1,
+        ]);
+        $kk2 = KartuKeluarga::factory()->create([
+            'nomor_kk' => '7203080101880002',
+            'dusun' => 'Dusun II',
+            'status_kesejahteraan' => StatusKesejahteraan::DtsenDesil5,
+        ]);
+        $kk3 = KartuKeluarga::factory()->create([
+            'nomor_kk' => '7203080101880003',
+            'dusun' => 'Dusun III',
+            'status_kesejahteraan' => StatusKesejahteraan::NonPrioritas,
+        ]);
 
         $wargaDesil1 = Penduduk::factory()->create([
             'kartu_keluarga_id' => $kk1->id,
             'nik' => '7203081205990001',
             'nama_lengkap' => 'Warga Batch Desil Satu',
             'status_kependudukan' => StatusKependudukan::Aktif,
-            'status_kesejahteraan' => StatusKesejahteraan::DtsenDesil1,
         ]);
 
         $wargaDesil5 = Penduduk::factory()->create([
@@ -577,7 +584,6 @@ class BansosCrudExcelPemerataanAndPdfTest extends TestCase
             'nik' => '7203081205990005',
             'nama_lengkap' => 'Warga Batch Desil Lima',
             'status_kependudukan' => StatusKependudukan::Aktif,
-            'status_kesejahteraan' => StatusKesejahteraan::DtsenDesil5,
         ]);
 
         $wargaMampu = Penduduk::factory()->create([
@@ -585,7 +591,6 @@ class BansosCrudExcelPemerataanAndPdfTest extends TestCase
             'nik' => '7203081205990009',
             'nama_lengkap' => 'Warga Batch Non Prioritas',
             'status_kependudukan' => StatusKependudukan::Aktif,
-            'status_kesejahteraan' => StatusKesejahteraan::NonPrioritas,
         ]);
 
         // 1. Endpoint cari-nik dengan filter Desil 1-5 hanya mengembalikan warga Desil 1 & Desil 5
@@ -650,13 +655,33 @@ class BansosCrudExcelPemerataanAndPdfTest extends TestCase
     }
 
     #[Test]
-    public function menolak_tahun_anggaran_tidak_terdaftar_di_master_periode_dan_opsi_tahun_filter_tanpa_tahun_depan_kosong(): void
+    public function menolak_tahun_anggaran_tidak_terdaftar_di_master_periode_dan_menyaring_penerima_sesuai_tahun_sesi_navbar(): void
     {
-        $kk = KartuKeluarga::factory()->create(['dusun' => 'Dusun I']);
+        $kk = KartuKeluarga::factory()->create([
+            'dusun' => 'Dusun I',
+            'status_kesejahteraan' => StatusKesejahteraan::DtsenDesil1,
+        ]);
         $warga = Penduduk::factory()->create([
             'kartu_keluarga_id' => $kk->id,
             'status_kependudukan' => StatusKependudukan::Aktif,
-            'status_kesejahteraan' => StatusKesejahteraan::DtsenDesil1,
+        ]);
+
+        // Siapkan data penerima di tahun 2025 dan tahun 2026
+        PenerimaBansos::create([
+            'penduduk_id' => $warga->id,
+            'jenis_bantuan' => JenisBansos::BltDd,
+            'bentuk_nominal' => 'Rp 300.000 / Bulan',
+            'tahun_anggaran' => 2025,
+            'tahap_penyaluran' => 'Tahap I',
+            'created_by' => $this->operator->id,
+        ]);
+        PenerimaBansos::create([
+            'penduduk_id' => $warga->id,
+            'jenis_bantuan' => JenisBansos::Pkh,
+            'bentuk_nominal' => 'Rp 500.000 / Tahap',
+            'tahun_anggaran' => 2026,
+            'tahap_penyaluran' => 'Tahap I',
+            'created_by' => $this->operator->id,
         ]);
 
         // 1. Submit tahun anggaran 2030 yang tidak ada pada tabel master tahun_anggaran -> ditolak
@@ -670,13 +695,28 @@ class BansosCrudExcelPemerataanAndPdfTest extends TestCase
             ])
             ->assertSessionHasErrors('tahun_anggaran');
 
-        // 2. Halaman index hanya mengirim opsi_tahun dari master tahun_anggaran (tidak menyuntikkan TA+1 = 2027)
+        // 2. Halaman index menyaring penerima sesuai tahun sesi navbar (2026) & shared available_tahun tidak menyuntikkan 2027
         $response = $this->actingAs($this->operator)
             ->get('/panel/sosial/bansos?tahun=2026');
 
         $response->assertOk();
-        $opsiTahun = $response->viewData('page')['props']['opsi_tahun'];
-        $this->assertContains(2026, $opsiTahun);
-        $this->assertNotContains(2027, $opsiTahun);
+        $props = $response->viewData('page')['props'];
+        $this->assertSame(2026, $props['tahun_anggaran']);
+        $this->assertCount(1, $props['penerima_bansos']);
+        $this->assertSame(2026, $props['penerima_bansos'][0]['tahun_anggaran']);
+        $this->assertSame(1, $props['ringkasan']['total_penerima']);
+        $this->assertContains(2026, $props['available_tahun']);
+        $this->assertNotContains(2027, $props['available_tahun']);
+
+        // 3. Saat filter sesi navbar beralih ke 2025, tabel & ringkasan hanya memuat data TA 2025
+        $response2025 = $this->actingAs($this->operator)
+            ->withSession(['filter_tahun' => 2025])
+            ->get('/panel/sosial/bansos');
+
+        $response2025->assertOk();
+        $props2025 = $response2025->viewData('page')['props'];
+        $this->assertSame(2025, $props2025['tahun_anggaran']);
+        $this->assertCount(1, $props2025['penerima_bansos']);
+        $this->assertSame(2025, $props2025['penerima_bansos'][0]['tahun_anggaran']);
     }
 }

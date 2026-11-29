@@ -4,7 +4,6 @@ namespace App\Http\Controllers\Panel;
 
 use App\Enums\JenisBansos;
 use App\Enums\StatusKesejahteraan;
-use App\Enums\StatusPesertaBansos;
 use App\Exports\BansosExport;
 use App\Exports\BansosTemplateExport;
 use App\Http\Controllers\Controller;
@@ -46,9 +45,10 @@ class PenerimaBansosController extends Controller
         $profilDesa = ProfilDesa::singleton();
         $defaultTahun = (int) ($profilDesa?->tahun_anggaran_aktif ?? now()->year);
         $tahunAnggaran = (int) ($request->input('tahun')
+            ?? $request->input('tahun_anggaran')
             ?? ($request->hasSession() ? $request->session()->get('filter_tahun', $defaultTahun) : $defaultTahun));
 
-        if ($request->filled('tahun') && $request->hasSession()) {
+        if (($request->filled('tahun') || $request->filled('tahun_anggaran')) && $request->hasSession()) {
             $request->session()->put('filter_tahun', $tahunAnggaran);
         }
 
@@ -56,19 +56,14 @@ class PenerimaBansosController extends Controller
         $kategoriFilter = trim((string) $request->input('kategori_bantuan', ''));
         $jenisFilter = trim((string) $request->input('jenis_bantuan', ''));
         $tahapFilter = trim((string) $request->input('tahap_penyaluran', ''));
-        $statusFilter = trim((string) $request->input('status_kepesertaan', ''));
         $dusunFilter = trim((string) $request->input('dusun', ''));
         $desilFilter = trim((string) $request->input('status_kesejahteraan', ''));
         $modePemerataan = $request->input('mode_pemerataan') === 'per_individu' ? 'per_individu' : 'per_kk';
 
         $query = PenerimaBansos::query()
             ->with(['penduduk.kartuKeluarga'])
-            ->orderByDesc('tahun_anggaran')
+            ->where('tahun_anggaran', $tahunAnggaran)
             ->orderByDesc('id');
-
-        if ($request->filled('tahun_anggaran')) {
-            $query->where('tahun_anggaran', (int) $request->input('tahun_anggaran'));
-        }
 
         if ($kategoriFilter !== '') {
             $query->where('kategori_bantuan', $kategoriFilter);
@@ -80,10 +75,6 @@ class PenerimaBansosController extends Controller
 
         if ($tahapFilter !== '') {
             $query->where('tahap_penyaluran', $tahapFilter);
-        }
-
-        if ($statusFilter !== '') {
-            $query->where('status_kepesertaan', $statusFilter);
         }
 
         if ($dusunFilter !== '') {
@@ -113,6 +104,7 @@ class PenerimaBansosController extends Controller
         $pemerataanIndividu = $this->bansosService->getPemerataanPerIndividu($tahunAnggaran, $pemerataanFilters);
 
         $opsiTahap = PenerimaBansos::query()
+            ->where('tahun_anggaran', $tahunAnggaran)
             ->select('tahap_penyaluran')
             ->distinct()
             ->orderBy('tahap_penyaluran')
@@ -123,21 +115,6 @@ class PenerimaBansosController extends Controller
         if (empty($opsiTahap)) {
             $opsiTahap = ['Tahap I', 'Tahap II', 'Tahap III', 'Tahap IV'];
         }
-
-        $dbTahun = PenerimaBansos::query()
-            ->select('tahun_anggaran')
-            ->distinct()
-            ->pluck('tahun_anggaran')
-            ->map(fn ($t) => (int) $t)
-            ->all();
-
-        $masterYears = app(TahunAnggaranService::class)->availableYears($tahunAnggaran);
-
-        $opsiTahun = collect([...$masterYears, ...$dbTahun])
-            ->unique()
-            ->sortDesc()
-            ->values()
-            ->all();
 
         return Inertia::render('Sosial/Bansos', [
             'tahun_anggaran' => $tahunAnggaran,
@@ -150,8 +127,6 @@ class PenerimaBansosController extends Controller
                 'total_per_kk' => $penerimaList->where('kategori_bantuan', 'per_kk')->count(),
                 'total_perorangan' => $penerimaList->where('kategori_bantuan', 'perorangan')->count(),
                 'total_kelompok' => $penerimaList->where('kategori_bantuan', 'kelompok')->count(),
-                'total_aktif' => $penerimaList->where('status_kepesertaan', StatusPesertaBansos::Aktif->value)->count(),
-                'total_graduasi' => $penerimaList->where('status_kepesertaan', StatusPesertaBansos::Graduasi->value)->count(),
                 'jumlah_kk_belum_terima' => $pemerataanKk->count(),
                 'jumlah_individu_belum_terima' => $pemerataanIndividu->count(),
             ],
@@ -160,7 +135,6 @@ class PenerimaBansosController extends Controller
                 'kategori_bantuan' => $kategoriFilter,
                 'jenis_bantuan' => $jenisFilter,
                 'tahap_penyaluran' => $tahapFilter,
-                'status_kepesertaan' => $statusFilter,
                 'dusun' => $dusunFilter,
                 'status_kesejahteraan' => $desilFilter,
                 'mode_pemerataan' => $modePemerataan,
@@ -173,17 +147,12 @@ class PenerimaBansosController extends Controller
                 'kategori_label' => $c->kategoriLabel(),
                 'default_nominal' => $c->defaultNominal(),
             ])->values()->all(),
-            'opsi_status_kepesertaan' => collect(StatusPesertaBansos::cases())->map(fn (StatusPesertaBansos $c) => [
-                'value' => $c->value,
-                'label' => $c->label(),
-            ])->values()->all(),
             'opsi_tahap' => $opsiTahap,
-            'opsi_tahun' => $opsiTahun,
         ]);
     }
 
     /**
-     * Tambah atau pulihkan penerima Bansos baru (mendukung input banyak penerima sekaligus) dengan snapshot `kategori_ekonomi`.
+     * Tambah atau pulihkan penerima Bansos baru (mendukung input banyak penerima sekaligus).
      */
     public function store(SavePenerimaBansosRequest $request): RedirectResponse
     {
@@ -284,7 +253,6 @@ class PenerimaBansosController extends Controller
             'kategori_bantuan' => $request->input('kategori_bantuan', ''),
             'jenis_bantuan' => $request->input('jenis_bantuan', ''),
             'tahap_penyaluran' => $request->input('tahap_penyaluran', ''),
-            'status_kepesertaan' => $request->input('status_kepesertaan', ''),
             'dusun' => $request->input('dusun', ''),
             'search' => $request->input('search', ''),
         ];
@@ -384,11 +352,11 @@ class PenerimaBansosController extends Controller
         $kategori = trim((string) $request->input('kategori_bantuan', ''));
         $jenis = trim((string) $request->input('jenis_bantuan', ''));
         $tahap = trim((string) $request->input('tahap_penyaluran', ''));
-        $status = trim((string) $request->input('status_kepesertaan', ''));
         $dusun = trim((string) $request->input('dusun', ''));
 
         $query = PenerimaBansos::query()
             ->with(['penduduk.kartuKeluarga'])
+            ->aktif()
             ->where('tahun_anggaran', $tahun);
 
         if ($kategori !== '') {
@@ -401,13 +369,6 @@ class PenerimaBansosController extends Controller
 
         if ($tahap !== '') {
             $query->where('tahap_penyaluran', $tahap);
-        }
-
-        if ($status !== '') {
-            $query->where('status_kepesertaan', $status);
-        } else {
-            // Default cetak Daftar Hadir menyaring peserta aktif kecuali diminta status tertentu
-            $query->where('status_kepesertaan', StatusPesertaBansos::Aktif->value);
         }
 
         if ($dusun !== '') {
@@ -485,19 +446,9 @@ class PenerimaBansosController extends Controller
         $kategoriVal = $enumJenis ? $enumJenis->kategori() : ($b->kategori_bantuan ?: 'per_kk');
         $kategoriLabel = $enumJenis ? $enumJenis->kategoriLabel() : 'Bantuan Sosial Per KK';
 
-        $ekonomiVal = $b->kategori_ekonomi instanceof StatusKesejahteraan
-            ? $b->kategori_ekonomi->value
-            : (string) $b->kategori_ekonomi;
-        $ekonomiLabel = $b->kategori_ekonomi instanceof StatusKesejahteraan
-            ? $b->kategori_ekonomi->label()
-            : $ekonomiVal;
-
-        $statusVal = $b->status_kepesertaan instanceof StatusPesertaBansos
-            ? $b->status_kepesertaan->value
-            : (string) $b->status_kepesertaan;
-        $statusLabel = $b->status_kepesertaan instanceof StatusPesertaBansos
-            ? $b->status_kepesertaan->label()
-            : $statusVal;
+        $desilEnum = $kk?->status_kesejahteraan instanceof StatusKesejahteraan
+            ? $kk->status_kesejahteraan
+            : StatusKesejahteraan::tryFrom((string) ($kk?->status_kesejahteraan ?? ''));
 
         return [
             'id' => $b->id,
@@ -508,6 +459,7 @@ class PenerimaBansosController extends Controller
             'dusun' => $kk?->dusun,
             'rt' => $kk?->rt,
             'rw' => $kk?->rw,
+            'status_kesejahteraan' => $desilEnum?->value ?? StatusKesejahteraan::NonPrioritas->value,
             'kategori_bantuan' => $kategoriVal,
             'kategori_bantuan_label' => $kategoriLabel,
             'nama_kelompok' => $b->nama_kelompok,
@@ -516,10 +468,6 @@ class PenerimaBansosController extends Controller
             'bentuk_nominal' => $b->bentuk_nominal,
             'tahun_anggaran' => (int) $b->tahun_anggaran,
             'tahap_penyaluran' => $b->tahap_penyaluran,
-            'kategori_ekonomi' => $ekonomiVal,
-            'kategori_ekonomi_label' => $ekonomiLabel,
-            'status_kepesertaan' => $statusVal,
-            'status_kepesertaan_label' => $statusLabel,
             'keterangan' => $b->keterangan,
         ];
     }

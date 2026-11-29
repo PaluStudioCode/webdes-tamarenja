@@ -3,8 +3,8 @@
 namespace App\Services;
 
 use App\Enums\JenisBansos;
+use App\Enums\StatusKependudukan;
 use App\Enums\StatusKesejahteraan;
-use App\Enums\StatusPesertaBansos;
 use App\Models\Penduduk;
 use App\Models\PenerimaBansos;
 
@@ -27,12 +27,8 @@ class BansosKkHistoryService
                 'nomor_kk' => null,
                 'kepala_keluarga' => null,
                 'dusun' => null,
-                'status_kesejahteraan' => $penduduk->status_kesejahteraan instanceof StatusKesejahteraan
-                    ? $penduduk->status_kesejahteraan->value
-                    : (string) $penduduk->status_kesejahteraan,
-                'status_kesejahteraan_label' => $penduduk->status_kesejahteraan instanceof StatusKesejahteraan
-                    ? $penduduk->status_kesejahteraan->label()
-                    : (string) $penduduk->status_kesejahteraan,
+                'status_kesejahteraan' => $penduduk->status_kesejahteraan->value,
+                'status_kesejahteraan_label' => $penduduk->status_kesejahteraan->label(),
                 'jumlah_anggota_kk' => 1,
                 'total_bantuan_aktif' => 0,
                 'total_riwayat_bantuan' => 0,
@@ -46,7 +42,7 @@ class BansosKkHistoryService
         }) ?? $kk->penduduk->first();
 
         $bansosList = PenerimaBansos::query()
-            ->with('penduduk:id,nik,nama_lengkap,hubungan_keluarga')
+            ->with('penduduk:id,nik,nama_lengkap,hubungan_keluarga,status_kependudukan')
             ->whereIn('penduduk_id', $anggotaIds)
             ->orderByDesc('tahun_anggaran')
             ->orderByDesc('id')
@@ -69,12 +65,11 @@ class BansosKkHistoryService
                 ? $enumJenis->kategoriLabel()
                 : 'Bantuan Sosial';
 
-            $statusVal = $item->status_kepesertaan instanceof StatusPesertaBansos
-                ? $item->status_kepesertaan->value
-                : (string) $item->status_kepesertaan;
-            $statusLabel = $item->status_kepesertaan instanceof StatusPesertaBansos
-                ? $item->status_kepesertaan->label()
-                : $statusVal;
+            $statusKependudukan = $item->penduduk?->status_kependudukan;
+            $enumStatusPenduduk = $statusKependudukan instanceof StatusKependudukan
+                ? $statusKependudukan
+                : StatusKependudukan::tryFrom((string) $statusKependudukan);
+            $isPendudukAktif = ($enumStatusPenduduk ?? StatusKependudukan::Aktif) === StatusKependudukan::Aktif;
 
             return [
                 'id' => $item->id,
@@ -90,29 +85,26 @@ class BansosKkHistoryService
                 'bentuk_nominal' => $item->bentuk_nominal,
                 'tahun_anggaran' => (int) $item->tahun_anggaran,
                 'tahap_penyaluran' => $item->tahap_penyaluran,
-                'status_kepesertaan' => $statusVal,
-                'status_kepesertaan_label' => $statusLabel,
+                'is_penduduk_aktif' => $isPendudukAktif,
+                'status_penerima_label' => $enumStatusPenduduk?->label() ?? 'Aktif',
             ];
         })->values()->all();
 
         $totalAktif = collect($riwayat)
-            ->where('status_kepesertaan', StatusPesertaBansos::Aktif->value)
+            ->where('is_penduduk_aktif', true)
             ->count();
 
-        $statusKesejahteraanVal = $penduduk->status_kesejahteraan instanceof StatusKesejahteraan
-            ? $penduduk->status_kesejahteraan->value
-            : (string) $penduduk->status_kesejahteraan;
-        $statusKesejahteraanLabel = $penduduk->status_kesejahteraan instanceof StatusKesejahteraan
-            ? $penduduk->status_kesejahteraan->label()
-            : $statusKesejahteraanVal;
+        $desilEnum = $kk->status_kesejahteraan instanceof StatusKesejahteraan
+            ? $kk->status_kesejahteraan
+            : StatusKesejahteraan::tryFrom((string) $kk->status_kesejahteraan);
 
         return [
             'penduduk_id' => $penduduk->id,
             'nomor_kk' => $kk->nomor_kk,
             'kepala_keluarga' => $kepalaKeluarga?->nama_lengkap,
             'dusun' => $kk->dusun,
-            'status_kesejahteraan' => $statusKesejahteraanVal,
-            'status_kesejahteraan_label' => $statusKesejahteraanLabel,
+            'status_kesejahteraan' => $desilEnum?->value ?? StatusKesejahteraan::NonPrioritas->value,
+            'status_kesejahteraan_label' => $desilEnum?->label() ?? 'Mampu / Non-Prioritas',
             'jumlah_anggota_kk' => $kk->penduduk->count(),
             'total_bantuan_aktif' => $totalAktif,
             'total_riwayat_bantuan' => count($riwayat),

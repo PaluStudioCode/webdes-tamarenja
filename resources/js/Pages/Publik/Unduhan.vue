@@ -1,9 +1,10 @@
 <script setup>
 import { ref } from 'vue';
 import { Head, router } from '@inertiajs/vue3';
-import { Download, FileText } from 'lucide-vue-next';
+import { Download, FileText, Loader2 } from 'lucide-vue-next';
 import EmptyState from '@/Components/EmptyState.vue';
 import PublicLayout from '@/Layouts/PublicLayout.vue';
+import { useFileDownload } from '@/Composables/useFileDownload';
 
 const props = defineProps({
     dokumen: {
@@ -24,8 +25,21 @@ const props = defineProps({
     },
 });
 
+const { downloadFile, isDownloading } = useFileDownload();
 const selectedKategori = ref(props.filters?.kategori || '');
 const selectedTahun = ref(props.filters?.tahun || '');
+
+function handleDownloadPpid(doc) {
+    const url = doc.download_url || `/unduhan/${doc.id}/file`;
+    const safeTitle = String(doc.judul_dokumen || `dokumen-${doc.id}`).replace(
+        /[^A-Za-z0-9_-]/g,
+        '_',
+    );
+    downloadFile(url, {
+        key: `ppid-${doc.id}`,
+        fallbackFilename: `${safeTitle}.pdf`,
+    });
+}
 
 function applyFilters() {
     router.get(
@@ -155,14 +169,31 @@ function applyFilters() {
                     </div>
 
                     <div>
-                        <a
-                            :href="doc.download_url || `/unduhan/${doc.id}/file`"
+                        <button
+                            type="button"
+                            :disabled="isDownloading(`ppid-${doc.id}`)"
+                            :aria-busy="
+                                isDownloading(`ppid-${doc.id}`) || undefined
+                            "
                             :data-testid="`publik-download-ppid-${doc.id}`"
-                            class="inline-flex min-h-[40px] items-center gap-2 rounded-md bg-blue-700 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-blue-800"
+                            :data-download-url="
+                                doc.download_url || `/unduhan/${doc.id}/file`
+                            "
+                            class="inline-flex min-h-[40px] items-center gap-2 rounded-md bg-blue-700 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-blue-800 disabled:cursor-wait disabled:opacity-60"
+                            @click="handleDownloadPpid(doc)"
                         >
-                            <Download class="h-4 w-4" />
-                            <span>Unduh PDF</span>
-                        </a>
+                            <Loader2
+                                v-if="isDownloading(`ppid-${doc.id}`)"
+                                data-testid="button-spinner"
+                                class="h-4 w-4 animate-spin"
+                            />
+                            <Download v-else class="h-4 w-4" />
+                            <span>{{
+                                isDownloading(`ppid-${doc.id}`)
+                                    ? 'Mengunduh...'
+                                    : 'Unduh PDF'
+                            }}</span>
+                        </button>
                     </div>
                 </div>
             </div>

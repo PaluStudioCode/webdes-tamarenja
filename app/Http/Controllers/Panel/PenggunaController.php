@@ -2,9 +2,10 @@
 
 namespace App\Http\Controllers\Panel;
 
-use App\Enums\UserRole;
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Services\RbacService;
+use App\Support\PermissionCatalog;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -18,28 +19,41 @@ use Inertia\Response;
 
 class PenggunaController extends Controller
 {
+    public function __construct(
+        private readonly RbacService $rbacService,
+    ) {}
+
     /**
-     * Tampilkan daftar akun pengguna internal (/panel/pengaturan/pengguna).
+     * Tampilkan halaman Pengaturan Pengguna (Sub-tab: Daftar Pengguna & Peran & Hak Akses).
      */
     public function index(Request $request): Response
     {
         Gate::authorize('manage-village-settings');
 
+        $this->rbacService->ensureSeeded();
+
+        $activeTab = in_array($request->query('tab'), ['pengguna', 'peran'], true)
+            ? (string) $request->query('tab')
+            : 'pengguna';
+
         $search = trim((string) $request->query('search', ''));
         $roleFilter = trim((string) $request->query('role', ''));
 
+        $roleOptions = $this->rbacService->roleOptions();
+        $validRoleNames = array_column($roleOptions, 'value');
+
         $users = User::query()
+            ->with('roles.permissions')
             ->when($search !== '', function ($query) use ($search) {
                 $query->where(function ($sub) use ($search) {
                     $sub->where('name', 'like', "%{$search}%")
                         ->orWhere('email', 'like', "%{$search}%");
                 });
             })
-            ->when(in_array($roleFilter, UserRole::values(), true), function ($query) use ($roleFilter) {
-                $query->where('role', $roleFilter);
+            ->when(in_array($roleFilter, $validRoleNames, true), function ($query) use ($roleFilter) {
+                $query->whereHas('roles', fn ($q) => $q->where('name', $roleFilter));
             })
             ->orderByDesc('is_active')
-            ->orderBy('role')
             ->orderBy('name')
             ->paginate(15)
             ->withQueryString()
@@ -47,25 +61,26 @@ class PenggunaController extends Controller
                 'id' => $u->id,
                 'name' => $u->name,
                 'email' => $u->email,
-                'role' => $u->role instanceof UserRole ? $u->role->value : (string) $u->role,
-                'role_label' => $u->role instanceof UserRole ? $u->role->label() : (string) $u->role,
+                'role' => $u->roleName(),
+                'role_label' => $u->roleLabel(),
+                'has_manage_settings' => $u->canManageSettings(),
                 'is_active' => (bool) $u->is_active,
                 'last_login_at' => $u->last_login_at?->toIso8601String(),
                 'created_at' => $u->created_at?->toIso8601String(),
             ]);
 
-        $activeAdminCount = User::query()
-            ->where('role', UserRole::Sekdes)
-            ->where('is_active', true)
-            ->count();
+        $activeAdminCount = $this->rbacService->countActiveAdminUsers();
 
         return Inertia::render('Pengaturan/Pengguna', [
+            'activeTab' => $activeTab,
             'users' => $users,
             'filters' => [
                 'search' => $search,
                 'role' => $roleFilter,
             ],
-            'roleOptions' => UserRole::options(),
+            'roleOptions' => $roleOptions,
+            'roles' => $this->rbacService->rolesWithMetadata(),
+            'permissionGroups' => $this->rbacService->permissionGroups(),
             'activeAdminCount' => $activeAdminCount,
             'activeOperatorCount' => $activeAdminCount,
         ]);
@@ -78,10 +93,16 @@ class PenggunaController extends Controller
     {
         Gate::authorize('manage-village-settings');
 
+        $this->rbacService->ensureSeeded();
+
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:150'],
             'email' => ['required', 'string', 'lowercase', 'email', 'max:150', Rule::unique(User::class, 'email')],
-            'role' => ['required', Rule::enum(UserRole::class)],
+            'role' => [
+                'required',
+                'string',
+                Rule::exists('roles', 'name')->where('guard_name', PermissionCatalog::GUARD),
+            ],
             'password' => ['required', Password::min(8), 'confirmed'],
             'is_active' => ['sometimes', 'boolean'],
         ], [
@@ -90,18 +111,20 @@ class PenggunaController extends Controller
             'email.email' => 'Format alamat email tidak valid.',
             'email.unique' => 'Alamat email ini sudah terdaftar.',
             'role.required' => 'Peran pengguna wajib dipilih.',
+            'role.exists' => 'Peran pengguna yang dipilih tidak ditemukan.',
             'password.required' => 'Kata sandi awal wajib diisi.',
             'password.min' => 'Kata sandi minimal terdiri dari 8 karakter.',
             'password.confirmed' => 'Konfirmasi kata sandi tidak cocok.',
         ]);
 
-        User::query()->create([
+        $user = User::query()->create([
             'name' => $validated['name'],
             'email' => $validated['email'],
-            'role' => $validated['role'],
             'password' => Hash::make($validated['password']),
             'is_active' => array_key_exists('is_active', $validated) ? (bool) $validated['is_active'] : true,
         ]);
+
+        $user->syncRoles([$validated['role']]);
 
         return back()->with('notification', [
             'type' => 'success',
@@ -116,6 +139,8 @@ class PenggunaController extends Controller
     {
         Gate::authorize('manage-village-settings');
 
+        $this->rbacService->ensureSeeded();
+
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:150'],
             'email' => [
@@ -126,7 +151,11 @@ class PenggunaController extends Controller
                 'max:150',
                 Rule::unique(User::class, 'email')->ignore($pengguna->id),
             ],
-            'role' => ['required', Rule::enum(UserRole::class)],
+            'role' => [
+                'required',
+                'string',
+                Rule::exists('roles', 'name')->where('guard_name', PermissionCatalog::GUARD),
+            ],
             'is_active' => ['required', 'boolean'],
             'password' => ['nullable', Password::min(8), 'confirmed'],
         ], [
@@ -134,15 +163,18 @@ class PenggunaController extends Controller
             'email.required' => 'Alamat email kedinasan wajib diisi.',
             'email.unique' => 'Alamat email ini sudah digunakan oleh akun lain.',
             'role.required' => 'Peran pengguna wajib dipilih.',
+            'role.exists' => 'Peran pengguna yang dipilih tidak ditemukan.',
             'password.min' => 'Kata sandi baru minimal terdiri dari 8 karakter.',
             'password.confirmed' => 'Konfirmasi kata sandi baru tidak cocok.',
         ]);
 
         $authUser = $request->user();
-        $nextRole = UserRole::from($validated['role']);
+        $nextRoleName = (string) $validated['role'];
         $nextActive = (bool) $validated['is_active'];
+        $nextRoleIsAdmin = $this->rbacService->roleHasManageSettings($nextRoleName);
+        $wasActiveAdmin = $pengguna->is_active && $pengguna->canManageSettings();
 
-        // Proteksi anti self-lockout: dilarang menonaktifkan atau menurunkan role akun sendiri
+        // Proteksi anti self-lockout: dilarang menonaktifkan atau mencabut akses admin akun sendiri
         if ((int) $authUser->id === (int) $pengguna->id) {
             if (! $nextActive) {
                 throw ValidationException::withMessages([
@@ -150,24 +182,21 @@ class PenggunaController extends Controller
                 ]);
             }
 
-            if ($pengguna->isSekdes() && $nextRole !== UserRole::Sekdes) {
+            if ($pengguna->canManageSettings() && ! $nextRoleIsAdmin) {
                 throw ValidationException::withMessages([
-                    'role' => 'Anda tidak dapat mengubah peran akun Sekretaris Desa (Admin) Anda sendiri.',
+                    'role' => 'Anda tidak dapat menurunkan peran akun Anda sendiri hingga kehilangan akses Pengaturan Sistem.',
                 ]);
             }
         }
 
-        // Pastikan selalu tersisa minimal 1 akun Sekretaris Desa (Admin) aktif
-        $wasActiveAdmin = $pengguna->isSekdes() && $pengguna->is_active;
-        $willRemainActiveAdmin = $nextRole === UserRole::Sekdes && $nextActive;
-
+        // Pastikan selalu tersisa minimal 1 akun aktif dengan izin Pengaturan Sistem
+        $willRemainActiveAdmin = $nextRoleIsAdmin && $nextActive;
         if ($wasActiveAdmin && ! $willRemainActiveAdmin) {
             $this->ensureAnotherActiveAdminExists($pengguna);
         }
 
         $pengguna->name = $validated['name'];
         $pengguna->email = $validated['email'];
-        $pengguna->role = $nextRole;
         $pengguna->is_active = $nextActive;
 
         if (! empty($validated['password'])) {
@@ -175,6 +204,7 @@ class PenggunaController extends Controller
         }
 
         $pengguna->save();
+        $pengguna->syncRoles([$nextRoleName]);
 
         return back()->with('notification', [
             'type' => 'success',
@@ -199,11 +229,11 @@ class PenggunaController extends Controller
             ]);
         }
 
-        if ($pengguna->isSekdes() && $pengguna->is_active && ! $nextActive) {
+        if ($pengguna->canManageSettings() && $pengguna->is_active && ! $nextActive) {
             if (! $this->hasOtherActiveAdmin($pengguna)) {
                 return back()->with('notification', [
                     'type' => 'error',
-                    'message' => 'Sistem wajib menyisakan minimal 1 akun Sekretaris Desa (Admin) yang aktif.',
+                    'message' => 'Sistem wajib menyisakan minimal 1 akun aktif yang memiliki izin Pengaturan Sistem.',
                 ]);
             }
         }
@@ -219,7 +249,7 @@ class PenggunaController extends Controller
     }
 
     /**
-     * Hapus akun pengguna internal dengan proteksi anti self-lockout & minimal 1 Sekretaris Desa aktif.
+     * Hapus akun pengguna internal dengan proteksi anti self-lockout & minimal 1 admin aktif.
      */
     public function destroy(Request $request, User $pengguna): RedirectResponse
     {
@@ -234,15 +264,16 @@ class PenggunaController extends Controller
             ]);
         }
 
-        if ($pengguna->isSekdes() && $pengguna->is_active && ! $this->hasOtherActiveAdmin($pengguna)) {
+        if ($pengguna->canManageSettings() && $pengguna->is_active && ! $this->hasOtherActiveAdmin($pengguna)) {
             return back()->with('notification', [
                 'type' => 'error',
-                'message' => 'Tidak dapat menghapus satu-satunya akun Sekretaris Desa (Admin) yang masih aktif.',
+                'message' => 'Tidak dapat menghapus satu-satunya akun aktif yang memiliki izin Pengaturan Sistem.',
             ]);
         }
 
         try {
             $nama = $pengguna->name;
+            $pengguna->syncRoles([]);
             $pengguna->delete();
 
             return back()->with('notification', [
@@ -259,18 +290,14 @@ class PenggunaController extends Controller
 
     private function hasOtherActiveAdmin(User $target): bool
     {
-        return User::query()
-            ->where('role', UserRole::Sekdes)
-            ->where('is_active', true)
-            ->where('id', '!=', $target->id)
-            ->exists();
+        return $this->rbacService->countActiveAdminUsers($target->id) > 0;
     }
 
     private function ensureAnotherActiveAdminExists(User $target): void
     {
         if (! $this->hasOtherActiveAdmin($target)) {
             throw ValidationException::withMessages([
-                'role' => 'Sistem wajib menyisakan minimal 1 akun Sekretaris Desa (Admin) yang aktif.',
+                'role' => 'Sistem wajib menyisakan minimal 1 akun aktif yang memiliki izin Pengaturan Sistem.',
             ]);
         }
     }

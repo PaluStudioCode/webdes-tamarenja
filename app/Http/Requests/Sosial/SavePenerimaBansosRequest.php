@@ -4,8 +4,6 @@ namespace App\Http\Requests\Sosial;
 
 use App\Enums\JenisBansos;
 use App\Enums\StatusKependudukan;
-use App\Enums\StatusKesejahteraan;
-use App\Enums\StatusPesertaBansos;
 use App\Models\Penduduk;
 use App\Models\PenerimaBansos;
 use App\Services\BansosService;
@@ -56,7 +54,6 @@ class SavePenerimaBansosRequest extends FormRequest
             'bentuk_nominal' => ['required', 'string', 'max:150'],
             'tahun_anggaran' => ['required', 'integer', 'between:2020,2100', Rule::exists('tahun_anggaran', 'tahun')],
             'tahap_penyaluran' => ['required', 'string', 'max:50'],
-            'status_kepesertaan' => ['nullable', Rule::enum(StatusPesertaBansos::class)],
             'keterangan' => ['nullable', 'string', 'max:255'],
         ];
     }
@@ -111,7 +108,6 @@ class SavePenerimaBansosRequest extends FormRequest
                     return;
                 }
 
-                $requestedStatus = (string) ($this->input('status_kepesertaan') ?: StatusPesertaBansos::Aktif->value);
                 $tahunAnggaran = (int) $this->input('tahun_anggaran');
                 $tahapPenyaluran = trim((string) $this->input('tahap_penyaluran'));
                 $isPerKk = $enumJenis ? $enumJenis->isPerKk() : true;
@@ -129,7 +125,7 @@ class SavePenerimaBansosRequest extends FormRequest
 
                 foreach ($pendudukIds as $pendudukId) {
                     /** @var Penduduk|null $penduduk */
-                    $penduduk = Penduduk::query()->find($pendudukId);
+                    $penduduk = Penduduk::query()->with('kartuKeluarga')->find($pendudukId);
 
                     if (! $penduduk) {
                         $validator->errors()->add('penduduk_id', 'Data penduduk tidak ditemukan.');
@@ -141,10 +137,7 @@ class SavePenerimaBansosRequest extends FormRequest
                         ? $penduduk->status_kependudukan->value
                         : (string) $penduduk->status_kependudukan;
 
-                    if (
-                        ($this->isMethod('post') || $requestedStatus === StatusPesertaBansos::Aktif->value) &&
-                        $statusKependudukan !== StatusKependudukan::Aktif->value
-                    ) {
+                    if ($statusKependudukan !== StatusKependudukan::Aktif->value) {
                         $validator->errors()->add(
                             'penduduk_id',
                             "Warga atas nama {$penduduk->nama_lengkap} berstatus Meninggal Dunia atau Pindah Keluar sehingga tidak dapat didaftarkan sebagai penerima bantuan sosial aktif."
@@ -154,9 +147,7 @@ class SavePenerimaBansosRequest extends FormRequest
                     }
 
                     // Validasi wajib Desil 1-5 saat menambah penerima baru
-                    $statusKesejahteraan = $penduduk->status_kesejahteraan instanceof StatusKesejahteraan
-                        ? $penduduk->status_kesejahteraan->value
-                        : (string) $penduduk->status_kesejahteraan;
+                    $statusKesejahteraan = $penduduk->status_kesejahteraan->value;
 
                     if ($this->isMethod('post') && ! in_array($statusKesejahteraan, $prioritasDesils, true)) {
                         $validator->errors()->add(
@@ -189,7 +180,7 @@ class SavePenerimaBansosRequest extends FormRequest
                     }
 
                     // Cek larangan bantuan ganda dalam 1 KK khusus kategori Bantuan Sosial Per KK
-                    if ($isPerKk && $requestedStatus === StatusPesertaBansos::Aktif->value && $penduduk->kartu_keluarga_id) {
+                    if ($isPerKk && $penduduk->kartu_keluarga_id) {
                         if (isset($seenKkInBatch[$penduduk->kartu_keluarga_id])) {
                             $namaSebelumnya = $seenKkInBatch[$penduduk->kartu_keluarga_id];
                             $validator->errors()->add(
@@ -204,11 +195,11 @@ class SavePenerimaBansosRequest extends FormRequest
                         $duplicateQuery = PenerimaBansos::query()
                             ->whereHas('penduduk', function ($q) use ($penduduk) {
                                 $q->where('kartu_keluarga_id', $penduduk->kartu_keluarga_id)
-                                    ->where('id', '!=', $penduduk->id);
+                                    ->where('id', '!=', $penduduk->id)
+                                    ->where('status_kependudukan', StatusKependudukan::Aktif->value);
                             })
                             ->where('jenis_bantuan', $jenisBantuan)
-                            ->where('tahun_anggaran', $tahunAnggaran)
-                            ->where('status_kepesertaan', StatusPesertaBansos::Aktif->value);
+                            ->where('tahun_anggaran', $tahunAnggaran);
 
                         if ($currentId) {
                             $duplicateQuery->where('id', '!=', $currentId);

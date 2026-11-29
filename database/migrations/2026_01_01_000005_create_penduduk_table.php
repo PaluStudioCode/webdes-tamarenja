@@ -30,7 +30,6 @@ return new class extends Migration
             $table->string('pekerjaan', 100)->nullable();
             $table->string('status_perkawinan', 30);
             $table->string('hubungan_keluarga', 30);
-            $table->string('status_kesejahteraan', 30)->default('non_prioritas');
             $table->string('jenis_bpjs', 50)->nullable();
             $table->string('status_kependudukan', 30)->default('aktif');
             $table->date('tanggal_mutasi')->nullable();
@@ -41,7 +40,7 @@ return new class extends Migration
             $table->index('nama_lengkap');
             $table->index('tanggal_lahir');
             $table->index(['nik', 'tanggal_lahir']);
-            $table->index(['status_kependudukan', 'status_kesejahteraan']);
+            $table->index('status_kependudukan');
         });
     }
 

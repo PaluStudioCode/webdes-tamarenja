@@ -5,7 +5,6 @@ namespace App\Services;
 use App\Enums\JenisSurat;
 use App\Enums\StatusKependudukan;
 use App\Enums\StatusKesejahteraan;
-use App\Enums\StatusPesertaBansos;
 use App\Enums\StatusSuratKeluar;
 use App\Models\KartuKeluarga;
 use App\Models\Penduduk;
@@ -65,15 +64,10 @@ class KependudukanService
                     'tanaman' => $data['tanaman'] ?? $existing->tanaman,
                 ]);
 
-                $existing->penduduk()->withTrashed()->update([
-                    'status_kesejahteraan' => $statusKesejahteraan,
-                ]);
-
                 if (! empty($data['anggota']) && is_array($data['anggota'])) {
                     foreach ($data['anggota'] as $memberData) {
                         $this->storeOrRestorePenduduk(array_merge($memberData, [
                             'kartu_keluarga_id' => $existing->id,
-                            'status_kesejahteraan' => $statusKesejahteraan,
                             'status_kependudukan' => $memberData['status_kependudukan'] ?? StatusKependudukan::Aktif->value,
                         ]));
                     }
@@ -110,7 +104,6 @@ class KependudukanService
                 foreach ($data['anggota'] as $memberData) {
                     $this->storeOrRestorePenduduk(array_merge($memberData, [
                         'kartu_keluarga_id' => $kk->id,
-                        'status_kesejahteraan' => $statusKesejahteraan,
                         'status_kependudukan' => $memberData['status_kependudukan'] ?? StatusKependudukan::Aktif->value,
                     ]));
                 }
@@ -164,11 +157,6 @@ class KependudukanService
                 'tanaman' => array_key_exists('tanaman', $data) ? $data['tanaman'] : $kk->tanaman,
             ]);
 
-            // Sinkronkan status_kesejahteraan ke seluruh anggota keluarga pada KK ini (1 KK = 1 Status Kesejahteraan)
-            $kk->penduduk()->withTrashed()->update([
-                'status_kesejahteraan' => $statusKesejahteraan,
-            ]);
-
             return $kk->fresh();
         });
     }
@@ -192,23 +180,14 @@ class KependudukanService
                     : (string) $data['status_kependudukan'])
                 : StatusKependudukan::Aktif->value;
 
-            $kk = KartuKeluarga::query()->find($data['kartu_keluarga_id']);
             if (isset($data['status_kesejahteraan']) && $data['status_kesejahteraan'] !== '') {
                 $statusKesejahteraan = $data['status_kesejahteraan'] instanceof StatusKesejahteraan
                     ? $data['status_kesejahteraan']->value
                     : (string) $data['status_kesejahteraan'];
 
-                // Sinkronkan KK & seluruh anggotanya agar tetap 1 KK = 1 Status Kesejahteraan
-                if ($kk !== null) {
-                    $kk->update(['status_kesejahteraan' => $statusKesejahteraan]);
-                    $kk->penduduk()->withTrashed()->update(['status_kesejahteraan' => $statusKesejahteraan]);
-                }
-            } elseif ($kk !== null && $kk->status_kesejahteraan !== null) {
-                $statusKesejahteraan = $kk->status_kesejahteraan instanceof StatusKesejahteraan
-                    ? $kk->status_kesejahteraan->value
-                    : (string) $kk->status_kesejahteraan;
-            } else {
-                $statusKesejahteraan = StatusKesejahteraan::NonPrioritas->value;
+                KartuKeluarga::query()
+                    ->whereKey($data['kartu_keluarga_id'])
+                    ->update(['status_kesejahteraan' => $statusKesejahteraan]);
             }
 
             $payload = [
@@ -227,7 +206,6 @@ class KependudukanService
                 'pekerjaan' => $data['pekerjaan'] ?? null,
                 'status_perkawinan' => $data['status_perkawinan'],
                 'hubungan_keluarga' => $data['hubungan_keluarga'],
-                'status_kesejahteraan' => $statusKesejahteraan,
                 'jenis_bpjs' => $data['jenis_bpjs'] ?? null,
                 'status_kependudukan' => $statusKependudukan,
                 'tanggal_mutasi' => $statusKependudukan === StatusKependudukan::Aktif->value
@@ -297,21 +275,6 @@ class KependudukanService
             }
 
             $targetKkId = $data['kartu_keluarga_id'] ?? $penduduk->kartu_keluarga_id;
-            $targetKk = KartuKeluarga::query()->find($targetKkId);
-
-            if ($targetKk !== null && $targetKk->status_kesejahteraan !== null) {
-                $statusKesejahteraan = $targetKk->status_kesejahteraan instanceof StatusKesejahteraan
-                    ? $targetKk->status_kesejahteraan->value
-                    : (string) $targetKk->status_kesejahteraan;
-            } else {
-                $statusKesejahteraan = isset($data['status_kesejahteraan'])
-                    ? ($data['status_kesejahteraan'] instanceof StatusKesejahteraan
-                        ? $data['status_kesejahteraan']->value
-                        : (string) $data['status_kesejahteraan'])
-                    : ($penduduk->status_kesejahteraan instanceof StatusKesejahteraan
-                        ? $penduduk->status_kesejahteraan->value
-                        : (string) $penduduk->status_kesejahteraan);
-            }
 
             $updatePayload = [
                 'kartu_keluarga_id' => $targetKkId,
@@ -331,7 +294,6 @@ class KependudukanService
                 'pekerjaan' => array_key_exists('pekerjaan', $data) ? $data['pekerjaan'] : $penduduk->pekerjaan,
                 'status_perkawinan' => $data['status_perkawinan'] ?? $penduduk->status_perkawinan,
                 'hubungan_keluarga' => $data['hubungan_keluarga'] ?? $penduduk->hubungan_keluarga,
-                'status_kesejahteraan' => $statusKesejahteraan,
                 'jenis_bpjs' => array_key_exists('jenis_bpjs', $data) ? $data['jenis_bpjs'] : $penduduk->jenis_bpjs,
             ];
 
@@ -446,22 +408,7 @@ class KependudukanService
             }
         }
 
-        // 3. Efek samping terhadap PenerimaBansos berstatus Aktif
-        if ($newStatus === StatusKependudukan::PindahKeluar) {
-            $penduduk->penerimaBansos()
-                ->where('status_kepesertaan', StatusPesertaBansos::Aktif)
-                ->update([
-                    'status_kepesertaan' => StatusPesertaBansos::Pindah->value,
-                ]);
-        } elseif ($newStatus === StatusKependudukan::MeninggalDunia) {
-            $penduduk->penerimaBansos()
-                ->where('status_kepesertaan', StatusPesertaBansos::Aktif)
-                ->update([
-                    'status_kepesertaan' => StatusPesertaBansos::MeninggalDunia->value,
-                ]);
-        }
-
-        // 4. Perbarui status_kependudukan, tanggal_mutasi, dan catatan_mutasi pada penduduk
+        // 3. Perbarui status_kependudukan, tanggal_mutasi, dan catatan_mutasi pada penduduk
         $penduduk->update([
             'status_kependudukan' => $newStatus->value,
             'tanggal_mutasi' => $tanggalMutasi ?: now()->toDateString(),

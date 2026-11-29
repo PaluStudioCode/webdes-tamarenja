@@ -33,7 +33,6 @@ class PendudukFactory extends Factory
             'pekerjaan' => fake()->randomElement(['Petani/Pekebun', 'Nelayan', 'Wiraswasta', 'Mengurus Rumah Tangga', 'Pelajar/Mahasiswa', 'PNS']),
             'status_perkawinan' => fake()->randomElement(['belum_kawin', 'kawin', 'cerai_hidup', 'cerai_mati']),
             'hubungan_keluarga' => fake()->randomElement(['kepala_keluarga', 'istri', 'anak', 'lainnya']),
-            'status_kesejahteraan' => StatusKesejahteraan::NonPrioritas,
             'jenis_bpjs' => fake()->randomElement(['Pemerintah', 'Mandiri', 'Tidak Ada']),
             'status_kependudukan' => StatusKependudukan::Aktif,
             'tanggal_mutasi' => null,
@@ -70,37 +69,27 @@ class PendudukFactory extends Factory
 
     public function desil1(): static
     {
-        return $this->state(fn () => [
-            'status_kesejahteraan' => StatusKesejahteraan::DtsenDesil1,
-        ]);
+        return $this->withStatusKesejahteraan(StatusKesejahteraan::DtsenDesil1);
     }
 
     public function desil2(): static
     {
-        return $this->state(fn () => [
-            'status_kesejahteraan' => StatusKesejahteraan::DtsenDesil2,
-        ]);
+        return $this->withStatusKesejahteraan(StatusKesejahteraan::DtsenDesil2);
     }
 
     public function desil3(): static
     {
-        return $this->state(fn () => [
-            'status_kesejahteraan' => StatusKesejahteraan::DtsenDesil3,
-        ]);
+        return $this->withStatusKesejahteraan(StatusKesejahteraan::DtsenDesil3);
     }
 
     public function desil4(): static
     {
-        return $this->state(fn () => [
-            'status_kesejahteraan' => StatusKesejahteraan::DtsenDesil4,
-        ]);
+        return $this->withStatusKesejahteraan(StatusKesejahteraan::DtsenDesil4);
     }
 
     public function desil5(): static
     {
-        return $this->state(fn () => [
-            'status_kesejahteraan' => StatusKesejahteraan::DtsenDesil5,
-        ]);
+        return $this->withStatusKesejahteraan(StatusKesejahteraan::DtsenDesil5);
     }
 
     public function desil34(): static
@@ -110,9 +99,29 @@ class PendudukFactory extends Factory
 
     public function nonPrioritas(): static
     {
-        return $this->state(fn () => [
-            'status_kesejahteraan' => StatusKesejahteraan::NonPrioritas,
-        ]);
+        return $this->withStatusKesejahteraan(StatusKesejahteraan::NonPrioritas);
+    }
+
+    private function withStatusKesejahteraan(StatusKesejahteraan $status): static
+    {
+        return $this
+            ->state(function (array $attributes) use ($status): array {
+                if (($attributes['kartu_keluarga_id'] ?? null) instanceof Factory) {
+                    return [
+                        'kartu_keluarga_id' => KartuKeluarga::factory()->state([
+                            'status_kesejahteraan' => $status,
+                        ]),
+                    ];
+                }
+
+                return [];
+            })
+            ->afterCreating(function (Penduduk $penduduk) use ($status): void {
+                $penduduk->kartuKeluarga()->update([
+                    'status_kesejahteraan' => $status,
+                ]);
+                $penduduk->unsetRelation('kartuKeluarga');
+            });
     }
 
     public function kepalaKeluarga(): static

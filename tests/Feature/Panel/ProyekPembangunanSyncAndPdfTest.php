@@ -4,7 +4,6 @@ namespace Tests\Feature\Panel;
 
 use App\Enums\StatusProyek;
 use App\Enums\SumberDanaProyek;
-use App\Enums\UserRole;
 use App\Models\Apbdes;
 use App\Models\ProfilDesa;
 use App\Models\ProyekPembangunan;
@@ -43,13 +42,11 @@ class ProyekPembangunanSyncAndPdfTest extends TestCase
             'tahun_anggaran_aktif' => 2026,
         ]);
 
-        $this->operator = User::factory()->create([
-            'role' => UserRole::KaurKeuangan,
+        $this->operator = User::factory()->kaurKeuangan()->create([
             'is_active' => true,
         ]);
 
-        $this->kepalaDesa = User::factory()->create([
-            'role' => UserRole::KepalaDesa,
+        $this->kepalaDesa = User::factory()->kepalaDesa()->create([
             'is_active' => true,
         ]);
     }

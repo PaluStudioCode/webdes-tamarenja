@@ -16,12 +16,14 @@ import {
     FileText,
     Hammer,
     HeartHandshake,
+    Loader2,
     Printer,
     Users,
     Wallet,
 } from 'lucide-vue-next';
 import StatCard from '@/Components/StatCard.vue';
 import StatusBadge from '@/Components/StatusBadge.vue';
+import { useFileDownload } from '@/Composables/useFileDownload';
 import { usePermissions } from '@/Composables/usePermissions';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import {
@@ -99,6 +101,7 @@ const canViewApbdes = computed(() => can('view_apbdes'));
 const canViewPembangunan = computed(() => can('view_pembangunan'));
 const canViewPersuratan = computed(() => can('view_persuratan'));
 const canViewBansos = computed(() => can('view_bansos'));
+const canPrintReports = computed(() => can('print_reports'));
 const showBansosStatCard = computed(
     () => canViewBansos.value && !canViewApbdes.value && !canViewPembangunan.value,
 );
@@ -127,22 +130,6 @@ const tahunAnggaran = computed(() =>
             new Date().getFullYear(),
     ),
 );
-
-const periodeTahunLabel = computed(() => {
-    const detail = page.props?.filter_tahun_detail;
-    if (detail && Number(detail.tahun) === tahunAnggaran.value && detail.periode_label) {
-        return detail.periode_label;
-    }
-    return `1 Jan – 31 Des ${tahunAnggaran.value}`;
-});
-
-const periodeTahunLengkap = computed(() => {
-    const detail = page.props?.filter_tahun_detail;
-    if (detail && Number(detail.tahun) === tahunAnggaran.value && detail.periode_lengkap) {
-        return detail.periode_lengkap;
-    }
-    return `1 Januari ${tahunAnggaran.value} s/d 31 Desember ${tahunAnggaran.value}`;
-});
 
 const antreanSuratCount = computed(() =>
     Number(props.persuratan?.antrean_menunggu_count || 0),
@@ -248,13 +235,20 @@ const chartOptions = computed(() => ({
     },
 }));
 
+const { downloadFile, isDownloading } = useFileDownload();
+
 const pdfShortcuts = computed(() => {
+    if (!canPrintReports.value) {
+        return [];
+    }
+
     const all = [
         {
             key: 'apbdes',
             label: 'Laporan Realisasi APBDes',
             format: 'F4 Portrait',
             href: `/panel/apbdes/cetak-pdf?tahun=${tahunAnggaran.value}&jenis_dokumen=${props.apbdes?.jenis_dokumen || 'murni'}`,
+            fallbackFilename: `Laporan_Realisasi_APBDes_TA_${tahunAnggaran.value}.pdf`,
             visible: canViewApbdes.value,
         },
         {
@@ -262,6 +256,7 @@ const pdfShortcuts = computed(() => {
             label: 'Rekap Proyek Pembangunan',
             format: 'F4 Landscape',
             href: `/panel/pembangunan/cetak-pdf?tahun=${tahunAnggaran.value}`,
+            fallbackFilename: `Rekapitulasi_Proyek_Pembangunan_TA_${tahunAnggaran.value}.pdf`,
             visible: canViewPembangunan.value,
         },
         {
@@ -269,6 +264,7 @@ const pdfShortcuts = computed(() => {
             label: 'Buku Agenda Surat Keluar',
             format: 'F4 Landscape',
             href: `/panel/persuratan/surat-keluar/cetak-agenda?tahun=${tahunAnggaran.value}`,
+            fallbackFilename: `Buku_Agenda_Surat_Keluar_TA_${tahunAnggaran.value}.pdf`,
             visible: canViewPersuratan.value,
         },
         {
@@ -276,19 +272,24 @@ const pdfShortcuts = computed(() => {
             label: 'Buku Agenda Surat Masuk',
             format: 'F4 Landscape',
             href: `/panel/persuratan/surat-masuk/cetak-agenda?tahun=${tahunAnggaran.value}`,
+            fallbackFilename: `Buku_Agenda_Surat_Masuk_TA_${tahunAnggaran.value}.pdf`,
             visible: canViewPersuratan.value,
-        },
-        {
-            key: 'bansos',
-            label: 'Daftar Hadir & Tanda Terima Bansos',
-            format: 'F4 Landscape',
-            href: `/panel/sosial/bansos/cetak-pdf?tahun=${tahunAnggaran.value}`,
-            visible: canViewBansos.value,
         },
     ];
 
     return all.filter((item) => item.visible);
 });
+
+function handleDownloadPdfShortcut(item) {
+    if (!item?.href) {
+        return;
+    }
+
+    downloadFile(item.href, {
+        key: `pdf-shortcut-${item.key}`,
+        fallbackFilename: item.fallbackFilename,
+    });
+}
 
 const daftarProyekList = computed(() =>
     Array.isArray(props.pembangunan?.daftar_proyek)
@@ -305,22 +306,13 @@ const topProjects = computed(() => daftarProyekList.value.slice(0, 5));
 
         <div class="space-y-6">
             <!-- Header Ringkas Dashboard -->
-            <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center justify-between gap-2">
                 <h1
                     data-testid="dashboard-title"
                     class="text-xl font-semibold tracking-tight text-slate-900 sm:text-2xl"
                 >
                     Dashboard
                 </h1>
-                <span
-                    data-testid="dashboard-year-badge"
-                    :title="`Periode berlaku: ${periodeTahunLengkap}`"
-                    class="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold tabular-nums text-slate-700"
-                >
-                    <span>TA {{ tahunAnggaran }}</span>
-                    <span class="text-slate-300">&bull;</span>
-                    <span class="font-medium text-slate-500">{{ periodeTahunLabel }}</span>
-                </span>
             </div>
 
             <!-- Baris 1: Kartu Ringkasan Statistik Utama (Adaptif Sesuai Hak Akses Role) -->
@@ -382,13 +374,13 @@ const topProjects = computed(() => daftarProyekList.value.slice(0, 5));
             <!-- Baris 2: Grafik Serapan 5 Bidang APBDes (8 Kolom) & Cetak Laporan PDF F4 (4 Kolom / Penuh) -->
             <div
                 v-if="canViewApbdes || pdfShortcuts.length > 0"
-                class="grid grid-cols-1 items-stretch gap-6 lg:grid-cols-12"
+                class="grid grid-cols-1 items-start gap-6 lg:grid-cols-12"
             >
                 <!-- Kolom Kiri: Grafik Serapan 5 Bidang APBDes -->
                 <section
                     v-if="canViewApbdes"
                     data-testid="dashboard-apbdes-section"
-                    class="flex flex-col justify-between rounded-lg border border-slate-200 bg-white p-5 shadow-xs sm:p-6 lg:col-span-8"
+                    class="rounded-lg border border-slate-200 bg-white p-5 shadow-xs sm:p-6 lg:col-span-8"
                 >
                     <div class="flex flex-wrap items-start justify-between gap-3">
                         <div>
@@ -426,7 +418,7 @@ const topProjects = computed(() => daftarProyekList.value.slice(0, 5));
                         </div>
                     </div>
 
-                    <div class="mt-4 flex-1">
+                    <div class="mt-4">
                         <div
                             v-if="loadingChart"
                             data-testid="apbdes-chart-skeleton"
@@ -464,7 +456,7 @@ const topProjects = computed(() => daftarProyekList.value.slice(0, 5));
                     v-if="pdfShortcuts.length > 0"
                     data-testid="pdf-shortcuts-card"
                     :class="[
-                        'flex flex-col justify-between rounded-lg border border-slate-200 bg-white p-5 shadow-xs sm:p-6',
+                        'rounded-lg border border-slate-200 bg-white p-5 shadow-xs sm:p-6',
                         canViewApbdes ? 'lg:col-span-4' : 'lg:col-span-12',
                     ]"
                 >
@@ -480,26 +472,50 @@ const topProjects = computed(() => daftarProyekList.value.slice(0, 5));
                         </p>
                     </div>
 
-                    <div class="mt-4 flex-1 space-y-2">
-                        <a
+                    <div class="mt-4 space-y-2">
+                        <button
                             v-for="item in pdfShortcuts"
                             :key="item.key"
-                            :href="item.href"
+                            type="button"
+                            :disabled="isDownloading(`pdf-shortcut-${item.key}`)"
+                            :aria-busy="
+                                isDownloading(`pdf-shortcut-${item.key}`) ||
+                                undefined
+                            "
                             :data-testid="`pdf-shortcut-${item.key}`"
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            class="group flex min-h-[46px] items-center justify-between gap-2.5 rounded-md border border-slate-200 bg-slate-50/70 px-3.5 py-2 transition-colors hover:border-blue-300 hover:bg-blue-50/60"
+                            :data-download-url="item.href"
+                            class="group flex min-h-[46px] w-full items-center justify-between gap-2.5 rounded-md border border-slate-200 bg-slate-50/70 px-3.5 py-2 text-left transition-colors hover:border-blue-300 hover:bg-blue-50/60 disabled:cursor-wait disabled:opacity-75"
+                            @click="handleDownloadPdfShortcut(item)"
                         >
                             <div class="min-w-0">
                                 <p class="truncate text-xs font-semibold text-slate-800 group-hover:text-blue-800">
                                     {{ item.label }}
                                 </p>
-                                <p class="text-[11px] text-slate-500">
-                                    {{ item.format }}
+                                <p
+                                    :class="[
+                                        'text-[11px]',
+                                        isDownloading(`pdf-shortcut-${item.key}`)
+                                            ? 'font-medium text-blue-700'
+                                            : 'text-slate-500',
+                                    ]"
+                                >
+                                    {{
+                                        isDownloading(`pdf-shortcut-${item.key}`)
+                                            ? 'Menyiapkan PDF F4...'
+                                            : item.format
+                                    }}
                                 </p>
                             </div>
-                            <Printer class="h-4 w-4 shrink-0 text-slate-400 transition-colors group-hover:text-blue-700" />
-                        </a>
+                            <Loader2
+                                v-if="isDownloading(`pdf-shortcut-${item.key}`)"
+                                data-testid="button-spinner"
+                                class="h-4 w-4 shrink-0 animate-spin text-blue-700"
+                            />
+                            <Printer
+                                v-else
+                                class="h-4 w-4 shrink-0 text-slate-400 transition-colors group-hover:text-blue-700"
+                            />
+                        </button>
                     </div>
                 </section>
             </div>

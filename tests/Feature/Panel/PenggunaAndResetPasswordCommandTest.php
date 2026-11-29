@@ -2,7 +2,6 @@
 
 namespace Tests\Feature\Panel;
 
-use App\Enums\UserRole;
 use App\Models\User;
 use Database\Seeders\EssentialDesaSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -98,10 +97,9 @@ class PenggunaAndResetPasswordCommandTest extends TestCase
 
     public function test_anti_self_lockout_prevents_self_deactivation_self_demotion_and_deleting_last_sekdes(): void
     {
-        $sekdesUtama = User::factory()->create([
+        $sekdesUtama = User::factory()->sekdes()->create([
             'name' => 'Sekretaris Desa Utama',
             'email' => 'sekdes1@desa.id',
-            'role' => UserRole::Sekdes,
             'is_active' => true,
         ]);
 
@@ -145,9 +143,8 @@ class PenggunaAndResetPasswordCommandTest extends TestCase
 
     public function test_desa_reset_password_cli_command_resets_password_and_reactivates_user(): void
     {
-        $sekdes = User::factory()->inactive()->create([
+        $sekdes = User::factory()->sekdes()->inactive()->create([
             'email' => 'darurat@tamarenja.desa.id',
-            'role' => UserRole::Sekdes,
         ]);
 
         // Gagal jika email tidak terdaftar

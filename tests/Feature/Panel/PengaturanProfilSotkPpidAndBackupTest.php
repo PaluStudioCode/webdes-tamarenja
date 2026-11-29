@@ -6,6 +6,7 @@ use App\Models\DokumenPpid;
 use App\Models\PerangkatDesa;
 use App\Models\ProfilDesa;
 use App\Models\User;
+use App\Services\PdfService;
 use Database\Seeders\EssentialDesaSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -34,8 +35,10 @@ class PengaturanProfilSotkPpidAndBackupTest extends TestCase
     {
         Storage::fake('public');
 
-        // Unggah pertama menggunakan .jpg
+        // Unggah pertama menggunakan .jpg (logo desa + logo kabupaten + gambar latar Hero Beranda)
         $jpgLogo = UploadedFile::fake()->image('logo-awal.jpg', 240, 240);
+        $jpgLogoKabupaten = UploadedFile::fake()->image('logo-kab-awal.jpg', 240, 280);
+        $heroAwal = UploadedFile::fake()->image('hero-awal.jpg', 1800, 1000);
 
         $response = $this->actingAs($this->operator)->put('/panel/pengaturan/profil-desa', [
             'nama_desa' => 'Tamarenja Maju',
@@ -88,6 +91,8 @@ class PengaturanProfilSotkPpidAndBackupTest extends TestCase
             ],
             'tahun_anggaran_aktif' => 2027,
             'logo_desa' => $jpgLogo,
+            'logo_kabupaten' => $jpgLogoKabupaten,
+            'hero_background' => $heroAwal,
         ]);
 
         $response->assertRedirect();
@@ -113,13 +118,34 @@ class PengaturanProfilSotkPpidAndBackupTest extends TestCase
         ]);
 
         $firstLogoPath = $profil->logo_desa_path;
+        $firstLogoKabupatenPath = $profil->logo_kabupaten_path;
+        $firstHeroPath = $profil->hero_background_path;
 
         $this->assertNotNull($firstLogoPath);
         $this->assertStringEndsWith('.png', $firstLogoPath);
         Storage::disk('public')->assertExists($firstLogoPath);
 
-        // Unggah kedua menggunakan .webp -> wajib dikonversi ke .png dan menghapus berkas lama
+        $this->assertNotNull($firstLogoKabupatenPath);
+        $this->assertStringEndsWith('.png', $firstLogoKabupatenPath);
+        Storage::disk('public')->assertExists($firstLogoKabupatenPath);
+
+        $this->assertNotNull($firstHeroPath);
+        $this->assertStringStartsWith('hero/', $firstHeroPath);
+        $this->assertStringEndsWith('.webp', $firstHeroPath);
+        Storage::disk('public')->assertExists($firstHeroPath);
+
+        // Pastikan Beranda Publik menerima hero_background_url kustom
+        $this->get('/')
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->component('Publik/Beranda')
+                ->where('profil.hero_background_url', Storage::disk('public')->url($firstHeroPath))
+            );
+
+        // Unggah kedua menggunakan .webp (logo desa + logo kabupaten + hero baru) -> wajib menghapus berkas lama masing-masing
         $webpLogo = UploadedFile::fake()->image('logo-baru.webp', 300, 300);
+        $webpLogoKabupaten = UploadedFile::fake()->image('logo-kab-baru.webp', 300, 350);
+        $heroBaru = UploadedFile::fake()->image('hero-baru.png', 1600, 900);
 
         $this->actingAs($this->operator)->put('/panel/pengaturan/profil-desa', [
             'nama_desa' => 'Tamarenja',
@@ -133,6 +159,8 @@ class PengaturanProfilSotkPpidAndBackupTest extends TestCase
             'nama_sekdes' => 'Andi Saputra, S.AP.',
             'tahun_anggaran_aktif' => 2026,
             'logo_desa' => $webpLogo,
+            'logo_kabupaten' => $webpLogoKabupaten,
+            'hero_background' => $heroBaru,
         ])->assertRedirect();
 
         $profil->refresh();
@@ -141,6 +169,73 @@ class PengaturanProfilSotkPpidAndBackupTest extends TestCase
 
         Storage::disk('public')->assertMissing($firstLogoPath);
         Storage::disk('public')->assertExists((string) $profil->logo_desa_path);
+
+        $this->assertNotSame($firstLogoKabupatenPath, $profil->logo_kabupaten_path);
+        $this->assertStringEndsWith('.png', (string) $profil->logo_kabupaten_path);
+
+        Storage::disk('public')->assertMissing($firstLogoKabupatenPath);
+        Storage::disk('public')->assertExists((string) $profil->logo_kabupaten_path);
+
+        $secondHeroPath = (string) $profil->hero_background_path;
+        $this->assertNotSame($firstHeroPath, $secondHeroPath);
+        $this->assertStringEndsWith('.webp', $secondHeroPath);
+        Storage::disk('public')->assertMissing($firstHeroPath);
+        Storage::disk('public')->assertExists($secondHeroPath);
+
+        // Reset gambar latar Hero ke gambar bawaan desa -> berkas kustom dihapus & path menjadi null
+        $this->actingAs($this->operator)->put('/panel/pengaturan/profil-desa', [
+            'nama_desa' => 'Tamarenja',
+            'kode_desa_surat' => 'DS-TMR',
+            'kecamatan' => 'Sindue Tobata',
+            'kabupaten' => 'Donggala',
+            'provinsi' => 'Sulawesi Tengah',
+            'daftar_dusun' => ['Dusun I', 'Dusun II'],
+            'alamat_kantor' => 'Jl. Trans Sulawesi No. 10, Desa Tamarenja',
+            'nama_kepala_desa' => 'H. Moh. Ridwan, S.Sos.',
+            'nama_sekdes' => 'Andi Saputra, S.AP.',
+            'tahun_anggaran_aktif' => 2026,
+            'hapus_hero_background' => true,
+        ])->assertRedirect();
+
+        $profil->refresh();
+        $this->assertNull($profil->hero_background_path);
+        Storage::disk('public')->assertMissing($secondHeroPath);
+    }
+
+    public function test_pdf_kop_surat_resolves_and_renders_logo_kabupaten_left_and_logo_garuda_right(): void
+    {
+        $profil = ProfilDesa::singleton();
+        $this->assertNotNull($profil);
+
+        $logoKabupatenBase64 = PdfService::resolveLogoKabupatenBase64($profil);
+        $logoGarudaBase64 = PdfService::resolveLogoBase64($profil);
+
+        $this->assertNotNull($logoKabupatenBase64);
+        $this->assertStringStartsWith('data:image/png;base64,', $logoKabupatenBase64);
+        $this->assertNotNull($logoGarudaBase64);
+        $this->assertStringStartsWith('data:image/png;base64,', $logoGarudaBase64);
+        $this->assertNotSame($logoKabupatenBase64, $logoGarudaBase64);
+
+        $htmlAgenda = view('pdf.agenda-surat-masuk', [
+            'tahun' => 2026,
+            'periodeTahun' => '1 Januari 2026 s/d 31 Desember 2026',
+            'suratMasukList' => collect(),
+            'profilDesa' => $profil,
+            'logoBase64' => $logoGarudaBase64,
+            'logoKabupatenBase64' => $logoKabupatenBase64,
+        ])->render();
+
+        $posLeft = strpos($htmlAgenda, 'alt="Logo Kabupaten"');
+        $posText = strpos($htmlAgenda, 'class="kop-text"');
+        $posRight = strpos($htmlAgenda, 'alt="Logo Garuda"');
+
+        $this->assertNotFalse($posLeft);
+        $this->assertNotFalse($posText);
+        $this->assertNotFalse($posRight);
+        $this->assertLessThan($posText, $posLeft);
+        $this->assertLessThan($posRight, $posText);
+        $this->assertStringContainsString($logoKabupatenBase64, $htmlAgenda);
+        $this->assertStringContainsString($logoGarudaBase64, $htmlAgenda);
     }
 
     public function test_operator_can_crud_perangkat_desa_sotk_with_photo_cleanup(): void

@@ -1,10 +1,11 @@
 <script setup>
 import { computed, ref } from 'vue';
 import { router, usePage } from '@inertiajs/vue3';
-import { FileSpreadsheet } from 'lucide-vue-next';
+import { FileSpreadsheet, Loader2 } from 'lucide-vue-next';
 import BaseButton from '@/Components/BaseButton.vue';
 import BaseModal from '@/Components/BaseModal.vue';
 import FileDropzone from '@/Components/FileDropzone.vue';
+import { useFileDownload } from '@/Composables/useFileDownload';
 
 const props = defineProps({
     show: {
@@ -20,9 +21,17 @@ const props = defineProps({
 const emit = defineEmits(['close']);
 
 const page = usePage();
+const { downloadFile, isDownloading } = useFileDownload();
 const importFile = ref(null);
 const isImporting = ref(false);
 const importErrors = computed(() => page.props?.flash?.import_errors || []);
+
+function handleDownloadTemplate() {
+    downloadFile('/panel/sosial/bansos/template-excel', {
+        key: 'template-bansos',
+        fallbackFilename: 'Template_Import_Bansos.xlsx',
+    });
+}
 
 function submitImportExcel() {
     if (!importFile.value || isImporting.value) {
@@ -72,14 +81,27 @@ function submitImportExcel() {
                     Gunakan format kolom standar (`nik`, `jenis_bantuan`,
                     `bentuk_nominal`, `tahun_anggaran`, `tahap_penyaluran`).
                 </span>
-                <a
-                    href="/panel/sosial/bansos/template-excel"
+                <button
+                    type="button"
+                    :disabled="isDownloading('template-bansos')"
+                    :aria-busy="isDownloading('template-bansos') || undefined"
                     data-testid="link-template-bansos"
-                    class="inline-flex shrink-0 items-center gap-1 font-semibold text-blue-700 hover:underline"
+                    data-download-url="/panel/sosial/bansos/template-excel"
+                    class="inline-flex shrink-0 items-center gap-1 font-semibold text-blue-700 hover:underline disabled:cursor-wait disabled:opacity-60"
+                    @click="handleDownloadTemplate"
                 >
-                    <FileSpreadsheet class="h-3.5 w-3.5" />
-                    <span>Unduh Template</span>
-                </a>
+                    <Loader2
+                        v-if="isDownloading('template-bansos')"
+                        data-testid="button-spinner"
+                        class="h-3.5 w-3.5 animate-spin"
+                    />
+                    <FileSpreadsheet v-else class="h-3.5 w-3.5" />
+                    <span>{{
+                        isDownloading('template-bansos')
+                            ? 'Mengunduh...'
+                            : 'Unduh Template'
+                    }}</span>
+                </button>
             </div>
 
             <FileDropzone

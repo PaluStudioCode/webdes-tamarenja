@@ -20,7 +20,6 @@ class Apbdes extends Model
     protected $fillable = [
         'tahun_anggaran',
         'jenis_dokumen',
-        'is_aktif_publik',
         'is_terkunci',
         'nomor_perdes',
         'tanggal_penetapan',
@@ -32,7 +31,6 @@ class Apbdes extends Model
         return [
             'tahun_anggaran' => 'integer',
             'jenis_dokumen' => JenisDokumenApbdes::class,
-            'is_aktif_publik' => 'boolean',
             'is_terkunci' => 'boolean',
             'tanggal_penetapan' => 'date',
         ];
@@ -55,6 +53,6 @@ class Apbdes extends Model
 
     public function scopeAktif(Builder $query): Builder
     {
-        return $query->where('is_aktif_publik', true);
+        return $query->where('is_terkunci', false);
     }
 }

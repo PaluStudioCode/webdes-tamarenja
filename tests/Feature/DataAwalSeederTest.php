@@ -54,6 +54,7 @@ class DataAwalSeederTest extends TestCase
         $this->assertSame(4, User::count(), '4 akun peran resmi desa harus tetap ada');
         $this->assertSame(1, ProfilDesa::count(), 'Profil desa harus tetap ada');
         Storage::disk('public')->assertExists('logo/logo-desa-tamarenja.png');
+        Storage::disk('public')->assertExists('logo/logo-kabupaten.png');
         Storage::disk('public')->assertExists('sotk/profile.jpeg');
         $this->assertSame(13, PerangkatDesa::count(), 'Perangkat desa (13 SOTK) harus tetap ada');
         foreach (PerangkatDesa::all() as $perangkat) {
@@ -67,7 +68,6 @@ class DataAwalSeederTest extends TestCase
         $apbdes = Apbdes::with('rincian')->firstOrFail();
         $this->assertSame(JenisDokumenApbdes::Murni, $apbdes->jenis_dokumen);
         $this->assertFalse($apbdes->is_terkunci);
-        $this->assertTrue($apbdes->is_aktif_publik);
         $this->assertNull($apbdes->nomor_perdes);
         $this->assertNull($apbdes->tanggal_penetapan);
 

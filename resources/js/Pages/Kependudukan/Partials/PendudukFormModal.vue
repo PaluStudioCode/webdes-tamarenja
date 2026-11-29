@@ -24,10 +24,6 @@ const props = defineProps({
         type: Object,
         default: null,
     },
-    kartuKeluargaOptions: {
-        type: Array,
-        default: () => [],
-    },
 });
 
 const emit = defineEmits(['close']);
@@ -76,8 +72,7 @@ function initializeForm() {
     } else {
         pendudukForm.reset();
         const kkObj = props.targetKk;
-        pendudukForm.kartu_keluarga_id =
-            kkObj?.id || props.kartuKeluargaOptions?.[0]?.id || '';
+        pendudukForm.kartu_keluarga_id = kkObj?.id || '';
         pendudukForm.jenis_kelamin = 'L';
         pendudukForm.agama = 'Islam';
         pendudukForm.suku = '';
@@ -141,6 +136,7 @@ function submitPendudukForm() {
         >
             <div
                 v-if="!editingPenduduk && targetKk"
+                data-testid="target-kk-banner"
                 class="rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-700 sm:col-span-2"
             >
                 Kartu Keluarga Tujuan:
@@ -148,39 +144,6 @@ function submitPendudukForm() {
                     {{ targetKk.nomor_kk }}
                 </span>
                 <span class="text-slate-500">({{ targetKk.dusun }})</span>
-            </div>
-
-            <div v-else class="space-y-1.5 sm:col-span-2">
-                <label
-                    for="select-kk"
-                    class="block text-sm font-medium text-slate-700"
-                >
-                    Kartu Keluarga (KK)
-                    <span class="text-red-600">*</span>
-                </label>
-                <select
-                    id="select-kk"
-                    v-model="pendudukForm.kartu_keluarga_id"
-                    data-testid="select-kk"
-                    class="h-10 w-full rounded-md border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-blue-700 focus:ring-blue-700"
-                >
-                    <option value="">-- Pilih Kartu Keluarga --</option>
-                    <option
-                        v-for="kkOpt in kartuKeluargaOptions"
-                        :key="kkOpt.id"
-                        :value="kkOpt.id"
-                    >
-                        {{
-                            kkOpt.label || `${kkOpt.nomor_kk} (${kkOpt.dusun})`
-                        }}
-                    </option>
-                </select>
-                <p
-                    v-if="pendudukForm.errors.kartu_keluarga_id"
-                    class="text-xs font-medium text-red-600"
-                >
-                    {{ pendudukForm.errors.kartu_keluarga_id }}
-                </p>
             </div>
 
             <div class="space-y-1.5">

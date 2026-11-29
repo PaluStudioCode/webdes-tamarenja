@@ -42,7 +42,7 @@ const sectionMenu = [
     {
         key: 'konten-publik',
         label: 'Konten Beranda',
-        description: 'Sambutan, visi-misi & narasi desa',
+        description: 'Gambar hero, sambutan & visi-misi',
         icon: Globe,
     },
     {
@@ -184,10 +184,18 @@ const formState = ref({
         props.profil?.tahun_anggaran_aktif || new Date().getFullYear(),
     ),
     logo_desa: null,
+    logo_kabupaten: null,
+    hero_background: null,
+    hapus_hero_background: false,
 });
 
 function serializeFormSnapshot(state) {
-    const { logo_desa: _ignoredLogo, ...serializable } = state;
+    const {
+        logo_desa: _ignoredLogo,
+        logo_kabupaten: _ignoredLogoKabupaten,
+        hero_background: _ignoredHero,
+        ...serializable
+    } = state;
     return JSON.stringify(serializable);
 }
 
@@ -195,12 +203,28 @@ const activeSection = ref('identitas');
 const savedSnapshot = ref(serializeFormSnapshot(formState.value));
 const logoPreviewUrl = ref(props.profil?.logo_url || null);
 const logoObjectUrl = ref(null);
+const logoKabupatenPreviewUrl = ref(props.profil?.logo_kabupaten_url || null);
+const logoKabupatenObjectUrl = ref(null);
+const savedHeroUrl = ref(props.profil?.hero_background_url || null);
+const heroObjectUrl = ref(null);
 const formErrors = ref({});
 const isSubmitting = ref(false);
+
+const heroPreviewUrl = computed(() => {
+    if (heroObjectUrl.value) {
+        return heroObjectUrl.value;
+    }
+    if (formState.value.hapus_hero_background) {
+        return '/images/hero-desa.jpg';
+    }
+    return savedHeroUrl.value || '/images/hero-desa.jpg';
+});
 
 const isDirty = computed(
     () =>
         Boolean(formState.value.logo_desa) ||
+        Boolean(formState.value.logo_kabupaten) ||
+        Boolean(formState.value.hero_background) ||
         serializeFormSnapshot(formState.value) !== savedSnapshot.value,
 );
 
@@ -242,6 +266,7 @@ function resolveErrorSection(fieldKey) {
         [
             'kode_desa_surat',
             'logo_desa',
+            'logo_kabupaten',
             'nama_kepala_desa',
             'nip_kepala_desa',
             'nama_sekdes',
@@ -251,6 +276,8 @@ function resolveErrorSection(fieldKey) {
         return 'kop-pejabat';
     }
     if (
+        fieldKey === 'hero_background' ||
+        fieldKey === 'hapus_hero_background' ||
         fieldKey === 'sambutan_kepala_desa' ||
         fieldKey === 'visi' ||
         fieldKey === 'misi' ||
@@ -291,19 +318,94 @@ function revokeLogoObjectUrl() {
     logoObjectUrl.value = null;
 }
 
+function revokeLogoKabupatenObjectUrl() {
+    if (
+        logoKabupatenObjectUrl.value &&
+        typeof URL !== 'undefined' &&
+        URL.revokeObjectURL
+    ) {
+        URL.revokeObjectURL(logoKabupatenObjectUrl.value);
+    }
+    logoKabupatenObjectUrl.value = null;
+}
+
+function revokeHeroObjectUrl() {
+    if (
+        heroObjectUrl.value &&
+        typeof URL !== 'undefined' &&
+        URL.revokeObjectURL
+    ) {
+        URL.revokeObjectURL(heroObjectUrl.value);
+    }
+    heroObjectUrl.value = null;
+}
+
 onUnmounted(() => {
     revokeLogoObjectUrl();
+    revokeLogoKabupatenObjectUrl();
+    revokeHeroObjectUrl();
 });
 
 function handleLogoChange(event) {
     const file = event.target?.files?.[0] || null;
+    if (!file) {
+        return;
+    }
     revokeLogoObjectUrl();
     formState.value.logo_desa = file;
-    if (file && typeof URL !== 'undefined' && URL.createObjectURL) {
+    if (typeof URL !== 'undefined' && URL.createObjectURL) {
         const objectUrl = URL.createObjectURL(file);
         logoObjectUrl.value = objectUrl;
         logoPreviewUrl.value = objectUrl;
     }
+    if (event.target) {
+        event.target.value = '';
+    }
+}
+
+function handleLogoKabupatenChange(event) {
+    const file = event.target?.files?.[0] || null;
+    if (!file) {
+        return;
+    }
+    revokeLogoKabupatenObjectUrl();
+    formState.value.logo_kabupaten = file;
+    if (typeof URL !== 'undefined' && URL.createObjectURL) {
+        const objectUrl = URL.createObjectURL(file);
+        logoKabupatenObjectUrl.value = objectUrl;
+        logoKabupatenPreviewUrl.value = objectUrl;
+    }
+    if (event.target) {
+        event.target.value = '';
+    }
+}
+
+function handleHeroChange(event) {
+    const file = event.target?.files?.[0] || null;
+    if (!file) {
+        return;
+    }
+    revokeHeroObjectUrl();
+    formState.value.hero_background = file;
+    formState.value.hapus_hero_background = false;
+    if (typeof URL !== 'undefined' && URL.createObjectURL) {
+        heroObjectUrl.value = URL.createObjectURL(file);
+    }
+    if (event.target) {
+        event.target.value = '';
+    }
+}
+
+function handleHeroReset() {
+    revokeHeroObjectUrl();
+    formState.value.hero_background = null;
+    if (savedHeroUrl.value) {
+        formState.value.hapus_hero_background = true;
+    }
+}
+
+function handleHeroUndoReset() {
+    formState.value.hapus_hero_background = false;
 }
 
 function submitProfil() {
@@ -353,17 +455,52 @@ function submitProfil() {
             },
         },
         tahun_anggaran_aktif: Number(formState.value.tahun_anggaran_aktif),
+        hapus_hero_background: formState.value.hapus_hero_background ? 1 : 0,
     };
 
     if (formState.value.logo_desa) {
         payload.logo_desa = formState.value.logo_desa;
     }
 
+    if (formState.value.logo_kabupaten) {
+        payload.logo_kabupaten = formState.value.logo_kabupaten;
+    }
+
+    if (formState.value.hero_background) {
+        payload.hero_background = formState.value.hero_background;
+    }
+
     router.post('/panel/pengaturan/profil-desa', payload, {
         forceFormData: true,
         preserveScroll: true,
-        onSuccess: () => {
+        onSuccess: (pageResp) => {
+            revokeLogoObjectUrl();
+            revokeLogoKabupatenObjectUrl();
+            revokeHeroObjectUrl();
             formState.value.logo_desa = null;
+            formState.value.logo_kabupaten = null;
+            formState.value.hero_background = null;
+            formState.value.hapus_hero_background = false;
+            if (
+                pageResp?.props?.profil &&
+                'logo_url' in pageResp.props.profil
+            ) {
+                logoPreviewUrl.value = pageResp.props.profil.logo_url || null;
+            }
+            if (
+                pageResp?.props?.profil &&
+                'logo_kabupaten_url' in pageResp.props.profil
+            ) {
+                logoKabupatenPreviewUrl.value =
+                    pageResp.props.profil.logo_kabupaten_url || null;
+            }
+            if (
+                pageResp?.props?.profil &&
+                'hero_background_url' in pageResp.props.profil
+            ) {
+                savedHeroUrl.value =
+                    pageResp.props.profil.hero_background_url || null;
+            }
             savedSnapshot.value = serializeFormSnapshot(formState.value);
         },
         onError: (errors) => {
@@ -486,12 +623,20 @@ function submitProfil() {
                     :form-state="formState"
                     :form-errors="formErrors"
                     :logo-preview-url="logoPreviewUrl"
+                    :logo-kabupaten-preview-url="logoKabupatenPreviewUrl"
                     @logo-change="handleLogoChange"
+                    @logo-kabupaten-change="handleLogoKabupatenChange"
                 />
 
                 <KontenBerandaSection
                     v-show="activeSection === 'konten-publik'"
                     :form-state="formState"
+                    :form-errors="formErrors"
+                    :hero-preview-url="heroPreviewUrl"
+                    :has-saved-custom-hero="Boolean(savedHeroUrl)"
+                    @hero-change="handleHeroChange"
+                    @hero-reset="handleHeroReset"
+                    @hero-undo-reset="handleHeroUndoReset"
                 />
 
                 <IndikatorDesaSection

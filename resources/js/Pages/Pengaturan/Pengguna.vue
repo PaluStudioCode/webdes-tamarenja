@@ -1,7 +1,7 @@
 <script setup>
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { Head, router, useForm, usePage } from '@inertiajs/vue3';
-import { Pencil, Plus, Power, Trash2 } from 'lucide-vue-next';
+import { Pencil, Plus, Power, Shield, Trash2, Users } from 'lucide-vue-next';
 import BaseButton from '@/Components/BaseButton.vue';
 import BaseModal from '@/Components/BaseModal.vue';
 import ContextualTabs from '@/Components/ContextualTabs.vue';
@@ -12,14 +12,18 @@ import UnifiedFilterBar from '@/Components/UnifiedFilterBar.vue';
 import { useConfirm } from '@/Composables/useConfirm';
 import {
     DEFAULT_ROLE_OPTIONS,
-    resolveRoleBadgeClass,
     resolveRoleLabel,
 } from '@/Composables/usePermissions';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import { formatDateTime } from '@/Utils/formatters';
 import { PENGATURAN_TABS } from '@/Utils/pengaturanTabs';
+import PeranHakAksesTab from './Partials/PeranHakAksesTab.vue';
 
 const props = defineProps({
+    activeTab: {
+        type: String,
+        default: 'pengguna',
+    },
     users: {
         type: [Array, Object],
         default: () => [],
@@ -31,6 +35,14 @@ const props = defineProps({
     roleOptions: {
         type: Array,
         default: () => DEFAULT_ROLE_OPTIONS,
+    },
+    roles: {
+        type: Array,
+        default: () => [],
+    },
+    permissionGroups: {
+        type: Array,
+        default: () => [],
     },
     activeAdminCount: {
         type: Number,
@@ -48,6 +60,42 @@ const confirm = useConfirm();
 const currentUserId = computed(() => Number(page.props?.auth?.user?.id || 0));
 
 const pengaturanTabs = PENGATURAN_TABS;
+
+const currentSubTab = ref(props.activeTab === 'peran' ? 'peran' : 'pengguna');
+const peranTabRef = ref(null);
+
+watch(
+    () => props.activeTab,
+    (nextTab) => {
+        if (nextTab === 'pengguna' || nextTab === 'peran') {
+            currentSubTab.value = nextTab;
+        }
+    },
+);
+
+function switchSubTab(tab) {
+    if (currentSubTab.value === tab) {
+        return;
+    }
+
+    currentSubTab.value = tab;
+
+    router.get(
+        '/panel/pengaturan/pengguna',
+        tab === 'peran'
+            ? { tab: 'peran' }
+            : {
+                  tab: 'pengguna',
+                  search: searchQuery.value || undefined,
+                  role: roleFilter.value || undefined,
+              },
+        { preserveState: true, preserveScroll: true, replace: true },
+    );
+}
+
+function openCreateRoleModal() {
+    peranTabRef.value?.openCreateModal();
+}
 
 const columns = [
     { key: 'name', label: 'Nama & Email' },
@@ -121,13 +169,22 @@ const userForm = useForm({
     password_confirmation: '',
 });
 
+function resolveDefaultNewUserRole() {
+    const options = resolvedRoleOptions.value;
+    if (options.some((opt) => opt.value === 'operator_pelayanan')) {
+        return 'operator_pelayanan';
+    }
+    const nonAdmin = options.find((opt) => !opt.is_super_admin);
+    return nonAdmin?.value || options[0]?.value || '';
+}
+
 function openCreateModal() {
     editingUser.value = null;
     userForm.reset();
     userForm.clearErrors();
     userForm.name = '';
     userForm.email = '';
-    userForm.role = 'operator_pelayanan';
+    userForm.role = resolveDefaultNewUserRole();
     userForm.is_active = true;
     userForm.password = '';
     userForm.password_confirmation = '';
@@ -152,6 +209,10 @@ function closeModal() {
 }
 
 function submitUserForm() {
+    if (userForm.processing) {
+        return;
+    }
+
     if (editingUser.value) {
         userForm.put(`/panel/pengaturan/pengguna/${editingUser.value.id}`, {
             preserveScroll: true,
@@ -170,8 +231,13 @@ function isSelfRow(row) {
 }
 
 function isLastActiveAdminRow(row) {
+    const hasAdminPrivilege =
+        row.has_manage_settings !== undefined
+            ? Boolean(row.has_manage_settings)
+            : row.role === 'sekdes';
+
     return (
-        row.role === 'sekdes' &&
+        hasAdminPrivilege &&
         Boolean(row.is_active) &&
         resolvedActiveAdminCount.value <= 1
     );
@@ -235,10 +301,11 @@ async function handleDeleteUser(row) {
 
         <PageHeader
             title="Pengaturan Sistem"
-            description="Kelola akun perangkat desa internal (Sekretaris Desa, Kaur Keuangan, Operator Pelayanan & Kepala Desa) beserta pemulihan kata sandi."
+            description="Kelola akun perangkat desa internal, peran akses dinamis, matriks hak akses per modul, serta pemulihan kata sandi."
         >
             <template #actions>
                 <BaseButton
+                    v-if="currentSubTab === 'pengguna'"
                     variant="primary"
                     data-testid="add-user-btn"
                     @click="openCreateModal"
@@ -246,39 +313,91 @@ async function handleDeleteUser(row) {
                     <Plus class="h-4 w-4" :stroke-width="2" />
                     <span>Tambah Pengguna</span>
                 </BaseButton>
+                <BaseButton
+                    v-else
+                    variant="primary"
+                    data-testid="add-role-btn"
+                    @click="openCreateRoleModal"
+                >
+                    <Plus class="h-4 w-4" :stroke-width="2" />
+                    <span>Tambah Peran</span>
+                </BaseButton>
             </template>
         </PageHeader>
 
         <ContextualTabs :tabs="pengaturanTabs" />
 
-        <UnifiedFilterBar
-            v-model="searchQuery"
-            search-placeholder="Cari nama atau email perangkat desa..."
-            :filters="filterDefinitions"
-            @search="applyFilters"
-            @update:filter="handleFilterChange"
-            @reset="handleResetFilter"
-        />
-
-        <DataTable
-            :columns="columns"
-            :rows="users"
-            empty-text="Belum ada akun pengguna yang sesuai kriteria pencarian."
+        <!-- Sub-tab Pilihan 3B: Daftar Pengguna | Peran & Hak Akses -->
+        <div
+            class="flex flex-wrap items-center justify-between gap-3"
+            role="tablist"
+            aria-label="Sub-tab Manajemen Pengguna dan Peran"
         >
+            <div
+                class="inline-flex rounded-lg border border-slate-200 bg-slate-100 p-1"
+            >
+                <button
+                    type="button"
+                    role="tab"
+                    data-testid="subtab-pengguna"
+                    :aria-selected="currentSubTab === 'pengguna'"
+                    :class="[
+                        'inline-flex items-center gap-2 rounded-md px-3.5 py-1.5 text-sm font-medium transition-colors',
+                        currentSubTab === 'pengguna'
+                            ? 'bg-white text-slate-900 shadow-xs'
+                            : 'text-slate-600 hover:text-slate-900',
+                    ]"
+                    @click="switchSubTab('pengguna')"
+                >
+                    <Users class="h-4 w-4" :stroke-width="1.75" />
+                    <span>Daftar Pengguna</span>
+                </button>
+
+                <button
+                    type="button"
+                    role="tab"
+                    data-testid="subtab-peran"
+                    :aria-selected="currentSubTab === 'peran'"
+                    :class="[
+                        'inline-flex items-center gap-2 rounded-md px-3.5 py-1.5 text-sm font-medium transition-colors',
+                        currentSubTab === 'peran'
+                            ? 'bg-white text-slate-900 shadow-xs'
+                            : 'text-slate-600 hover:text-slate-900',
+                    ]"
+                    @click="switchSubTab('peran')"
+                >
+                    <Shield class="h-4 w-4" :stroke-width="1.75" />
+                    <span>Peran &amp; Hak Akses</span>
+                    <span
+                        v-if="roles.length > 0"
+                        class="inline-flex min-w-[20px] items-center justify-center rounded-full bg-slate-200/80 px-1.5 py-0.5 text-xs font-semibold tabular-nums text-slate-700"
+                    >
+                        {{ roles.length }}
+                    </span>
+                </button>
+            </div>
+        </div>
+
+        <template v-if="currentSubTab === 'pengguna'">
+            <UnifiedFilterBar
+                v-model="searchQuery"
+                search-placeholder="Cari nama atau email perangkat desa..."
+                :filters="filterDefinitions"
+                @search="applyFilters"
+                @update:filter="handleFilterChange"
+                @reset="handleResetFilter"
+            />
+
+            <DataTable
+                :columns="columns"
+                :rows="users"
+                empty-text="Belum ada akun pengguna yang sesuai kriteria pencarian."
+            >
             <template #cell-name="{ row }">
                 <div>
-                    <div class="flex items-center gap-2">
-                        <span class="font-semibold text-slate-900">
-                            {{ row.name }}
-                        </span>
-                        <span
-                            v-if="isSelfRow(row)"
-                            data-testid="self-account-badge"
-                            class="inline-flex items-center rounded border border-blue-200 bg-blue-50 px-1.5 py-0.5 text-[11px] font-medium text-blue-700"
-                        >
-                            Akun Anda
-                        </span>
-                    </div>
+                    <span class="font-semibold text-slate-900">
+                        {{ row.name }}
+                    </span>
                     <p class="text-xs text-slate-500">
                         {{ row.email }}
                     </p>
@@ -286,12 +405,7 @@ async function handleDeleteUser(row) {
             </template>
 
             <template #cell-role="{ row }">
-                <span
-                    :class="[
-                        'inline-flex items-center rounded-md border px-2 py-0.5 text-xs font-medium',
-                        resolveRoleBadgeClass(row.role),
-                    ]"
-                >
+                <span class="text-sm font-medium text-slate-700">
                     {{ resolveRoleLabel(row.role, row.role_label) }}
                 </span>
             </template>
@@ -369,6 +483,14 @@ async function handleDeleteUser(row) {
                 </div>
             </template>
         </DataTable>
+        </template>
+
+        <PeranHakAksesTab
+            v-else
+            ref="peranTabRef"
+            :roles="roles"
+            :permission-groups="permissionGroups"
+        />
 
         <!-- Modal Tambah / Edit Pengguna & Reset Kata Sandi -->
         <BaseModal
@@ -576,8 +698,7 @@ async function handleDeleteUser(row) {
                     Batal
                 </BaseButton>
                 <BaseButton
-                    type="submit"
-                    form="pengguna-modal-form"
+                    type="button"
                     variant="primary"
                     data-testid="modal-user-submit"
                     :loading="userForm.processing"

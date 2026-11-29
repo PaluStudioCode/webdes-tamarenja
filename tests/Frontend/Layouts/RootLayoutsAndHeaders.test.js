@@ -225,7 +225,7 @@ describe('Sub-Fase 3.2: Tiga Root Layout (PublicLayout, AuthLayout, AppLayout) &
             expect(wrapper.find('[data-testid="sidebar-sublink-kegiatan"]').exists()).toBe(false);
         });
 
-        it('menampilkan dropdown Tahun Anggaran Sesi di rute tahunan dan menyembunyikannya di rute lintas-waktu (kependudukan, pengaturan, akun)', async () => {
+        it('menampilkan dropdown Tahun Anggaran Sesi di 6 rute tahunan dan menyembunyikannya di rute lintas-waktu (kependudukan, antrean surat, kegiatan desa, pengaturan, akun)', async () => {
             const page = usePage();
             page.props.auth.user = { id: 1, name: 'Sekretaris Desa', role: 'sekdes' };
             page.props.filter_tahun = 2026;
@@ -254,6 +254,8 @@ describe('Sub-Fase 3.2: Tiga Root Layout (PublicLayout, AuthLayout, AppLayout) &
             // Di rute lintas-waktu pemilih tahun wajib tersembunyi
             for (const crossTimeUrl of [
                 '/panel/kependudukan',
+                '/panel/persuratan/antrean',
+                '/panel/sosial/kegiatan',
                 '/panel/pengaturan/profil-desa',
                 '/panel/akun',
             ]) {
@@ -262,10 +264,19 @@ describe('Sub-Fase 3.2: Tiga Root Layout (PublicLayout, AuthLayout, AppLayout) &
                 expect(wrapper.find('[data-testid="topbar-year-selector"]').exists()).toBe(false);
             }
 
-            // Kembali ke rute tahunan -> muncul kembali
-            page.url = '/panel/apbdes';
-            await nextTick();
-            expect(wrapper.find('[data-testid="topbar-year-selector"]').exists()).toBe(true);
+            // Kembali ke rute tahunan -> wajib tampil pada 6 rute tahunan
+            for (const yearlyUrl of [
+                '/panel/dashboard',
+                '/panel/pembangunan',
+                '/panel/apbdes',
+                '/panel/persuratan/surat-keluar',
+                '/panel/persuratan/surat-masuk',
+                '/panel/sosial/bansos',
+            ]) {
+                page.url = yearlyUrl;
+                await nextTick();
+                expect(wrapper.find('[data-testid="topbar-year-selector"]').exists()).toBe(true);
+            }
         });
 
         it('menutup slide-over drawer mobile secara otomatis saat navigasi berpindah atau item menu diklik', async () => {

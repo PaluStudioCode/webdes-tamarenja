@@ -95,7 +95,7 @@ class DummyDesaSeederTest extends TestCase
         }
 
         foreach (StatusKesejahteraan::cases() as $desil) {
-            $this->assertGreaterThan(0, Penduduk::where('status_kesejahteraan', $desil)->count());
+            $this->assertGreaterThan(0, KartuKeluarga::where('status_kesejahteraan', $desil)->count());
         }
         $this->assertGreaterThan(0, Penduduk::where('status_kependudukan', StatusKependudukan::MeninggalDunia)->count());
         $this->assertGreaterThan(0, Penduduk::where('status_kependudukan', StatusKependudukan::PindahKeluar)->count());
@@ -121,11 +121,8 @@ class DummyDesaSeederTest extends TestCase
         $apbdesAktifMurni = Apbdes::where('tahun_anggaran', $tahunAktif)->where('jenis_dokumen', JenisDokumenApbdes::Murni)->firstOrFail();
 
         $this->assertTrue($apbdesLaluMurni->is_terkunci);
-        $this->assertFalse($apbdesLaluMurni->is_aktif_publik);
         $this->assertFalse($apbdesLaluPerubahan->is_terkunci);
-        $this->assertTrue($apbdesLaluPerubahan->is_aktif_publik);
         $this->assertFalse($apbdesAktifMurni->is_terkunci);
-        $this->assertTrue($apbdesAktifMurni->is_aktif_publik);
 
         // Cek kecocokan SUM proyek terhadap dokumen APBDes sasaran tiap tahun
         $sumPaguLalu = (int) ProyekPembangunan::tahun($tahunLalu)->sum('pagu_anggaran');
@@ -191,6 +188,8 @@ class DummyDesaSeederTest extends TestCase
         // 5. Verifikasi Keberadaan Seluruh Berkas Placeholder di Public Disk & Private Disk (Anti-404)
         Storage::disk('public')->assertExists($profil->logo_desa_path);
         $this->assertStringStartsWith("\x89PNG\r\n\x1a\n", Storage::disk('public')->get($profil->logo_desa_path));
+        Storage::disk('public')->assertExists($profil->logo_kabupaten_path);
+        $this->assertStringStartsWith("\x89PNG\r\n\x1a\n", Storage::disk('public')->get($profil->logo_kabupaten_path));
 
         foreach (ProyekPembangunan::all() as $proyek) {
             foreach (['foto_0_path', 'foto_50_path', 'foto_100_path'] as $col) {

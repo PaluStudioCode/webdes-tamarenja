@@ -3,7 +3,6 @@ import { useForm } from '@inertiajs/vue3';
 import { ShieldCheck } from 'lucide-vue-next';
 import BaseButton from '@/Components/BaseButton.vue';
 import EmptyState from '@/Components/EmptyState.vue';
-import StatusBadge from '@/Components/StatusBadge.vue';
 
 defineProps({
     hasilBansos: {
@@ -163,10 +162,6 @@ function submitCekBansos() {
                                 • {{ item.bentuk_nominal }}
                             </span>
                         </p>
-                    </div>
-
-                    <div>
-                        <StatusBadge :status="item.status_kepesertaan" />
                     </div>
                 </div>
             </div>

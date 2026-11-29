@@ -1,8 +1,9 @@
 <script setup>
-import { Link } from '@inertiajs/vue3';
+import { computed } from 'vue';
+import { Link, usePage } from '@inertiajs/vue3';
 import { ArrowRight } from 'lucide-vue-next';
 
-defineProps({
+const props = defineProps({
     namaDesa: {
         type: String,
         required: true,
@@ -16,6 +17,15 @@ defineProps({
         required: true,
     },
 });
+
+const page = usePage();
+
+const heroBackgroundSrc = computed(
+    () =>
+        props.profil?.hero_background_url ||
+        page.props?.profil_desa?.hero_background_url ||
+        '/images/hero-desa.jpg',
+);
 </script>
 
 <template>
@@ -27,7 +37,7 @@ defineProps({
     >
         <!-- Gambar Background Panorama Desa -->
         <img
-            src="/images/hero-desa.jpg"
+            :src="heroBackgroundSrc"
             :alt="`Panorama Desa ${namaDesa}`"
             data-testid="beranda-hero-bg-image"
             class="pointer-events-none absolute inset-0 h-full w-full object-cover object-center"

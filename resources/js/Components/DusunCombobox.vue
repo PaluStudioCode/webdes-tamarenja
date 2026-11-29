@@ -45,9 +45,10 @@ const autoId = useId();
 const inputId = computed(() => `dusun-combobox-${autoId}`);
 const rootRef = ref(null);
 const isOpen = ref(false);
+const isTypingFilter = ref(false);
 
 const dusunMasterList = computed(() => {
-    if (Array.isArray(props.options)) {
+    if (Array.isArray(props.options) && props.options.length > 0) {
         return props.options;
     }
 
@@ -56,6 +57,10 @@ const dusunMasterList = computed(() => {
 });
 
 const filteredOptions = computed(() => {
+    if (!isTypingFilter.value) {
+        return dusunMasterList.value;
+    }
+
     const q = String(props.modelValue || '')
         .trim()
         .toLowerCase();
@@ -69,14 +74,28 @@ const filteredOptions = computed(() => {
     return matches.length > 0 ? matches : dusunMasterList.value;
 });
 
+function openDropdown() {
+    if (props.disabled) return;
+    isTypingFilter.value = false;
+    isOpen.value = true;
+}
+
+function toggleDropdown() {
+    if (props.disabled) return;
+    isTypingFilter.value = false;
+    isOpen.value = !isOpen.value;
+}
+
 function handleInput(event) {
     const val = event.target.value;
+    isTypingFilter.value = true;
     isOpen.value = true;
     emit('update:modelValue', val);
     emit('change', val);
 }
 
 function selectDusun(dusun) {
+    isTypingFilter.value = false;
     isOpen.value = false;
     emit('update:modelValue', dusun);
     emit('change', dusun);
@@ -88,6 +107,7 @@ function handleOutsideClick(event) {
         rootRef.value &&
         !rootRef.value.contains(event.target)
     ) {
+        isTypingFilter.value = false;
         isOpen.value = false;
     }
 }
@@ -131,7 +151,8 @@ onUnmounted(() => {
                         ? 'cursor-not-allowed bg-slate-100 text-slate-500'
                         : '',
                 ]"
-                @focus="isOpen = true"
+                @focus="openDropdown"
+                @click="openDropdown"
                 @input="handleInput"
             />
 
@@ -141,7 +162,7 @@ onUnmounted(() => {
                 aria-label="Tampilkan daftar dusun resmi"
                 data-testid="dusun-combobox-toggle"
                 class="absolute top-1/2 right-2 inline-flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded text-slate-400 hover:text-slate-700"
-                @click.stop="isOpen = !isOpen"
+                @click.stop="toggleDropdown"
             >
                 <ChevronDown class="h-4 w-4" :stroke-width="2" />
             </button>

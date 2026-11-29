@@ -3,7 +3,6 @@
 namespace Tests\Feature\Auth;
 
 use App\Enums\StatusSuratKeluar;
-use App\Enums\UserRole;
 use App\Models\ProfilDesa;
 use App\Models\SuratKeluar;
 use App\Models\User;
@@ -35,8 +34,7 @@ class RbacAndSessionYearTest extends TestCase
     {
         $this->seed(EssentialDesaSeeder::class);
 
-        $user = User::factory()->create([
-            'role' => UserRole::Sekdes,
+        $user = User::factory()->sekdes()->create([
             'is_active' => true,
         ]);
 
@@ -255,7 +253,7 @@ class RbacAndSessionYearTest extends TestCase
                 ->component('Panel/Dashboard')
                 ->where('auth.user.name', 'H. Ahmad Darwis')
                 ->where('auth.user.role', 'kepala_desa')
-                ->where('auth.permissions', UserRole::KepalaDesa->permissions())
+                ->where('auth.permissions', $kades->permissionMap())
                 ->where('profil_desa.nama_desa', 'Tamarenja')
                 ->where('antrean_surat_count', 2)
                 ->where('filter_tahun', 2025)
@@ -269,7 +267,7 @@ class RbacAndSessionYearTest extends TestCase
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->where('auth.user.role', 'kaur_keuangan')
-                ->where('auth.permissions', UserRole::KaurKeuangan->permissions())
+                ->where('auth.permissions', $keuangan->permissionMap())
                 ->where('antrean_surat_count', 0)
             );
     }

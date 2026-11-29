@@ -22,8 +22,6 @@ return new class extends Migration
             $table->string('bentuk_nominal', 150);
             $table->unsignedSmallInteger('tahun_anggaran');
             $table->string('tahap_penyaluran', 50);
-            $table->string('kategori_ekonomi', 30)->default('non_prioritas');
-            $table->string('status_kepesertaan', 30)->default('aktif');
             $table->string('keterangan', 255)->nullable();
             $table->foreignId('created_by')
                 ->constrained('users')
@@ -36,8 +34,8 @@ return new class extends Migration
                 'penerima_bansos_unq_komposit'
             );
             $table->index(
-                ['tahun_anggaran', 'jenis_bantuan', 'status_kepesertaan'],
-                'penerima_bansos_tahun_jenis_status_idx'
+                ['tahun_anggaran', 'jenis_bantuan'],
+                'penerima_bansos_tahun_jenis_idx'
             );
             $table->index('kategori_bantuan');
         });

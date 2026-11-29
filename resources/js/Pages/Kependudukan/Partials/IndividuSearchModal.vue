@@ -231,8 +231,7 @@ function handleClose() {
 <template>
     <BaseModal
         :show="show"
-        title="Pencarian Cepat Data Individu"
-        subtitle="Cari warga berdasarkan nama, NIK, atau gunakan opsi filter untuk menampilkan data secara realtime dan melihat Kartu Keluarganya."
+        title="Cari Individu"
         max-width="3xl"
         @close="handleClose"
     >

@@ -3,8 +3,6 @@
 namespace Database\Factories;
 
 use App\Enums\JenisBansos;
-use App\Enums\StatusKesejahteraan;
-use App\Enums\StatusPesertaBansos;
 use App\Models\Penduduk;
 use App\Models\PenerimaBansos;
 use App\Models\User;
@@ -25,17 +23,8 @@ class PenerimaBansosFactory extends Factory
             'bentuk_nominal' => 'Rp 300.000 / Bulan',
             'tahun_anggaran' => (int) date('Y'),
             'tahap_penyaluran' => 'Tahap I',
-            'kategori_ekonomi' => StatusKesejahteraan::DtsenDesil1,
-            'status_kepesertaan' => StatusPesertaBansos::Aktif,
             'keterangan' => null,
             'created_by' => User::factory(),
         ];
-    }
-
-    public function graduasi(): static
-    {
-        return $this->state(fn () => [
-            'status_kepesertaan' => StatusPesertaBansos::Graduasi,
-        ]);
     }
 }

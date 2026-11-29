@@ -1,6 +1,6 @@
 <script setup>
 import { computed, ref, watch } from 'vue';
-import { Head, router, usePage } from '@inertiajs/vue3';
+import { Head, router } from '@inertiajs/vue3';
 import {
     CheckCircle2,
     Download,
@@ -20,6 +20,7 @@ import UnifiedFilterBar from '@/Components/UnifiedFilterBar.vue';
 import DataTable from '@/Components/DataTable.vue';
 import BaseButton from '@/Components/BaseButton.vue';
 import { useConfirm } from '@/Composables/useConfirm';
+import { useFileDownload } from '@/Composables/useFileDownload';
 import { usePermissions } from '@/Composables/usePermissions';
 import {
     DEFAULT_OPSI_JENIS_BANTUAN,
@@ -56,8 +57,6 @@ const props = defineProps({
         type: Object,
         default: () => ({
             total_penerima: 0,
-            total_aktif: 0,
-            total_graduasi: 0,
             total_per_kk: 0,
             total_perorangan: 0,
             total_kelompok: 0,
@@ -77,22 +76,9 @@ const props = defineProps({
         type: Array,
         default: () => DEFAULT_OPSI_JENIS_BANTUAN,
     },
-    opsi_status_kepesertaan: {
-        type: Array,
-        default: () => [
-            { value: 'aktif', label: 'Aktif' },
-            { value: 'graduasi', label: 'Graduasi (Mandiri)' },
-            { value: 'pindah', label: 'Pindah Keluar' },
-            { value: 'meninggal_dunia', label: 'Meninggal Dunia' },
-        ],
-    },
     opsi_tahap: {
         type: Array,
         default: () => STANDARD_TAHAP,
-    },
-    opsi_tahun: {
-        type: Array,
-        default: () => [],
     },
     residents: {
         type: Array,
@@ -100,35 +86,17 @@ const props = defineProps({
     },
 });
 
-const page = usePage();
 const confirm = useConfirm();
+const { downloadFile, isDownloading } = useFileDownload();
 const { can } = usePermissions();
 
 const isOperator = computed(() => can('manage_bansos'));
+const canPrintReports = computed(() => can('print_reports'));
 
 const searchQuery = ref(props.filters?.search || '');
 const selectedKategori = ref(props.filters?.kategori_bantuan || '');
 const selectedJenis = ref(props.filters?.jenis_bantuan || '');
 const selectedTahap = ref(props.filters?.tahap_penyaluran || '');
-const selectedTahun = ref(
-    props.filters?.tahun_anggaran ? String(props.filters.tahun_anggaran) : '',
-);
-
-const opsiTahunList = computed(() => {
-    const yearsFromRows = (props.penerima_bansos || [])
-        .map((r) => Number(r.tahun_anggaran))
-        .filter((y) => !Number.isNaN(y) && y > 0);
-    const baseYears =
-        Array.isArray(props.opsi_tahun) && props.opsi_tahun.length > 0
-            ? props.opsi_tahun.map((y) => Number(y))
-            : Array.isArray(page.props?.available_tahun) &&
-                page.props.available_tahun.length > 0
-              ? page.props.available_tahun.map((y) => Number(y))
-              : [Number(props.tahun_anggaran)];
-    return Array.from(new Set([...baseYears, ...yearsFromRows])).sort(
-        (a, b) => b - a,
-    );
-});
 
 const filteredOpsiJenisFilter = computed(() => {
     if (!selectedKategori.value) {
@@ -159,8 +127,7 @@ const hasActiveFilters = computed(() =>
         searchQuery.value ||
             selectedKategori.value ||
             selectedJenis.value ||
-            selectedTahap.value ||
-            selectedTahun.value,
+            selectedTahap.value,
     ),
 );
 
@@ -169,7 +136,6 @@ function resetFilters() {
     selectedKategori.value = '';
     selectedJenis.value = '';
     selectedTahap.value = '';
-    selectedTahun.value = '';
 }
 
 const filteredPenerima = computed(() => {
@@ -208,12 +174,6 @@ const filteredPenerima = computed(() => {
         ) {
             return false;
         }
-        if (
-            selectedTahun.value &&
-            String(item.tahun_anggaran) !== String(selectedTahun.value)
-        ) {
-            return false;
-        }
         return true;
     });
 });
@@ -229,7 +189,7 @@ const penerimaColumns = [
 
 function buildFilterQueryParams() {
     const params = new URLSearchParams({
-        tahun: String(selectedTahun.value || props.tahun_anggaran),
+        tahun: String(props.tahun_anggaran),
     });
     if (selectedKategori.value) {
         params.set('kategori_bantuan', selectedKategori.value);
@@ -250,6 +210,20 @@ const cetakPdfUrl = computed(
 const exportExcelUrl = computed(
     () => `/panel/sosial/bansos/export-excel?${buildFilterQueryParams()}`,
 );
+
+function handleCetakDaftarHadir() {
+    downloadFile(cetakPdfUrl.value, {
+        key: 'cetak-bansos-f4',
+        fallbackFilename: `Daftar_Hadir_Bansos_TA_${props.tahun_anggaran}.pdf`,
+    });
+}
+
+function handleExportBansosExcel() {
+    downloadFile(exportExcelUrl.value, {
+        key: 'export-bansos-excel',
+        fallbackFilename: `Data_Penerima_Bansos_TA_${props.tahun_anggaran}.xlsx`,
+    });
+}
 
 // Orkestrasi Modal Form & Import
 const showFormModal = ref(false);
@@ -314,31 +288,50 @@ async function handleDeleteBansos(item) {
                 :description="`Pencatatan penerima bantuan sosial keluarga (Per KK), perorangan, dan kelompok masyarakat Tahun Anggaran ${tahun_anggaran}.`"
             >
                 <template #actions>
-                    <a
-                        :href="cetakPdfUrl"
+                    <BaseButton
+                        v-if="canPrintReports"
+                        variant="outline"
+                        :loading="isDownloading('cetak-bansos-f4')"
                         data-testid="btn-cetak-bansos-f4"
-                        class="inline-flex h-10 items-center justify-center rounded-md border border-slate-300 bg-white px-3.5 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50"
+                        :data-download-url="cetakPdfUrl"
+                        @click="handleCetakDaftarHadir"
                     >
-                        <Printer class="mr-1.5 h-4 w-4" />
-                        <span>Cetak Daftar Hadir F4</span>
-                    </a>
+                        <Printer
+                            v-if="!isDownloading('cetak-bansos-f4')"
+                            class="h-4 w-4"
+                        />
+                        <span>{{
+                            isDownloading('cetak-bansos-f4')
+                                ? 'Memproses PDF...'
+                                : 'Cetak Daftar Hadir F4'
+                        }}</span>
+                    </BaseButton>
 
                     <template v-if="isOperator">
-                        <a
-                            :href="exportExcelUrl"
+                        <BaseButton
+                            variant="outline"
+                            :loading="isDownloading('export-bansos-excel')"
                             data-testid="btn-export-bansos"
-                            class="inline-flex h-10 items-center justify-center rounded-md border border-slate-300 bg-white px-3.5 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50"
+                            :data-download-url="exportExcelUrl"
+                            @click="handleExportBansosExcel"
                         >
-                            <Download class="mr-1.5 h-4 w-4" />
-                            <span>Export Excel</span>
-                        </a>
+                            <Download
+                                v-if="!isDownloading('export-bansos-excel')"
+                                class="h-4 w-4"
+                            />
+                            <span>{{
+                                isDownloading('export-bansos-excel')
+                                    ? 'Menyiapkan Excel...'
+                                    : 'Export Excel'
+                            }}</span>
+                        </BaseButton>
 
                         <BaseButton
                             variant="outline"
                             data-testid="btn-open-import-bansos"
                             @click="showImportModal = true"
                         >
-                            <Upload class="mr-1.5 h-4 w-4" />
+                            <Upload class="h-4 w-4" />
                             <span>Import Excel</span>
                         </BaseButton>
 
@@ -347,7 +340,7 @@ async function handleDeleteBansos(item) {
                             data-testid="btn-tambah-bansos"
                             @click="openCreateModal()"
                         >
-                            <Plus class="mr-1.5 h-4 w-4" />
+                            <Plus class="h-4 w-4" />
                             <span>Tambah Penerima</span>
                         </BaseButton>
                     </template>
@@ -439,22 +432,6 @@ async function handleDeleteBansos(item) {
                             :value="thp"
                         >
                             {{ thp }}
-                        </option>
-                    </select>
-
-                    <select
-                        v-model="selectedTahun"
-                        aria-label="Filter Tahun Anggaran"
-                        data-testid="filter-tahun-bansos"
-                        class="h-10 rounded-md border border-slate-300 bg-white px-3 text-sm text-slate-700"
-                    >
-                        <option value="">Semua Tahun Anggaran</option>
-                        <option
-                            v-for="thn in opsiTahunList"
-                            :key="thn"
-                            :value="String(thn)"
-                        >
-                            TA {{ thn }}
                         </option>
                     </select>
                 </template>

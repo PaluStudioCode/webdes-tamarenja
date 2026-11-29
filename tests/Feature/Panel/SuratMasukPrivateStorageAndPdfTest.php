@@ -2,7 +2,6 @@
 
 namespace Tests\Feature\Panel;
 
-use App\Enums\UserRole;
 use App\Models\ProfilDesa;
 use App\Models\SuratMasuk;
 use App\Models\User;
@@ -40,13 +39,11 @@ class SuratMasukPrivateStorageAndPdfTest extends TestCase
             'tahun_anggaran_aktif' => 2026,
         ]);
 
-        $this->operator = User::factory()->create([
-            'role' => UserRole::OperatorPelayanan,
+        $this->operator = User::factory()->operatorPelayanan()->create([
             'is_active' => true,
         ]);
 
-        $this->kepalaDesa = User::factory()->create([
-            'role' => UserRole::KepalaDesa,
+        $this->kepalaDesa = User::factory()->kepalaDesa()->create([
             'is_active' => true,
         ]);
     }

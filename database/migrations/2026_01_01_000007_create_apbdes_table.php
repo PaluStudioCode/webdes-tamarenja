@@ -15,7 +15,6 @@ return new class extends Migration
             $table->id();
             $table->unsignedSmallInteger('tahun_anggaran');
             $table->string('jenis_dokumen', 20)->default('murni');
-            $table->boolean('is_aktif_publik')->default(true);
             $table->boolean('is_terkunci')->default(false);
             $table->string('nomor_perdes', 100)->nullable();
             $table->date('tanggal_penetapan')->nullable();

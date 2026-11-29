@@ -6,9 +6,7 @@ use App\Enums\JenisBansos;
 use App\Enums\JenisSurat;
 use App\Enums\StatusKependudukan;
 use App\Enums\StatusKesejahteraan;
-use App\Enums\StatusPesertaBansos;
 use App\Enums\StatusSuratKeluar;
-use App\Enums\UserRole;
 use App\Models\KartuKeluarga;
 use App\Models\Penduduk;
 use App\Models\PenerimaBansos;
@@ -52,19 +50,18 @@ class SuratKeluarEngineAndPdfTest extends TestCase
             'tahun_anggaran_aktif' => 2026,
         ]);
 
-        $this->operator = User::factory()->create([
-            'role' => UserRole::OperatorPelayanan,
+        $this->operator = User::factory()->operatorPelayanan()->create([
             'is_active' => true,
         ]);
 
-        $this->kepalaDesa = User::factory()->create([
-            'role' => UserRole::KepalaDesa,
+        $this->kepalaDesa = User::factory()->kepalaDesa()->create([
             'is_active' => true,
         ]);
 
         $this->kk = KartuKeluarga::factory()->create([
             'nomor_kk' => '7203180101200001',
             'dusun' => 'Dusun I',
+            'status_kesejahteraan' => StatusKesejahteraan::DtsenDesil2,
         ]);
 
         $this->kepalaKeluarga = Penduduk::factory()->create([
@@ -73,7 +70,6 @@ class SuratKeluarEngineAndPdfTest extends TestCase
             'nama_lengkap' => 'Ahmad Syarif',
             'jenis_kelamin' => 'L',
             'hubungan_keluarga' => 'Kepala Keluarga',
-            'status_kesejahteraan' => StatusKesejahteraan::DtsenDesil2,
             'status_kependudukan' => StatusKependudukan::Aktif,
         ]);
 
@@ -83,7 +79,6 @@ class SuratKeluarEngineAndPdfTest extends TestCase
             'nama_lengkap' => 'Fatimah Az-Zahra',
             'jenis_kelamin' => 'P',
             'hubungan_keluarga' => 'Istri',
-            'status_kesejahteraan' => StatusKesejahteraan::DtsenDesil2,
             'status_kependudukan' => StatusKependudukan::Aktif,
         ]);
     }
@@ -230,7 +225,6 @@ class SuratKeluarEngineAndPdfTest extends TestCase
             'bentuk_nominal' => 'Rp 750.000 / Tahap',
             'tahun_anggaran' => 2026,
             'tahap_penyaluran' => 'Tahap I',
-            'status_kepesertaan' => StatusPesertaBansos::Aktif,
             'created_by' => $this->operator->id,
         ]);
 
@@ -310,7 +304,6 @@ class SuratKeluarEngineAndPdfTest extends TestCase
             'jenis_bantuan' => JenisBansos::BltDd,
             'tahun_anggaran' => 2026,
             'tahap_penyaluran' => 'Tahap I',
-            'status_kepesertaan' => StatusPesertaBansos::Aktif,
             'created_by' => $this->operator->id,
         ]);
 
@@ -337,12 +330,11 @@ class SuratKeluarEngineAndPdfTest extends TestCase
             ->assertSessionHasNoErrors()
             ->assertRedirect();
 
-        // Pastikan status penduduk & Bansos otomatis berubah ke meninggal_dunia
+        // Pastikan status penduduk otomatis berubah ke meninggal_dunia dan tidak lagi masuk scope aktif Bansos
         $this->kepalaKeluarga->refresh();
-        $bansosAktif->refresh();
 
         $this->assertSame(StatusKependudukan::MeninggalDunia, $this->kepalaKeluarga->status_kependudukan);
-        $this->assertSame(StatusPesertaBansos::MeninggalDunia, $bansosAktif->status_kepesertaan);
+        $this->assertFalse(PenerimaBansos::query()->aktif()->whereKey($bansosAktif->id)->exists());
 
         // Pastikan duplikasi Surat Kematian Terbit untuk warga yang sama ditolak
         $this->actingAs($this->operator)

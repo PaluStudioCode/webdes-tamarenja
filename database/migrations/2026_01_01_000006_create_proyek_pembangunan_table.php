@@ -29,7 +29,6 @@ return new class extends Migration
             $table->string('foto_0_path', 255)->nullable();
             $table->string('foto_50_path', 255)->nullable();
             $table->string('foto_100_path', 255)->nullable();
-            $table->text('catatan_kendala')->nullable();
             $table->foreignId('created_by')
                 ->constrained('users')
                 ->restrictOnDelete();

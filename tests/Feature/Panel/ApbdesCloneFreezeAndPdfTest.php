@@ -3,7 +3,6 @@
 namespace Tests\Feature\Panel;
 
 use App\Enums\JenisDokumenApbdes;
-use App\Enums\UserRole;
 use App\Models\Apbdes;
 use App\Models\ProfilDesa;
 use App\Models\User;
@@ -24,13 +23,11 @@ class ApbdesCloneFreezeAndPdfTest extends TestCase
     {
         parent::setUp();
 
-        $this->operator = User::factory()->create([
-            'role' => UserRole::KaurKeuangan,
+        $this->operator = User::factory()->kaurKeuangan()->create([
             'is_active' => true,
         ]);
 
-        $this->kades = User::factory()->create([
-            'role' => UserRole::KepalaDesa,
+        $this->kades = User::factory()->kepalaDesa()->create([
             'is_active' => true,
         ]);
 
@@ -85,7 +82,6 @@ class ApbdesCloneFreezeAndPdfTest extends TestCase
             ->firstOrFail();
 
         $this->assertCount(14, $murni->rincian);
-        $this->assertTrue($murni->is_aktif_publik);
         $this->assertFalse($murni->is_terkunci);
 
         $posPades = $murni->rincian()->where('kode_pos', 'pades')->firstOrFail();
@@ -229,13 +225,11 @@ class ApbdesCloneFreezeAndPdfTest extends TestCase
 
         $murniFresh = $murni->fresh();
         $this->assertTrue($murniFresh->is_terkunci);
-        $this->assertFalse($murniFresh->is_aktif_publik);
 
         $perubahan = Apbdes::where('tahun_anggaran', 2026)
             ->where('jenis_dokumen', JenisDokumenApbdes::Perubahan)
             ->firstOrFail();
 
-        $this->assertTrue($perubahan->is_aktif_publik);
         $this->assertFalse($perubahan->is_terkunci);
         $this->assertCount(14, $perubahan->rincian);
 

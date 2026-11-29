@@ -20,7 +20,6 @@ return new class extends Migration
             $table->string('lokasi_dusun', 150);
             $table->text('uraian');
             $table->string('status_publikasi', 20)->default('draft');
-            $table->timestamp('published_at')->nullable();
             $table->foreignId('created_by')
                 ->constrained('users')
                 ->restrictOnDelete();

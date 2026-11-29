@@ -28,7 +28,6 @@ class KegiatanDesaFactory extends Factory
             'lokasi_dusun' => fake()->randomElement(['Balai Desa Tamarenja', 'Dusun I', 'Dusun II', 'Dusun III']),
             'uraian' => fake()->paragraphs(2, true),
             'status_publikasi' => StatusPublikasi::Published,
-            'published_at' => now(),
             'created_by' => User::factory(),
         ];
     }
@@ -37,7 +36,6 @@ class KegiatanDesaFactory extends Factory
     {
         return $this->state(fn () => [
             'status_publikasi' => StatusPublikasi::Draft,
-            'published_at' => null,
         ]);
     }
 
@@ -45,7 +43,6 @@ class KegiatanDesaFactory extends Factory
     {
         return $this->state(fn () => [
             'status_publikasi' => StatusPublikasi::Published,
-            'published_at' => now(),
         ]);
     }
 }

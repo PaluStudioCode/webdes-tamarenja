@@ -24,16 +24,6 @@ function createSampleProps() {
             jumlah_kk_perlu_update_kepala: 1,
         },
         daftar_dusun: ['Dusun I', 'Dusun II', 'Dusun III'],
-        kartu_keluarga_options: [
-            {
-                id: 10,
-                nomor_kk: '7203080101260001',
-                dusun: 'Dusun I',
-                rt: '001',
-                rw: '001',
-                label: '7203080101260001 — Hasanuddin (Dusun I)',
-            },
-        ],
         penduduk: {
             data: [
                 {
@@ -348,7 +338,22 @@ describe('Kependudukan/Index.vue Unified Interface', () => {
             wrapper.find('[data-testid="member-action-menu-hapus-101"]').exists(),
         ).toBe(true);
 
-        // 5. Buka Modal Tambah KK (memuat DusunCombobox & input Daftar Anggota Keluarga dinamis)
+        // Klik aksi Ubah anggota membuka Modal Ubah Biodata Penduduk tanpa input pilihan Kartu Keluarga
+        await wrapper
+            .find('[data-testid="member-action-edit-101"]')
+            .trigger('click');
+        expect(
+            wrapper.find('[data-testid="form-penduduk"]').exists(),
+        ).toBe(true);
+        expect(wrapper.find('[data-testid="select-kk"]').exists()).toBe(false);
+        expect(wrapper.find('[data-testid="target-kk-banner"]').exists()).toBe(
+            false,
+        );
+        expect(
+            wrapper.get('[data-testid="input-nama-lengkap"]').element.value,
+        ).toBe('Hasanuddin');
+
+        // 5. Buka Modal Tambah KK (memuat DusunCombobox yang menampilkan seluruh dusun & input Daftar Anggota Keluarga dinamis)
         await wrapper
             .find('[data-testid="btn-open-create-kk"]')
             .trigger('click');
@@ -356,6 +361,15 @@ describe('Kependudukan/Index.vue Unified Interface', () => {
         expect(
             wrapper.find('[data-testid="dusun-combobox-input"]').exists(),
         ).toBe(true);
+        await wrapper
+            .find('[data-testid="dusun-combobox-toggle"]')
+            .trigger('click');
+        const kkDusunOptionsText = wrapper
+            .get('[data-testid="dusun-combobox-options"]')
+            .text();
+        expect(kkDusunOptionsText).toContain('Dusun I');
+        expect(kkDusunOptionsText).toContain('Dusun II');
+        expect(kkDusunOptionsText).toContain('Dusun III');
         expect(
             wrapper.find('[data-testid="kk-members-repeater"]').exists(),
         ).toBe(true);
@@ -629,6 +643,13 @@ describe('Kependudukan/Index.vue Unified Interface', () => {
         expect(
             wrapper.find('[data-testid="modal-search-individu"]').exists(),
         ).toBe(true);
+        // Heading modal singkat ('Cari Individu') dan tanpa deskripsi subtitle
+        expect(wrapper.get('[role="dialog"] header h2').text()).toBe(
+            'Cari Individu',
+        );
+        expect(
+            wrapper.find('[data-testid="base-modal-subtitle"]').exists(),
+        ).toBe(false);
         expect(
             wrapper.find('[data-testid="search-individu-filters"]').exists(),
         ).toBe(true);

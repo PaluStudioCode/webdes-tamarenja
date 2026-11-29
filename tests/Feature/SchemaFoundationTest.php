@@ -9,13 +9,12 @@ use App\Enums\KategoriKegiatan;
 use App\Enums\KelompokPosApbdes;
 use App\Enums\StatusKependudukan;
 use App\Enums\StatusKesejahteraan;
-use App\Enums\StatusPesertaBansos;
 use App\Enums\StatusProyek;
 use App\Enums\StatusPublikasi;
 use App\Enums\StatusSuratKeluar;
 use App\Enums\SumberDanaProyek;
-use App\Enums\UserRole;
 use App\Models\User;
+use App\Support\PermissionCatalog;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -30,7 +29,7 @@ class SchemaFoundationTest extends TestCase
     {
         $this->assertSame(
             ['sekdes', 'kaur_keuangan', 'operator_pelayanan', 'kepala_desa'],
-            array_column(UserRole::cases(), 'value')
+            array_column(PermissionCatalog::defaultRoles(), 'name')
         );
 
         $this->assertSame(
@@ -113,11 +112,6 @@ class SchemaFoundationTest extends TestCase
         );
 
         $this->assertSame(
-            ['aktif', 'graduasi', 'pindah', 'meninggal_dunia'],
-            array_column(StatusPesertaBansos::cases(), 'value')
-        );
-
-        $this->assertSame(
             ['penyaluran_bansos', 'posyandu_kesehatan', 'gotong_royong', 'musdes', 'pelatihan_bumdes'],
             array_column(KategoriKegiatan::cases(), 'value')
         );
@@ -131,9 +125,21 @@ class SchemaFoundationTest extends TestCase
     public function test_foundation_tables_and_columns_exist_according_to_prd(): void
     {
         $this->assertTrue(Schema::hasColumns('users', [
-            'id', 'name', 'email', 'password', 'role', 'is_active',
+            'id', 'name', 'email', 'password', 'is_active',
             'last_login_at', 'remember_token', 'created_at', 'updated_at',
         ]));
+        $this->assertFalse(Schema::hasColumn('users', 'role'));
+        $this->assertTrue(Schema::hasColumns('roles', [
+            'id', 'name', 'guard_name', 'display_name', 'description',
+            'is_system', 'is_super_admin', 'urutan', 'created_at', 'updated_at',
+        ]));
+        $this->assertTrue(Schema::hasColumns('permissions', [
+            'id', 'name', 'guard_name', 'label', 'group_key', 'group_label',
+            'action_type', 'depends_on', 'urutan', 'created_at', 'updated_at',
+        ]));
+        $this->assertTrue(Schema::hasTable('role_has_permissions'));
+        $this->assertTrue(Schema::hasTable('model_has_roles'));
+        $this->assertTrue(Schema::hasTable('model_has_permissions'));
         $this->assertFalse(Schema::hasColumn('users', 'email_verified_at'));
         $this->assertFalse(Schema::hasTable('password_reset_tokens'));
         $this->assertFalse(Schema::hasTable('jobs'));
@@ -144,6 +150,7 @@ class SchemaFoundationTest extends TestCase
             'id', 'nama_desa', 'kode_desa_surat', 'kecamatan', 'kabupaten',
             'provinsi', 'kode_wilayah', 'daftar_dusun', 'alamat_kantor',
             'jam_pelayanan', 'email_desa', 'no_wa_pelayanan', 'logo_desa_path',
+            'logo_kabupaten_path', 'hero_background_path',
             'nama_kepala_desa', 'nip_kepala_desa',
             'sambutan_kepala_desa', 'nama_sekdes', 'nip_sekdes', 'visi', 'misi',
             'sejarah_singkat', 'potensi_unggulan', 'indikator_desa', 'tahun_anggaran_aktif',
@@ -169,10 +176,11 @@ class SchemaFoundationTest extends TestCase
             'id', 'kartu_keluarga_id', 'nik', 'nama_lengkap', 'tempat_lahir',
             'tanggal_lahir', 'jenis_kelamin', 'agama', 'suku', 'kewarganegaraan',
             'pendidikan', 'peserta_kip_pip', 'kelas_sekolah', 'pekerjaan',
-            'status_perkawinan', 'hubungan_keluarga', 'status_kesejahteraan',
+            'status_perkawinan', 'hubungan_keluarga',
             'jenis_bpjs', 'status_kependudukan', 'tanggal_mutasi', 'catatan_mutasi',
             'created_at', 'updated_at', 'deleted_at',
         ]));
+        $this->assertFalse(Schema::hasColumn('penduduk', 'status_kesejahteraan'));
     }
 
     public function test_user_factory_states_and_casts_work_properly(): void
@@ -182,14 +190,14 @@ class SchemaFoundationTest extends TestCase
         $pelayanan = User::factory()->operatorPelayanan()->create();
         $kades = User::factory()->kepalaDesa()->inactive()->create();
 
-        $this->assertSame(UserRole::Sekdes, $sekdes->role);
+        $this->assertSame('sekdes', $sekdes->roleName());
         $this->assertTrue($sekdes->is_active);
         $this->assertNull($sekdes->last_login_at);
 
-        $this->assertSame(UserRole::KaurKeuangan, $keuangan->role);
-        $this->assertSame(UserRole::OperatorPelayanan, $pelayanan->role);
+        $this->assertSame('kaur_keuangan', $keuangan->roleName());
+        $this->assertSame('operator_pelayanan', $pelayanan->roleName());
 
-        $this->assertSame(UserRole::KepalaDesa, $kades->role);
+        $this->assertSame('kepala_desa', $kades->roleName());
         $this->assertFalse($kades->is_active);
     }
 
@@ -215,7 +223,6 @@ class SchemaFoundationTest extends TestCase
             'agama' => 'Islam',
             'status_perkawinan' => 'kawin',
             'hubungan_keluarga' => 'kepala_keluarga',
-            'status_kesejahteraan' => StatusKesejahteraan::DtsenDesil1->value,
             'status_kependudukan' => StatusKependudukan::Aktif->value,
             'created_at' => now(),
             'updated_at' => now(),
@@ -282,7 +289,7 @@ class SchemaFoundationTest extends TestCase
         $indexColumns = array_map(fn (array $idx) => $idx['columns'], $indexes);
 
         $this->assertContains(['nik', 'tanggal_lahir'], $indexColumns);
-        $this->assertContains(['status_kependudukan', 'status_kesejahteraan'], $indexColumns);
+        $this->assertContains(['status_kependudukan'], $indexColumns);
         $this->assertContains(['nama_lengkap'], $indexColumns);
     }
 

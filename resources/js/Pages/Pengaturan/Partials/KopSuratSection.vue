@@ -14,9 +14,13 @@ defineProps({
         type: String,
         default: null,
     },
+    logoKabupatenPreviewUrl: {
+        type: String,
+        default: null,
+    },
 });
 
-const emit = defineEmits(['logo-change']);
+const emit = defineEmits(['logo-change', 'logo-kabupaten-change']);
 </script>
 
 <template>
@@ -51,9 +55,10 @@ const emit = defineEmits(['logo-change']);
                             class="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded bg-slate-50"
                         >
                             <img
-                                v-if="logoPreviewUrl"
-                                :src="logoPreviewUrl"
-                                alt="Pratinjau Logo Kop Surat"
+                                v-if="logoKabupatenPreviewUrl"
+                                :src="logoKabupatenPreviewUrl"
+                                alt="Pratinjau Logo Kabupaten"
+                                data-testid="kop-preview-logo-kabupaten"
                                 class="h-12 w-12 object-contain"
                             />
                             <Building2
@@ -87,7 +92,21 @@ const emit = defineEmits(['logo-change']);
                                 }}
                             </p>
                         </div>
-                        <div class="hidden w-14 shrink-0 sm:block"></div>
+                        <div
+                            class="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded bg-slate-50"
+                        >
+                            <img
+                                v-if="logoPreviewUrl"
+                                :src="logoPreviewUrl"
+                                alt="Pratinjau Logo Garuda"
+                                data-testid="kop-preview-logo-desa"
+                                class="h-12 w-12 object-contain"
+                            />
+                            <Building2
+                                v-else
+                                class="h-7 w-7 text-slate-400"
+                            />
+                        </div>
                     </div>
                     <div class="mt-3 border-b-2 border-slate-900 pb-0.5">
                         <div class="border-b border-slate-600"></div>
@@ -103,14 +122,65 @@ const emit = defineEmits(['logo-change']);
             </div>
         </div>
 
-        <!-- Sub-blok B: Logo Desa & Kode Nomor Surat -->
+        <!-- Sub-blok B: Logo Kabupaten, Logo Desa & Kode Nomor Surat -->
         <div class="p-6">
             <div class="grid grid-cols-1 gap-5 sm:grid-cols-2">
                 <div>
                     <label
                         class="mb-1.5 block text-sm font-medium text-slate-700"
                     >
-                        Logo Desa / Kabupaten (Kop &amp; Portal)
+                        Logo Kabupaten (Kiri Kop Surat)
+                    </label>
+                    <div class="flex items-center gap-3.5">
+                        <div
+                            class="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-slate-200 bg-slate-50"
+                        >
+                            <img
+                                v-if="logoKabupatenPreviewUrl"
+                                :src="logoKabupatenPreviewUrl"
+                                alt="Logo Kabupaten"
+                                class="h-12 w-12 object-contain"
+                            />
+                            <Building2
+                                v-else
+                                class="h-6 w-6 text-slate-400"
+                            />
+                        </div>
+                        <div class="space-y-1">
+                            <label
+                                class="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                            >
+                                <ImagePlus class="h-4 w-4" />
+                                <span>Pilih Logo Kabupaten</span>
+                                <input
+                                    type="file"
+                                    accept=".jpg,.jpeg,.png,.webp"
+                                    data-testid="input-logo-kabupaten"
+                                    class="hidden"
+                                    @change="
+                                        emit('logo-kabupaten-change', $event)
+                                    "
+                                />
+                            </label>
+                            <p class="text-[11px] text-slate-500">
+                                Maks. 3 MB — otomatis disimpan sebagai
+                                <strong>PNG</strong> untuk sisi kiri Kop PDF F4.
+                            </p>
+                        </div>
+                    </div>
+                    <p
+                        v-if="formErrors.logo_kabupaten"
+                        class="mt-1 text-xs text-red-600"
+                    >
+                        {{ formErrors.logo_kabupaten }}
+                    </p>
+                </div>
+
+                <div>
+                    <label
+                        class="mb-1.5 block text-sm font-medium text-slate-700"
+                    >
+                        Logo Garuda / Desa (Kanan Kop &amp; Portal)
                     </label>
                     <div class="flex items-center gap-3.5">
                         <div
@@ -143,7 +213,8 @@ const emit = defineEmits(['logo-change']);
                             </label>
                             <p class="text-[11px] text-slate-500">
                                 Maks. 3 MB — otomatis disimpan sebagai
-                                <strong>PNG</strong> untuk PDF F4.
+                                <strong>PNG</strong> untuk sisi kanan Kop &amp;
+                                Portal.
                             </p>
                         </div>
                     </div>
@@ -154,7 +225,9 @@ const emit = defineEmits(['logo-change']);
                         {{ formErrors.logo_desa }}
                     </p>
                 </div>
+            </div>
 
+            <div class="mt-5 grid grid-cols-1 gap-5 sm:grid-cols-2">
                 <div>
                     <label
                         for="kode_desa_surat"

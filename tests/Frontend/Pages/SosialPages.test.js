@@ -1,9 +1,16 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { mount, flushPromises } from '@vue/test-utils';
 import { router, usePage } from '@inertiajs/vue3';
+import axios from 'axios';
 import SosialBansos from '@/Pages/Sosial/Bansos.vue';
 import SosialKegiatanIndex from '@/Pages/Sosial/KegiatanIndex.vue';
 import KegiatanModal from '@/Components/KegiatanModal.vue';
+
+vi.mock('axios', () => ({
+    default: {
+        get: vi.fn(),
+    },
+}));
 
 describe('Sub-Fase 8.3: Antarmuka Modul 4 Bansos & Dokumentasi Kegiatan (/panel/sosial/*)', () => {
     beforeEach(() => {
@@ -54,8 +61,6 @@ describe('Sub-Fase 8.3: Antarmuka Modul 4 Bansos & Dokumentasi Kegiatan (/panel/
                 bentuk_nominal: 'Rp 300.000 / Bulan',
                 tahun_anggaran: 2026,
                 tahap_penyaluran: 'Tahap I',
-                status_kepesertaan: 'aktif',
-                status_kepesertaan_label: 'Aktif',
             },
             {
                 id: 12,
@@ -74,8 +79,6 @@ describe('Sub-Fase 8.3: Antarmuka Modul 4 Bansos & Dokumentasi Kegiatan (/panel/
                 bentuk_nominal: 'Bibit / Pupuk / Alsintan',
                 tahun_anggaran: 2026,
                 tahap_penyaluran: 'Tahap I',
-                status_kepesertaan: 'aktif',
-                status_kepesertaan_label: 'Aktif',
             },
         ];
 
@@ -85,7 +88,6 @@ describe('Sub-Fase 8.3: Antarmuka Modul 4 Bansos & Dokumentasi Kegiatan (/panel/
                 penerima_bansos: samplePenerima,
                 ringkasan: {
                     total_penerima: 2,
-                    total_aktif: 2,
                     total_per_kk: 1,
                     total_perorangan: 0,
                     total_kelompok: 1,
@@ -94,8 +96,9 @@ describe('Sub-Fase 8.3: Antarmuka Modul 4 Bansos & Dokumentasi Kegiatan (/panel/
         });
 
         // 1. Cek tombol Cetak Daftar Hadir F4, Export Excel, Import Excel, & Tambah Penerima
-        expect(wrapper.find('[data-testid="btn-cetak-bansos-f4"]').exists()).toBe(true);
-        expect(wrapper.find('[data-testid="btn-cetak-bansos-f4"]').attributes('href')).toContain(
+        const btnCetakBansos = wrapper.get('[data-testid="btn-cetak-bansos-f4"]');
+        expect(btnCetakBansos.element.tagName).toBe('BUTTON');
+        expect(btnCetakBansos.attributes('data-download-url')).toContain(
             '/panel/sosial/bansos/cetak-pdf?tahun=2026',
         );
         expect(wrapper.find('[data-testid="btn-export-bansos"]').exists()).toBe(true);
@@ -109,15 +112,11 @@ describe('Sub-Fase 8.3: Antarmuka Modul 4 Bansos & Dokumentasi Kegiatan (/panel/
         expect(wrapper.text()).toContain('Hasan Basri');
         expect(wrapper.text()).toContain('Kelompok Tani Harapan Makmur');
 
-        // 3. Cek kelengkapan filter tabel (Kategori, Program, Tahap, Tahun Anggaran)
+        // 3. Cek kelengkapan filter tabel (Kategori, Program, Tahap — filter Tahun Anggaran terpusat di Navbar)
         expect(wrapper.find('[data-testid="filter-kategori-bansos"]').exists()).toBe(true);
         expect(wrapper.find('[data-testid="filter-jenis-bansos"]').exists()).toBe(true);
         expect(wrapper.find('[data-testid="filter-tahap-bansos"]').exists()).toBe(true);
-        const filterTahun = wrapper.find('[data-testid="filter-tahun-bansos"]');
-        expect(filterTahun.exists()).toBe(true);
-        expect(filterTahun.text()).toContain('TA 2026');
-        expect(filterTahun.text()).toContain('TA 2025');
-        expect(filterTahun.text()).not.toContain('TA 2027');
+        expect(wrapper.find('[data-testid="filter-tahun-bansos"]').exists()).toBe(false);
         expect(wrapper.find('[data-testid="filter-dusun-bansos"]').exists()).toBe(false);
         expect(wrapper.find('[data-testid="filter-status-bansos"]').exists()).toBe(false);
 
@@ -125,9 +124,30 @@ describe('Sub-Fase 8.3: Antarmuka Modul 4 Bansos & Dokumentasi Kegiatan (/panel/
         await wrapper.find('[data-testid="filter-kategori-bansos"]').setValue('kelompok');
         expect(wrapper.text()).not.toContain('Budi Santoso');
         expect(wrapper.text()).toContain('Hasan Basri');
-        expect(wrapper.find('[data-testid="btn-cetak-bansos-f4"]').attributes('href')).toContain(
+        expect(btnCetakBansos.attributes('data-download-url')).toContain(
             'kategori_bantuan=kelompok',
         );
+
+        // Klik Cetak Daftar Hadir F4 -> tampilkan spinner loading dan panggil axios blob tanpa tab baru
+        let resolveBansosPdf;
+        axios.get.mockImplementationOnce(
+            () =>
+                new Promise((resolve) => {
+                    resolveBansosPdf = resolve;
+                }),
+        );
+        await btnCetakBansos.trigger('click');
+        expect(btnCetakBansos.find('[data-testid="button-spinner"]').exists()).toBe(true);
+        expect(axios.get).toHaveBeenCalledWith(
+            expect.stringContaining('/panel/sosial/bansos/cetak-pdf?tahun=2026&kategori_bantuan=kelompok'),
+            expect.objectContaining({ responseType: 'blob' }),
+        );
+        resolveBansosPdf({
+            data: new Blob(['%PDF-1.4'], { type: 'application/pdf' }),
+            headers: { 'content-type': 'application/pdf' },
+        });
+        await flushPromises();
+        expect(btnCetakBansos.find('[data-testid="button-spinner"]').exists()).toBe(false);
 
         // 4. Buka Modal Tambah Penerima & uji dropdown Kategori Bantuan Sosial & Tahun Anggaran dari master periode
         await wrapper.find('[data-testid="btn-tambah-bansos"]').trigger('click');

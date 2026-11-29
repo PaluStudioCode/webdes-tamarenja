@@ -4,7 +4,6 @@ namespace App\Exports;
 
 use App\Enums\JenisBansos;
 use App\Enums\StatusKesejahteraan;
-use App\Enums\StatusPesertaBansos;
 use App\Models\PenerimaBansos;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
@@ -47,8 +46,7 @@ class BansosExport extends StringValueBinder implements FromCollection, ShouldAu
             'bentuk_nominal',
             'tahun_anggaran',
             'tahap_penyaluran',
-            'kategori_ekonomi',
-            'status_kepesertaan',
+            'status_kesejahteraan',
             'keterangan',
         ];
     }
@@ -61,7 +59,6 @@ class BansosExport extends StringValueBinder implements FromCollection, ShouldAu
         $kategori = trim((string) ($this->filters['kategori_bantuan'] ?? ''));
         $jenis = trim((string) ($this->filters['jenis_bantuan'] ?? ''));
         $tahap = trim((string) ($this->filters['tahap_penyaluran'] ?? ''));
-        $status = trim((string) ($this->filters['status_kepesertaan'] ?? ''));
         $dusun = trim((string) ($this->filters['dusun'] ?? ''));
         $search = trim((string) ($this->filters['search'] ?? ''));
 
@@ -71,7 +68,6 @@ class BansosExport extends StringValueBinder implements FromCollection, ShouldAu
             ->when($kategori !== '', fn (Builder $q) => $q->where('kategori_bantuan', $kategori))
             ->when($jenis !== '', fn (Builder $q) => $q->where('jenis_bantuan', $jenis))
             ->when($tahap !== '', fn (Builder $q) => $q->where('tahap_penyaluran', $tahap))
-            ->when($status !== '', fn (Builder $q) => $q->where('status_kepesertaan', $status))
             ->when($dusun !== '', function (Builder $q) use ($dusun) {
                 $q->whereHas('penduduk.kartuKeluarga', fn (Builder $kkQ) => $kkQ->where('dusun', $dusun));
             })
@@ -110,13 +106,9 @@ class BansosExport extends StringValueBinder implements FromCollection, ShouldAu
             ? $enumJenis->kategori()
             : ($item->kategori_bantuan ?: 'per_kk');
 
-        $ekonomiVal = $item->kategori_ekonomi instanceof StatusKesejahteraan
-            ? $item->kategori_ekonomi->value
-            : (string) $item->kategori_ekonomi;
-
-        $statusVal = $item->status_kepesertaan instanceof StatusPesertaBansos
-            ? $item->status_kepesertaan->value
-            : (string) $item->status_kepesertaan;
+        $ekonomiVal = $kk?->status_kesejahteraan instanceof StatusKesejahteraan
+            ? $kk->status_kesejahteraan->value
+            : (string) ($kk?->status_kesejahteraan ?? '');
 
         return [
             (string) ($kk?->nomor_kk ?? ''),
@@ -131,7 +123,6 @@ class BansosExport extends StringValueBinder implements FromCollection, ShouldAu
             (int) $item->tahun_anggaran,
             (string) $item->tahap_penyaluran,
             $ekonomiVal,
-            $statusVal,
             $item->keterangan,
         ];
     }

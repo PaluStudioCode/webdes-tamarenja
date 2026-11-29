@@ -35,7 +35,6 @@ class SchemaOperationalTest extends TestCase
             'agama' => 'Islam',
             'status_perkawinan' => 'kawin',
             'hubungan_keluarga' => 'kepala_keluarga',
-            'status_kesejahteraan' => 'dtsen_desil_1',
             'status_kependudukan' => 'aktif',
             'created_at' => now(),
             'updated_at' => now(),
@@ -49,15 +48,17 @@ class SchemaOperationalTest extends TestCase
             'pagu_anggaran', 'realisasi_anggaran', 'sumber_dana', 'volume_fisik',
             'waktu_pelaksanaan', 'pelaksana_kegiatan', 'latitude', 'longitude',
             'progres_fisik', 'status_proyek', 'foto_0_path', 'foto_50_path',
-            'foto_100_path', 'catatan_kendala', 'created_by',
+            'foto_100_path', 'created_by',
             'created_at', 'updated_at', 'deleted_at',
         ]));
+        $this->assertFalse(Schema::hasColumn('proyek_pembangunan', 'catatan_kendala'));
 
         $this->assertTrue(Schema::hasColumns('apbdes', [
-            'id', 'tahun_anggaran', 'jenis_dokumen', 'is_aktif_publik',
+            'id', 'tahun_anggaran', 'jenis_dokumen',
             'is_terkunci', 'nomor_perdes', 'tanggal_penetapan', 'created_by',
             'created_at', 'updated_at',
         ]));
+        $this->assertFalse(Schema::hasColumn('apbdes', 'is_aktif_publik'));
         $this->assertFalse(Schema::hasColumn('apbdes', 'deleted_at'));
 
         $this->assertTrue(Schema::hasColumns('apbdes_rincian', [
@@ -87,16 +88,19 @@ class SchemaOperationalTest extends TestCase
 
         $this->assertTrue(Schema::hasColumns('penerima_bansos', [
             'id', 'penduduk_id', 'jenis_bantuan', 'kategori_bantuan', 'nama_kelompok',
-            'bentuk_nominal', 'tahun_anggaran', 'tahap_penyaluran', 'kategori_ekonomi',
-            'status_kepesertaan', 'keterangan', 'created_by',
+            'bentuk_nominal', 'tahun_anggaran', 'tahap_penyaluran',
+            'keterangan', 'created_by',
             'created_at', 'updated_at', 'deleted_at',
         ]));
+        $this->assertFalse(Schema::hasColumn('penerima_bansos', 'kategori_ekonomi'));
+        $this->assertFalse(Schema::hasColumn('penerima_bansos', 'status_kepesertaan'));
 
         $this->assertTrue(Schema::hasColumns('kegiatan_desa', [
             'id', 'judul', 'slug', 'kategori', 'tanggal_kegiatan',
-            'lokasi_dusun', 'uraian', 'status_publikasi', 'published_at',
+            'lokasi_dusun', 'uraian', 'status_publikasi',
             'created_by', 'created_at', 'updated_at', 'deleted_at',
         ]));
+        $this->assertFalse(Schema::hasColumn('kegiatan_desa', 'published_at'));
 
         $this->assertTrue(Schema::hasColumns('kegiatan_desa_foto', [
             'id', 'kegiatan_desa_id', 'foto_path', 'urutan',
@@ -358,8 +362,6 @@ class SchemaOperationalTest extends TestCase
             'bentuk_nominal' => 'Rp 300.000 / Bulan',
             'tahun_anggaran' => 2026,
             'tahap_penyaluran' => 'Tahap I',
-            'kategori_ekonomi' => 'dtsen_desil_1',
-            'status_kepesertaan' => 'aktif',
             'created_by' => $user->id,
         ]);
 
@@ -371,8 +373,6 @@ class SchemaOperationalTest extends TestCase
                 'bentuk_nominal' => 'Rp 300.000 / Bulan',
                 'tahun_anggaran' => 2026,
                 'tahap_penyaluran' => 'Tahap I',
-                'kategori_ekonomi' => 'dtsen_desil_1',
-                'status_kepesertaan' => 'aktif',
                 'created_by' => $user->id,
             ]);
             $this->fail('Expected QueryException for duplicate penerima_bansos composite key.');
@@ -397,7 +397,6 @@ class SchemaOperationalTest extends TestCase
             'lokasi_dusun' => 'Dusun I',
             'uraian' => 'Pelaksanaan gotong royong bersama warga.',
             'status_publikasi' => 'published',
-            'published_at' => now(),
             'created_by' => $user->id,
         ]);
 

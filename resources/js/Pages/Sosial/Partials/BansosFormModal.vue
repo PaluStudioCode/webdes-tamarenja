@@ -52,7 +52,7 @@ const emit = defineEmits(['close']);
 
 const page = usePage();
 const { can } = usePermissions();
-const canManagePengaturan = computed(() => can('manage_pengaturan'));
+const canManagePengaturan = computed(() => can('manage_settings'));
 
 const isEditing = computed(() => Boolean(props.editingItem));
 const isSubmitting = ref(false);
@@ -81,7 +81,6 @@ const form = reactive({
     bentuk_nominal: 'Rp 300.000 / Bulan',
     tahun_anggaran: props.tahunAnggaran,
     tahap_penyaluran: 'Tahap I',
-    status_kepesertaan: 'aktif',
     keterangan: '',
 });
 
@@ -205,7 +204,7 @@ const duplicateBansosInKk = computed(() => {
             if (item.jenis_bantuan !== currentJenis) {
                 return false;
             }
-            return item.status_kepesertaan === 'aktif';
+            return item.is_penduduk_aktif !== false;
         }) || null
     );
 });
@@ -388,7 +387,6 @@ function initializeForm() {
         form.bentuk_nominal = item.bentuk_nominal || '';
         form.tahun_anggaran = item.tahun_anggaran || props.tahunAnggaran;
         form.tahap_penyaluran = item.tahap_penyaluran || 'Tahap I';
-        form.status_kepesertaan = item.status_kepesertaan || 'aktif';
         form.keterangan = item.keterangan || '';
 
         if (STANDARD_TAHAP.includes(item.tahap_penyaluran)) {
@@ -404,7 +402,7 @@ function initializeForm() {
             nik: item.nik,
             nama_lengkap: item.nama_lengkap,
             dusun: item.dusun,
-            status_kesejahteraan: item.kategori_ekonomi,
+            status_kesejahteraan: item.status_kesejahteraan,
         };
         loadKkHistory(item.penduduk_id);
     } else {
@@ -417,7 +415,6 @@ function initializeForm() {
         form.bentuk_nominal = 'Rp 300.000 / Bulan';
         form.tahun_anggaran = props.tahunAnggaran;
         form.tahap_penyaluran = 'Tahap I';
-        form.status_kepesertaan = 'aktif';
         form.keterangan = '';
         selectedTahapOption.value = 'Tahap I';
         customTahapInput.value = '';
@@ -480,7 +477,6 @@ function submitBansosForm() {
         bentuk_nominal: form.bentuk_nominal,
         tahun_anggaran: form.tahun_anggaran,
         tahap_penyaluran: finalTahap,
-        status_kepesertaan: form.status_kepesertaan,
         keterangan: form.keterangan || null,
     };
 

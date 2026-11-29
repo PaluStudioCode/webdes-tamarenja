@@ -5,7 +5,6 @@ namespace App\Imports;
 use App\Enums\JenisSurat;
 use App\Enums\StatusKependudukan;
 use App\Enums\StatusKesejahteraan;
-use App\Enums\StatusPesertaBansos;
 use App\Enums\StatusSuratKeluar;
 use App\Models\KartuKeluarga;
 use App\Models\Penduduk;
@@ -351,7 +350,6 @@ class PendudukImport implements ToCollection, WithHeadingRow
                         'pekerjaan' => $cleaned['pekerjaan'] !== '' ? $cleaned['pekerjaan'] : null,
                         'status_perkawinan' => $cleaned['status_perkawinan'],
                         'hubungan_keluarga' => $cleaned['hubungan_keluarga'],
-                        'status_kesejahteraan' => $kkStatusKesejahteraan,
                         'jenis_bpjs' => $cleaned['jenis_bpjs'] !== '' ? $cleaned['jenis_bpjs'] : ($penduduk?->jenis_bpjs ?? null),
                         'status_kependudukan' => $cleaned['status_kependudukan'],
                         'tanggal_mutasi' => $cleaned['status_kependudukan'] === StatusKependudukan::Aktif->value
@@ -372,22 +370,6 @@ class PendudukImport implements ToCollection, WithHeadingRow
                     } else {
                         $penduduk = Penduduk::create($payload);
                         $this->insertedCount++;
-                    }
-
-                    // Seragamkan seluruh anggota dalam KK yang sama agar konsisten 1 KK = 1 Status Kesejahteraan
-                    $kk->penduduk()->withTrashed()->update([
-                        'status_kesejahteraan' => $kkStatusKesejahteraan,
-                    ]);
-
-                    // Sinkronkan Bansos aktif bila status_kependudukan di-import sebagai non-aktif
-                    if ($cleaned['status_kependudukan'] === StatusKependudukan::PindahKeluar->value) {
-                        $penduduk->penerimaBansos()
-                            ->where('status_kepesertaan', StatusPesertaBansos::Aktif)
-                            ->update(['status_kepesertaan' => StatusPesertaBansos::Pindah->value]);
-                    } elseif ($cleaned['status_kependudukan'] === StatusKependudukan::MeninggalDunia->value) {
-                        $penduduk->penerimaBansos()
-                            ->where('status_kepesertaan', StatusPesertaBansos::Aktif)
-                            ->update(['status_kepesertaan' => StatusPesertaBansos::MeninggalDunia->value]);
                     }
 
                     $this->successCount++;

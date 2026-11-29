@@ -21,7 +21,6 @@ class ApbdesFactory extends Factory
         return [
             'tahun_anggaran' => $tahun,
             'jenis_dokumen' => JenisDokumenApbdes::Murni,
-            'is_aktif_publik' => true,
             'is_terkunci' => false,
             'nomor_perdes' => 'Perdes No. 01 Tahun '.$tahun,
             'tanggal_penetapan' => $tahun.'-01-15',
@@ -33,7 +32,6 @@ class ApbdesFactory extends Factory
     {
         return $this->state(fn (array $attributes) => [
             'jenis_dokumen' => JenisDokumenApbdes::Perubahan,
-            'is_aktif_publik' => true,
             'is_terkunci' => false,
             'nomor_perdes' => 'Perdes No. 05 Tahun '.($attributes['tahun_anggaran'] ?? date('Y')),
         ]);
@@ -42,7 +40,6 @@ class ApbdesFactory extends Factory
     public function terkunci(): static
     {
         return $this->state(fn () => [
-            'is_aktif_publik' => false,
             'is_terkunci' => true,
         ]);
     }

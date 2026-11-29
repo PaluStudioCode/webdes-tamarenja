@@ -22,20 +22,28 @@
         }
         .kop-table td {
             padding-bottom: 6px;
-        }
-        .kop-logo {
-            width: 105px;
-            text-align: left;
             vertical-align: middle;
         }
-        .kop-logo img {
-            width: 92px;
-            height: auto;
+        .kop-logo-left,
+        .kop-logo-right {
+            width: 96px;
+        }
+        .kop-logo-left {
+            text-align: left;
+        }
+        .kop-logo-right {
+            text-align: right;
+        }
+        .kop-logo-left img,
+        .kop-logo-right img {
+            height: 80px;
+            width: auto;
+            max-width: 86px;
         }
         .kop-text {
             text-align: center;
             vertical-align: middle;
-            padding-right: 40px;
+            padding: 0 8px 6px 8px;
         }
         .kop-kab {
             margin: 0;
@@ -135,16 +143,21 @@
     @endphp
     <table class="kop-table">
         <tr>
-            @if(!empty($logoBase64))
-                <td class="kop-logo">
-                    <img src="{{ $logoBase64 }}" alt="Logo Garuda">
-                </td>
-            @endif
+            <td class="kop-logo-left">
+                @if(!empty($logoKabupatenBase64))
+                    <img src="{{ $logoKabupatenBase64 }}" alt="Logo Kabupaten">
+                @endif
+            </td>
             <td class="kop-text">
                 <p class="kop-kab">PEMERINTAH KABUPATEN {{ strtoupper($profilDesa?->kabupaten ?? 'DONGGALA') }}</p>
                 <p class="kop-kec">KECAMATAN {{ strtoupper($profilDesa?->kecamatan ?? 'SINDUE TOBATA') }}</p>
                 <p class="kop-desa">DESA {{ strtoupper($profilDesa?->nama_desa ?? 'TAMARENJA') }}</p>
                 <p class="kop-alamat">{{ $alamatKantor }}</p>
+            </td>
+            <td class="kop-logo-right">
+                @if(!empty($logoBase64))
+                    <img src="{{ $logoBase64 }}" alt="Logo Garuda">
+                @endif
             </td>
         </tr>
     </table>

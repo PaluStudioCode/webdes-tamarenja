@@ -132,15 +132,6 @@ const fotoTahapan = computed(() => [
                 </div>
             </div>
 
-            <!-- Catatan Kendala Lapangan (Jika Ada) -->
-            <div
-                v-if="proyek.catatan_kendala"
-                class="rounded-md border border-amber-200 bg-amber-50 p-3.5 text-xs text-amber-900"
-            >
-                <p class="font-semibold">Catatan Kendala Lapangan:</p>
-                <p class="mt-1">{{ proyek.catatan_kendala }}</p>
-            </div>
-
             <!-- Galeri 3 Titik Foto Lapangan -->
             <div class="space-y-3">
                 <div class="flex items-center justify-between border-b border-slate-200 pb-2">

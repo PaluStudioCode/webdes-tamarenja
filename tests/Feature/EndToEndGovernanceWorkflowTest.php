@@ -7,7 +7,6 @@ use App\Enums\JenisDokumenApbdes;
 use App\Enums\JenisSurat;
 use App\Enums\StatusKependudukan;
 use App\Enums\StatusKesejahteraan;
-use App\Enums\StatusPesertaBansos;
 use App\Enums\StatusProyek;
 use App\Enums\StatusSuratKeluar;
 use App\Enums\SumberDanaProyek;
@@ -112,18 +111,19 @@ class EndToEndGovernanceWorkflowTest extends TestCase
         $this->assertSame(2, KartuKeluarga::query()->count());
         $this->assertSame(3, Penduduk::query()->aktif()->count());
 
-        // Cek Statistik Publik Agregat -> terbarui menjadi 3 penduduk aktif & 2 KK aktif tanpa bocor NIK/Nama
-        $statRes = $this->get('/transparansi/statistik-penduduk');
+        // Cek Statistik Publik Agregat di Beranda sebagai pengunjung publik (tanpa sesi flash operator)
+        // -> terbarui menjadi 3 penduduk aktif & 2 KK aktif tanpa bocor NIK/Nama
+        $statRes = $this->withSession([])->get('/');
         $statRes->assertOk()
             ->assertInertia(fn (Assert $page) => $page
-                ->component('Publik/StatistikPenduduk')
-                ->where('ringkasan.total_penduduk_aktif', 3)
-                ->where('ringkasan.total_kk_aktif', 2)
-                ->where('ringkasan.laki_laki_count', 2)
-                ->where('ringkasan.perempuan_count', 1)
+                ->component('Publik/Beranda')
+                ->where('statistik_penduduk.total_penduduk', 3)
+                ->where('statistik_penduduk.total_kk', 2)
+                ->where('statistik_penduduk.laki_laki', 2)
+                ->where('statistik_penduduk.perempuan', 1)
             );
 
-        $statJson = json_encode($statRes->viewData('page')['props'] ?? []);
+        $statJson = json_encode($statRes->viewData('page')['props']['statistik_penduduk'] ?? []);
         $this->assertStringNotContainsString('7203182000000001', $statJson);
         $this->assertStringNotContainsString('Anwar Sadat', $statJson);
 
@@ -211,8 +211,6 @@ class EndToEndGovernanceWorkflowTest extends TestCase
             'bentuk_nominal' => 'Rp 300.000 / Bulan',
             'tahun_anggaran' => 2026,
             'tahap_penyaluran' => 'Tahap I',
-            'status_kesejahteraan_saat_terima' => StatusKesejahteraan::DtsenDesil1->value,
-            'status_kepesertaan' => StatusPesertaBansos::Aktif->value,
             'created_by' => $this->operator->id,
         ]);
 
@@ -239,9 +237,9 @@ class EndToEndGovernanceWorkflowTest extends TestCase
             ])
             ->assertRedirect();
 
-        // Pastikan status penduduk & bansos berubah ke meninggal_dunia dalam 1 transaksi
+        // Pastikan status penduduk berubah ke meninggal_dunia dan tidak lagi dihitung sebagai penerima aktif
         $this->assertSame(StatusKependudukan::MeninggalDunia, $anwar->fresh()->status_kependudukan);
-        $this->assertSame(StatusPesertaBansos::MeninggalDunia, $bansosAnwar->fresh()->status_kepesertaan);
+        $this->assertFalse(PenerimaBansos::query()->aktif()->whereKey($bansosAnwar->id)->exists());
 
         // Pengajuan surat baru untuk NIK Anwar Sadat otomatis ditolak (baik online maupun loket)
         $this->from('/layanan-mandiri')
@@ -321,6 +319,14 @@ class EndToEndGovernanceWorkflowTest extends TestCase
         $proyek->refresh();
         $this->assertSame(StatusProyek::Selesai, $proyek->status_proyek);
 
+        // 4d. Siapkan dokumen APBDes Murni secara eksplisit dan isi pos bidang_2_fisik
+        $this->actingAs($this->operator)
+            ->post('/panel/apbdes', [
+                'tahun_anggaran' => $tahunAktif,
+                'jenis_dokumen' => JenisDokumenApbdes::Murni->value,
+            ])
+            ->assertRedirect();
+
         $murni = Apbdes::query()
             ->where('tahun_anggaran', $tahunAktif)
             ->where('jenis_dokumen', JenisDokumenApbdes::Murni)
@@ -331,10 +337,20 @@ class EndToEndGovernanceWorkflowTest extends TestCase
             ->where('kode_pos', 'bidang_2_fisik')
             ->firstOrFail();
 
+        $this->actingAs($this->operator)
+            ->put("/panel/apbdes/rincian/{$murniBidang2Fisik->id}", [
+                'pagu_anggaran' => 200000000,
+                'realisasi_tahap_1' => 195000000,
+                'realisasi_tahap_2' => 0,
+                'realisasi_tahap_3' => 0,
+            ])
+            ->assertRedirect();
+
+        $murniBidang2Fisik->refresh();
         $this->assertSame(200000000, $murniBidang2Fisik->pagu_anggaran);
         $this->assertSame(195000000, $murniBidang2Fisik->total_realisasi);
 
-        // 4d. Buat P-APBDes (Perubahan) -> Murni terkunci utuh
+        // 4e. Buat P-APBDes (Perubahan) -> Murni terkunci utuh & Perubahan menyalin rincian
         $this->actingAs($this->operator)
             ->post('/panel/apbdes/buat-perubahan', [
                 'tahun_anggaran' => $tahunAktif,
@@ -345,19 +361,7 @@ class EndToEndGovernanceWorkflowTest extends TestCase
 
         $this->assertTrue($murni->fresh()->is_terkunci);
 
-        // 4e. Tambah proyek baru pasca-Perubahan -> Hanya mengubah Perubahan, Murni tetap utuh 200jt/195jt
-        $this->actingAs($this->operator)
-            ->post('/panel/pembangunan', [
-                'tahun_anggaran' => $tahunAktif,
-                'nama_kegiatan' => 'Rehab Jembatan Dusun II',
-                'lokasi_dusun' => 'Dusun II',
-                'sumber_dana' => SumberDanaProyek::Add->value,
-                'pagu_anggaran' => 80000000,
-                'realisasi_anggaran' => 0,
-                'progres_fisik' => 0,
-            ])
-            ->assertRedirect();
-
+        // 4f. Perbarui pagu bidang_2_fisik pada dokumen Perubahan -> Murni tetap utuh 200jt/195jt
         $perubahan = Apbdes::query()
             ->where('tahun_anggaran', $tahunAktif)
             ->where('jenis_dokumen', JenisDokumenApbdes::Perubahan)
@@ -368,10 +372,19 @@ class EndToEndGovernanceWorkflowTest extends TestCase
             ->where('kode_pos', 'bidang_2_fisik')
             ->firstOrFail();
 
+        $this->actingAs($this->operator)
+            ->put("/panel/apbdes/rincian/{$perubahanBidang2Fisik->id}", [
+                'pagu_anggaran' => 280000000,
+                'realisasi_tahap_1' => 195000000,
+                'realisasi_tahap_2' => 0,
+                'realisasi_tahap_3' => 0,
+            ])
+            ->assertRedirect();
+
         // Murni tetap utuh 200.000.000
         $this->assertSame(200000000, $murniBidang2Fisik->fresh()->pagu_anggaran);
         // Perubahan menjadi 280.000.000
-        $this->assertSame(280000000, $perubahanBidang2Fisik->pagu_anggaran);
+        $this->assertSame(280000000, $perubahanBidang2Fisik->fresh()->pagu_anggaran);
 
         // =========================================================================
         // 5. FILTER PEMERATAAN BANSOS BERBASIS KK, EXPORT EXCEL, SERTA HAK AKSES
@@ -438,9 +451,7 @@ class EndToEndGovernanceWorkflowTest extends TestCase
 
         $publicRoutes = [
             '/',
-            '/profil',
             '/transparansi/pembangunan/cetak-pdf',
-            '/transparansi/statistik-penduduk',
             '/kegiatan',
             '/unduhan',
             '/layanan-mandiri',
@@ -450,6 +461,8 @@ class EndToEndGovernanceWorkflowTest extends TestCase
             $this->get($route)->assertOk();
         }
 
+        $this->get('/profil')->assertRedirect('/#profil');
+        $this->get('/transparansi/statistik-penduduk')->assertRedirect('/#profil');
         $this->get('/transparansi/apbdes')->assertRedirect('/');
         $this->get('/transparansi/pembangunan')->assertRedirect('/#pembangunan');
 

@@ -7,6 +7,7 @@ import BaseModal from '@/Components/BaseModal.vue';
 import BaseButton from '@/Components/BaseButton.vue';
 import BaseCallout from '@/Components/BaseCallout.vue';
 import SuratDetailSummary from '@/Components/Persuratan/SuratDetailSummary.vue';
+import { useFileDownload } from '@/Composables/useFileDownload';
 
 const props = defineProps({
     show: {
@@ -29,6 +30,7 @@ const props = defineProps({
 
 const emit = defineEmits(['close', 'reject']);
 
+const { downloadFile } = useFileDownload();
 const isSubmittingVerifikasi = ref(false);
 const bansosKkInfo = ref(null);
 const verifikasiForm = reactive({
@@ -72,6 +74,7 @@ function submitVerifikasi() {
 
     isSubmittingVerifikasi.value = true;
     const targetId = props.antrean.id;
+    let downloadingAfterSuccess = false;
 
     router.post(
         `/panel/persuratan/antrean/${targetId}/verifikasi`,
@@ -82,20 +85,25 @@ function submitVerifikasi() {
         },
         {
             preserveScroll: true,
-            onSuccess: () => {
-                emit('close');
-                if (
-                    typeof window !== 'undefined' &&
-                    typeof window.open === 'function'
-                ) {
-                    window.open(
+            onSuccess: async () => {
+                downloadingAfterSuccess = true;
+                try {
+                    await downloadFile(
                         `/panel/persuratan/surat-keluar/${targetId}/pdf`,
-                        '_blank',
+                        {
+                            key: `verifikasi-cetak-${targetId}`,
+                            fallbackFilename: `Surat_Keluar_${targetId}.pdf`,
+                        },
                     );
+                } finally {
+                    isSubmittingVerifikasi.value = false;
+                    emit('close');
                 }
             },
             onFinish: () => {
-                isSubmittingVerifikasi.value = false;
+                if (!downloadingAfterSuccess) {
+                    isSubmittingVerifikasi.value = false;
+                }
             },
         },
     );
@@ -228,8 +236,15 @@ function submitVerifikasi() {
                         data-testid="btn-confirm-verifikasi"
                         @click="submitVerifikasi"
                     >
-                        <Printer class="mr-1.5 h-4 w-4" />
-                        <span>Terbitkan dan cetak</span>
+                        <Printer
+                            v-if="!isSubmittingVerifikasi"
+                            class="h-4 w-4"
+                        />
+                        <span>{{
+                            isSubmittingVerifikasi
+                                ? 'Memproses & Mencetak...'
+                                : 'Terbitkan dan cetak'
+                        }}</span>
                     </BaseButton>
                 </div>
             </div>

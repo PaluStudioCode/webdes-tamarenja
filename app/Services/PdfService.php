@@ -10,9 +10,14 @@ use Illuminate\Support\Facades\Storage;
 class PdfService
 {
     /**
-     * Path default logo Garuda Pancasila di storage public.
+     * Path default logo Garuda Pancasila di storage public (kanan kop surat).
      */
     public const DEFAULT_GARUDA_LOGO_PATH = 'logo/logo-desa-tamarenja.png';
+
+    /**
+     * Path default logo Kabupaten Donggala di storage public (kiri kop surat).
+     */
+    public const DEFAULT_KABUPATEN_LOGO_PATH = 'logo/logo-kabupaten.png';
 
     /**
      * Dimensi baku kertas F4 / Folio (215 × 330 mm) dalam satuan points DomPDF:
@@ -31,7 +36,7 @@ class PdfService
     }
 
     /**
-     * Resolusi logo Garuda untuk Kop Surat PDF dalam bentuk Base64 Data URI.
+     * Resolusi logo Garuda / Desa untuk Kop Surat PDF (sisi kanan) dalam bentuk Base64 Data URI.
      * Mengutamakan path pada profil desa, lalu fallback ke storage public `logo/logo-desa-tamarenja.png`
      * atau aset permanen seeder agar logo Garuda selalu tampil di PDF.
      */
@@ -42,6 +47,40 @@ class PdfService
             self::DEFAULT_GARUDA_LOGO_PATH,
         ])));
 
+        $fallbackFiles = [
+            storage_path('app/public/'.self::DEFAULT_GARUDA_LOGO_PATH),
+            base_path('database/seeders/assets/'.self::DEFAULT_GARUDA_LOGO_PATH),
+        ];
+
+        return self::resolvePngBase64($candidatePaths, $fallbackFiles);
+    }
+
+    /**
+     * Resolusi logo Kabupaten untuk Kop Surat PDF (sisi kiri) dalam bentuk Base64 Data URI.
+     * Mengutamakan path pada profil desa, lalu fallback ke storage public `logo/logo-kabupaten.png`
+     * atau aset permanen seeder agar logo Kabupaten selalu tampil di PDF.
+     */
+    public static function resolveLogoKabupatenBase64(?ProfilDesa $profilDesa = null): ?string
+    {
+        $candidatePaths = array_values(array_unique(array_filter([
+            $profilDesa?->logo_kabupaten_path,
+            self::DEFAULT_KABUPATEN_LOGO_PATH,
+        ])));
+
+        $fallbackFiles = [
+            storage_path('app/public/'.self::DEFAULT_KABUPATEN_LOGO_PATH),
+            base_path('database/seeders/assets/'.self::DEFAULT_KABUPATEN_LOGO_PATH),
+        ];
+
+        return self::resolvePngBase64($candidatePaths, $fallbackFiles);
+    }
+
+    /**
+     * @param  list<string>  $candidatePaths
+     * @param  list<string>  $fallbackFiles
+     */
+    protected static function resolvePngBase64(array $candidatePaths, array $fallbackFiles): ?string
+    {
         foreach ($candidatePaths as $relativePath) {
             if (Storage::disk('public')->exists($relativePath)) {
                 $bytes = Storage::disk('public')->get($relativePath);
@@ -50,11 +89,6 @@ class PdfService
                 }
             }
         }
-
-        $fallbackFiles = [
-            storage_path('app/public/'.self::DEFAULT_GARUDA_LOGO_PATH),
-            base_path('database/seeders/assets/'.self::DEFAULT_GARUDA_LOGO_PATH),
-        ];
 
         foreach ($fallbackFiles as $filePath) {
             if (is_file($filePath) && is_readable($filePath)) {
@@ -75,9 +109,15 @@ class PdfService
      */
     public static function createF4Pdf(string $view, array $data = [], string $orientation = 'portrait'): DomPdfWrapper
     {
+        $profilDesa = $data['profilDesa'] ?? null;
+        $profilModel = $profilDesa instanceof ProfilDesa ? $profilDesa : null;
+
         if (empty($data['logoBase64'])) {
-            $profilDesa = $data['profilDesa'] ?? null;
-            $data['logoBase64'] = self::resolveLogoBase64($profilDesa instanceof ProfilDesa ? $profilDesa : null);
+            $data['logoBase64'] = self::resolveLogoBase64($profilModel);
+        }
+
+        if (empty($data['logoKabupatenBase64'])) {
+            $data['logoKabupatenBase64'] = self::resolveLogoKabupatenBase64($profilModel);
         }
 
         return Pdf::loadView($view, $data)
