@@ -2,8 +2,10 @@
 
 namespace App\Http\Controllers\Panel;
 
+use App\Enums\JenisSurat;
 use App\Enums\StatusKependudukan;
 use App\Enums\StatusKesejahteraan;
+use App\Enums\StatusSuratKeluar;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Kependudukan\StoreKartuKeluargaRequest;
 use App\Http\Requests\Kependudukan\UpdateKartuKeluargaRequest;
@@ -25,12 +27,21 @@ class KartuKeluargaController extends Controller
     public function show(KartuKeluarga $kartuKeluarga): JsonResponse
     {
         $kartuKeluarga->load([
-            'penduduk' => fn ($q) => $q->orderByRaw("
+            'penduduk' => fn ($q) => $q->with([
+                'suratKeluar' => fn ($sq) => $sq
+                    ->where('jenis_surat', JenisSurat::Kematian)
+                    ->where('status', StatusSuratKeluar::Terbit),
+            ])->orderByRaw("
                 CASE hubungan_keluarga
                     WHEN 'kepala_keluarga' THEN 1
                     WHEN 'istri' THEN 2
                     WHEN 'anak' THEN 3
-                    ELSE 4
+                    WHEN 'cucu' THEN 4
+                    WHEN 'orang_tua' THEN 5
+                    WHEN 'kakek' THEN 6
+                    WHEN 'nenek' THEN 7
+                    WHEN 'famili_lain' THEN 8
+                    ELSE 9
                 END ASC
             ")->orderBy('tanggal_lahir'),
         ]);
@@ -104,6 +115,9 @@ class KartuKeluargaController extends Controller
                         : (string) $p->status_kependudukan,
                     'tanggal_mutasi' => $p->tanggal_mutasi?->format('Y-m-d'),
                     'catatan_mutasi' => $p->catatan_mutasi,
+                    'has_terbit_surat_kematian' => $p->relationLoaded('suratKeluar')
+                        ? $p->suratKeluar->isNotEmpty()
+                        : false,
                 ])->values(),
             ],
         ]);

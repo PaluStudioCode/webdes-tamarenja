@@ -1,6 +1,7 @@
-import { beforeEach, describe, it, expect } from 'vitest';
-import { mount } from '@vue/test-utils';
+import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
+import { flushPromises, mount } from '@vue/test-utils';
 import { nextTick } from 'vue';
+import axios from 'axios';
 import { router, usePage } from '@inertiajs/vue3';
 import KependudukanIndex from '@/Pages/Kependudukan/Index.vue';
 import { useConfirm } from '@/Composables/useConfirm';
@@ -202,6 +203,10 @@ function createSampleProps() {
 describe('Kependudukan/Index.vue Unified Interface', () => {
     beforeEach(() => {
         useConfirm().reset();
+    });
+
+    afterEach(() => {
+        vi.restoreAllMocks();
     });
 
     it('renders unified KK Master-Detail table with expandable family members, opens SlideOverDrawer with KK members & Kepala Keluarga reminder, and opens KK/Penduduk modals with DusunCombobox', async () => {
@@ -950,5 +955,115 @@ describe('Kependudukan/Index.vue Unified Interface', () => {
         expect(row3Text).toContain('Kelas 5 SD');
         expect(row3Text).toContain('Pendidikan: PIP');
         expect(row3Text).toContain('Pelajar');
+    });
+
+    it('submits main KK search immediately on Enter, prevents stale out-of-order responses in Cari Individu, shows total count, and fetches remote KK via /panel/kependudukan/kartu-keluarga/{id}', async () => {
+        const page = usePage();
+        page.props.auth.user = {
+            id: 4,
+            name: 'Operator Pelayanan & Sosial',
+            role: 'operator_pelayanan',
+        };
+
+        const wrapper = mount(KependudukanIndex, {
+            props: createSampleProps(),
+        });
+
+        // 1. Ketik kata kunci pada kotak pencarian utama lalu tekan Enter -> langsung memanggil router.get tanpa menunggu debounce
+        const mainSearchInput = wrapper.get('[data-testid="filter-search-input"]');
+        await mainSearchInput.setValue('  Siti Aminah  ');
+        await mainSearchInput.trigger('keydown.enter');
+
+        expect(router.get).toHaveBeenCalledWith(
+            '/panel/kependudukan',
+            { search: 'Siti Aminah' },
+            { preserveState: true, preserveScroll: true, replace: true },
+        );
+
+        // 2. Uji Modal Cari Individu dengan mock respons server (termasuk meta.total & fallback endpoint Lihat KK yang benar)
+        let resolveFirst;
+        const firstPromise = new Promise((resolve) => {
+            resolveFirst = resolve;
+        });
+
+        const remotePerson = {
+            id: 999,
+            kartu_keluarga_id: 77,
+            nik: '7203081205900999',
+            nama_lengkap: 'Warga Halaman Lain',
+            jenis_kelamin: 'L',
+            hubungan_keluarga: 'kepala_keluarga',
+            status_kependudukan: 'aktif',
+            status_kesejahteraan: 'dtsen_desil_3',
+            nomor_kk: '7203080101260077',
+            dusun: 'Dusun III',
+            rt: '002',
+            rw: '001',
+        };
+
+        const axiosSpy = vi.spyOn(axios, 'get').mockImplementation((url) => {
+            if (url === '/panel/kependudukan/cari-nik') {
+                if (axiosSpy.mock.calls.length === 1) {
+                    return firstPromise;
+                }
+                return Promise.resolve({
+                    data: {
+                        data: [remotePerson],
+                        meta: { total: 42, limit: 50 },
+                    },
+                });
+            }
+            if (url === '/panel/kependudukan/kartu-keluarga/77') {
+                return Promise.resolve({
+                    data: {
+                        data: {
+                            id: 77,
+                            nomor_kk: '7203080101260077',
+                            dusun: 'Dusun III',
+                            rt: '002',
+                            rw: '001',
+                            alamat: 'Jl. Dusun III',
+                            anggota: [remotePerson],
+                        },
+                    },
+                });
+            }
+            return Promise.reject(new Error(`Unexpected URL: ${url}`));
+        });
+
+        await wrapper.get('[data-testid="btn-open-search-individu"]').trigger('click');
+
+        // Request 1 (lambat) saat memilih filter Dusun I
+        await wrapper.get('[data-testid="search-individu-filter-dusun"]').setValue('Dusun I');
+        // Request 2 (cepat) segera menyusul saat mengubah ke Dusun III
+        await wrapper.get('[data-testid="search-individu-filter-dusun"]').setValue('Dusun III');
+        await flushPromises();
+
+        // Selesaikan Request 1 yang usang belakangan -> TIDAK boleh menimpa hasil Request 2!
+        resolveFirst({
+            data: {
+                data: [
+                    {
+                        id: 888,
+                        nik: '7203081205900888',
+                        nama_lengkap: 'Hasil Usang Dusun I',
+                    },
+                ],
+                meta: { total: 1, limit: 50 },
+            },
+        });
+        await flushPromises();
+
+        expect(wrapper.find('[data-testid="search-individu-item-999"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="search-individu-item-888"]').exists()).toBe(false);
+        expect(wrapper.get('[data-testid="search-individu-count"]').text()).toContain('42');
+
+        // Klik Lihat KK pada warga yang tidak ada di halaman 1 tabel utama -> wajib memanggil endpoint /panel/kependudukan/kartu-keluarga/77
+        await wrapper.get('[data-testid="btn-lihat-kk-individu-999"]').trigger('click');
+        await flushPromises();
+
+        expect(axiosSpy).toHaveBeenCalledWith('/panel/kependudukan/kartu-keluarga/77');
+        expect(wrapper.find('[data-testid="modal-detail-kk"]').exists()).toBe(true);
+        expect(wrapper.text()).toContain('7203080101260077');
     });
 });

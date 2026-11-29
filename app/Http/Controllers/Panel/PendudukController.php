@@ -105,7 +105,7 @@ class PendudukController extends Controller
                     $sub->where('nomor_kk', 'like', "%{$search}%")
                         ->orWhere('alamat', 'like', "%{$search}%")
                         ->orWhere('dusun', 'like', "%{$search}%")
-                        ->orWhereHas('kepalaKeluarga', fn (Builder $kp) => $kp
+                        ->orWhereHas('penduduk', fn (Builder $memberQ) => $memberQ
                             ->where('nama_lengkap', 'like', "%{$search}%")
                             ->orWhere('nik', 'like', "%{$search}%"));
                 });
@@ -224,15 +224,43 @@ class PendudukController extends Controller
             || $hasStatusFilter;
 
         if ($q === '' && ! $hasAnyFilter) {
-            return response()->json(['data' => []]);
+            return response()->json([
+                'data' => [],
+                'meta' => [
+                    'total' => 0,
+                    'limit' => 25,
+                ],
+            ]);
         }
 
         $jenisSurat = (string) $request->input('jenis_surat', '');
         $includeMeninggal = $request->boolean('include_meninggal') || $jenisSurat === JenisSurat::Kematian->value;
         $allStatus = $request->boolean('all_status');
+        $limit = max(1, min(100, (int) $request->input('limit', 25)));
 
         $query = Penduduk::query()
-            ->with(['kartuKeluarga.penduduk', 'penerimaBansos'])
+            ->with([
+                'kartuKeluarga.penduduk' => fn ($memberQuery) => $memberQuery
+                    ->with([
+                        'suratKeluar' => fn ($sq) => $sq
+                            ->where('jenis_surat', JenisSurat::Kematian)
+                            ->where('status', StatusSuratKeluar::Terbit),
+                    ])
+                    ->orderByRaw("
+                        CASE hubungan_keluarga
+                            WHEN 'kepala_keluarga' THEN 1
+                            WHEN 'istri' THEN 2
+                            WHEN 'anak' THEN 3
+                            WHEN 'cucu' THEN 4
+                            WHEN 'orang_tua' THEN 5
+                            WHEN 'kakek' THEN 6
+                            WHEN 'nenek' THEN 7
+                            WHEN 'famili_lain' THEN 8
+                            ELSE 9
+                        END ASC
+                    ")
+                    ->orderBy('tanggal_lahir'),
+            ])
             ->when($q !== '', function (Builder $builder) use ($q) {
                 $builder->where(function (Builder $sub) use ($q) {
                     $sub->where('nik', 'like', "%{$q}%")
@@ -276,9 +304,11 @@ class PendudukController extends Controller
             }
         }
 
+        $totalCount = (clone $query)->count();
+
         $items = $query
             ->orderBy('nama_lengkap')
-            ->limit(25)
+            ->limit($limit)
             ->get()
             ->map(function (Penduduk $p) {
                 $kk = $p->kartuKeluarga;
@@ -321,6 +351,10 @@ class PendudukController extends Controller
 
         return response()->json([
             'data' => $items,
+            'meta' => [
+                'total' => $totalCount,
+                'limit' => $limit,
+            ],
         ]);
     }
 

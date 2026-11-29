@@ -53,9 +53,20 @@ function handleSearchInput(event) {
     }
 
     debounceTimer = setTimeout(() => {
+        debounceTimer = null;
         emit('update:modelValue', val);
         emit('search', val);
     }, props.debounceMs);
+}
+
+function flushSearch() {
+    if (debounceTimer) {
+        clearTimeout(debounceTimer);
+        debounceTimer = null;
+    }
+
+    emit('update:modelValue', localSearch.value);
+    emit('search', localSearch.value);
 }
 
 function handleFilterSelect(key, event) {
@@ -117,6 +128,8 @@ onUnmounted(() => {
                 aria-label="Pencarian data"
                 class="h-10 w-full rounded-md border border-slate-300 bg-white pr-3 pl-9 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-700 focus:ring-blue-700"
                 @input="handleSearchInput"
+                @keydown.enter.prevent="flushSearch"
+                @search="flushSearch"
             />
         </div>
 

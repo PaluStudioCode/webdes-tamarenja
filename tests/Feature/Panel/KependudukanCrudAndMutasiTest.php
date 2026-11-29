@@ -14,6 +14,7 @@ use App\Models\SuratKeluar;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
+use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
 class KependudukanCrudAndMutasiTest extends TestCase
@@ -538,5 +539,92 @@ class KependudukanCrudAndMutasiTest extends TestCase
             ]))
             ->assertOk()
             ->assertJsonCount(2, 'data');
+    }
+
+    public function test_kependudukan_index_search_matches_kk_by_any_family_member_name_nik_nomor_kk_dusun_and_combined_filters(): void
+    {
+        $kk1 = KartuKeluarga::factory()->create([
+            'nomor_kk' => '7203080101261111',
+            'dusun' => 'Dusun I (Katandona)',
+            'alamat' => 'Jl. Trans Sulawesi No. 11',
+            'status_kesejahteraan' => StatusKesejahteraan::DtsenDesil2,
+        ]);
+
+        Penduduk::factory()->create([
+            'kartu_keluarga_id' => $kk1->id,
+            'nik' => '7203081001801111',
+            'nama_lengkap' => 'Hendra Kepala',
+            'hubungan_keluarga' => 'kepala_keluarga',
+            'status_kependudukan' => StatusKependudukan::Aktif,
+        ]);
+
+        Penduduk::factory()->create([
+            'kartu_keluarga_id' => $kk1->id,
+            'nik' => '7203085202842222',
+            'nama_lengkap' => 'Marlina Istri',
+            'hubungan_keluarga' => 'istri',
+            'jenis_kelamin' => 'P',
+            'status_kependudukan' => StatusKependudukan::Aktif,
+        ]);
+
+        $kk2 = KartuKeluarga::factory()->create([
+            'nomor_kk' => '7203080101262222',
+            'dusun' => 'Dusun II (Sinente)',
+            'alamat' => 'Jl. Kebun Salak No. 22',
+            'status_kesejahteraan' => StatusKesejahteraan::NonPrioritas,
+        ]);
+
+        Penduduk::factory()->create([
+            'kartu_keluarga_id' => $kk2->id,
+            'nik' => '7203081503783333',
+            'nama_lengkap' => 'Rahmat Sinente',
+            'hubungan_keluarga' => 'kepala_keluarga',
+            'status_kependudukan' => StatusKependudukan::Aktif,
+        ]);
+
+        // 1. Cari berdasarkan NAMA ISTRI (anggota non-kepala keluarga) -> menemukan KK 1 saja
+        $this->actingAs($this->operator)
+            ->get(route('panel.kependudukan.index', ['search' => 'Marlina']))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Kependudukan/Index')
+                ->where('filters.search', 'Marlina')
+                ->has('kartu_keluarga.data', 1)
+                ->where('kartu_keluarga.data.0.nomor_kk', '7203080101261111')
+            );
+
+        // 2. Cari berdasarkan NIK ISTRI -> menemukan KK 1 saja
+        $this->actingAs($this->operator)
+            ->get(route('panel.kependudukan.index', ['search' => '7203085202842222']))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('kartu_keluarga.data', 1)
+                ->where('kartu_keluarga.data.0.nomor_kk', '7203080101261111')
+            );
+
+        // 3. Cari berdasarkan alamat & kombinasi filter dusun + DTSEN
+        $this->actingAs($this->operator)
+            ->get(route('panel.kependudukan.index', [
+                'search' => 'Kebun Salak',
+                'dusun' => 'Dusun II (Sinente)',
+                'status_kesejahteraan' => 'non_prioritas',
+            ]))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('kartu_keluarga.data', 1)
+                ->where('kartu_keluarga.data.0.nomor_kk', '7203080101262222')
+            );
+
+        // 4. Cari Individu (/cari-nik) mengembalikan meta.total & menghormati parameter limit + filter
+        $this->actingAs($this->operator)
+            ->getJson(route('panel.kependudukan.cari-nik', [
+                'dusun' => 'Dusun I (Katandona)',
+                'all_status' => 1,
+                'limit' => 1,
+            ]))
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('meta.total', 2)
+            ->assertJsonPath('meta.limit', 1);
     }
 }

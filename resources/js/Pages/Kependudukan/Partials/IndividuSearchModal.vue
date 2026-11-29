@@ -5,6 +5,7 @@ import { Eye, Loader2, Search } from 'lucide-vue-next';
 import BaseModal from '@/Components/BaseModal.vue';
 import BaseButton from '@/Components/BaseButton.vue';
 import StatusBadge from '@/Components/StatusBadge.vue';
+import { formatNumber } from '@/Utils/formatters';
 import {
     DTSEN_OPTIONS,
     HUBUNGAN_OPTIONS,
@@ -36,8 +37,11 @@ const individuFilterJk = ref('');
 const individuFilterDtsen = ref('');
 const individuFilterHubungan = ref('');
 const individuSearchResults = ref([]);
+const remoteTotalCount = ref(null);
 const isSearchingIndividu = ref(false);
 let individuSearchTimer = null;
+let activeRequestSeq = 0;
+let activeAbortController = null;
 
 const hasActiveIndividuFilter = computed(() =>
     Boolean(
@@ -62,7 +66,17 @@ function clearTimer() {
     }
 }
 
+function cancelPendingSearch() {
+    clearTimer();
+    activeRequestSeq += 1;
+    if (activeAbortController) {
+        activeAbortController.abort();
+        activeAbortController = null;
+    }
+}
+
 function resetIndividuSearchFilters() {
+    cancelPendingSearch();
     individuSearchQuery.value = '';
     individuFilterDusun.value = '';
     individuFilterStatus.value = '';
@@ -70,8 +84,8 @@ function resetIndividuSearchFilters() {
     individuFilterDtsen.value = '';
     individuFilterHubungan.value = '';
     individuSearchResults.value = [];
+    remoteTotalCount.value = null;
     isSearchingIndividu.value = false;
-    clearTimer();
 }
 
 watch(
@@ -80,13 +94,13 @@ watch(
         if (isOpen) {
             resetIndividuSearchFilters();
         } else {
-            clearTimer();
+            cancelPendingSearch();
         }
     },
 );
 
 onUnmounted(() => {
-    clearTimer();
+    cancelPendingSearch();
 });
 
 function collectLocalMatchingMembers(rawQuery = individuSearchQuery.value) {
@@ -153,20 +167,33 @@ function collectLocalMatchingMembers(rawQuery = individuSearchQuery.value) {
 }
 
 async function runIndividuSearch(rawQuery = individuSearchQuery.value) {
+    clearTimer();
     const trimmed = String(rawQuery || '').trim();
     if (trimmed.length < 2 && !hasActiveIndividuFilter.value) {
+        cancelPendingSearch();
         individuSearchResults.value = [];
+        remoteTotalCount.value = null;
         isSearchingIndividu.value = false;
         return;
     }
 
+    if (activeAbortController) {
+        activeAbortController.abort();
+    }
+    const controller =
+        typeof AbortController !== 'undefined' ? new AbortController() : null;
+    activeAbortController = controller;
+    const seq = ++activeRequestSeq;
+
     const localMatches = collectLocalMatchingMembers(trimmed);
     individuSearchResults.value = localMatches;
+    remoteTotalCount.value = null;
     isSearchingIndividu.value = true;
 
     try {
         const params = {
             all_status: 1,
+            limit: 50,
         };
         if (trimmed !== '') params.q = trimmed;
         if (individuFilterDusun.value) params.dusun = individuFilterDusun.value;
@@ -181,17 +208,39 @@ async function runIndividuSearch(rawQuery = individuSearchQuery.value) {
 
         const response = await axios.get('/panel/kependudukan/cari-nik', {
             params,
+            ...(controller ? { signal: controller.signal } : {}),
         });
-        const remoteData = Array.isArray(response?.data?.data)
-            ? response.data.data
-            : [];
-        if (remoteData.length > 0) {
-            individuSearchResults.value = remoteData;
+
+        if (seq !== activeRequestSeq) {
+            return;
         }
-    } catch {
-        // Tetap gunakan hasil pencocokan lokal apabila request gagal
+
+        if (Array.isArray(response?.data?.data)) {
+            const remoteData = response.data.data;
+            individuSearchResults.value = remoteData;
+            remoteTotalCount.value = Number(
+                response?.data?.meta?.total ?? remoteData.length,
+            );
+        }
+    } catch (error) {
+        if (
+            seq !== activeRequestSeq ||
+            error?.code === 'ERR_CANCELED' ||
+            error?.name === 'CanceledError' ||
+            error?.name === 'AbortError'
+        ) {
+            return;
+        }
+        // Fallback ke hasil pencocokan lokal bila request jaringan gagal
+        individuSearchResults.value = localMatches;
+        remoteTotalCount.value = localMatches.length;
     } finally {
-        isSearchingIndividu.value = false;
+        if (seq === activeRequestSeq) {
+            isSearchingIndividu.value = false;
+            if (activeAbortController === controller) {
+                activeAbortController = null;
+            }
+        }
     }
 }
 
@@ -200,14 +249,18 @@ function scheduleIndividuSearch(rawQuery = individuSearchQuery.value) {
 
     const trimmed = String(rawQuery || '').trim();
     if (trimmed.length < 2 && !hasActiveIndividuFilter.value) {
+        cancelPendingSearch();
         individuSearchResults.value = [];
+        remoteTotalCount.value = null;
         isSearchingIndividu.value = false;
         return;
     }
 
     individuSearchResults.value = collectLocalMatchingMembers(trimmed);
+    remoteTotalCount.value = null;
 
     individuSearchTimer = setTimeout(() => {
+        individuSearchTimer = null;
         runIndividuSearch(trimmed);
     }, 250);
 }
@@ -218,12 +271,16 @@ function handleIndividuSearchInput(event) {
     scheduleIndividuSearch(val);
 }
 
+function handleIndividuSearchFlush() {
+    runIndividuSearch(individuSearchQuery.value);
+}
+
 function handleIndividuFilterChange() {
-    scheduleIndividuSearch(individuSearchQuery.value);
+    runIndividuSearch(individuSearchQuery.value);
 }
 
 function handleClose() {
-    clearTimer();
+    cancelPendingSearch();
     emit('close');
 }
 </script>
@@ -245,9 +302,11 @@ function handleClose() {
                     :value="individuSearchQuery"
                     type="search"
                     data-testid="input-search-individu"
-                    placeholder="Ketik Nama Lengkap atau NIK warga (minimal 2 karakter)..."
+                    placeholder="Ketik Nama Lengkap, NIK, atau Nomor KK warga (minimal 2 karakter)..."
                     class="h-11 w-full rounded-lg border border-slate-300 bg-white pr-10 pl-10 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-700 focus:ring-blue-700"
                     @input="handleIndividuSearchInput"
+                    @keydown.enter.prevent="handleIndividuSearchFlush"
+                    @search="handleIndividuSearchFlush"
                 />
                 <Loader2
                     v-if="isSearchingIndividu"
@@ -375,10 +434,64 @@ function handleClose() {
             </div>
 
             <div
-                v-else
-                data-testid="search-individu-results"
-                class="max-h-[420px] divide-y divide-slate-200 overflow-y-auto rounded-lg border border-slate-200 bg-white"
+                v-else-if="
+                    isSearchingIndividu && individuSearchResults.length === 0
+                "
+                data-testid="search-individu-loading"
+                class="flex items-center justify-center gap-2 rounded-lg border border-slate-200 bg-slate-50/60 px-4 py-8 text-xs text-slate-500"
             >
+                <Loader2 class="h-4 w-4 animate-spin text-blue-600" />
+                <span>Mencari data individu di seluruh database desa...</span>
+            </div>
+
+            <div v-else class="space-y-2">
+                <div
+                    v-if="individuSearchResults.length > 0"
+                    data-testid="search-individu-count"
+                    class="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500"
+                >
+                    <span class="tabular-nums">
+                        <template
+                            v-if="
+                                remoteTotalCount !== null &&
+                                remoteTotalCount > individuSearchResults.length
+                            "
+                        >
+                            Menampilkan
+                            <strong class="text-slate-700">{{
+                                formatNumber(individuSearchResults.length)
+                            }}</strong>
+                            dari
+                            <strong class="text-slate-700">{{
+                                formatNumber(remoteTotalCount)
+                            }}</strong>
+                            warga cocok. Ketik nama/NIK lebih spesifik untuk
+                            mempersempit hasil.
+                        </template>
+                        <template v-else>
+                            Ditemukan
+                            <strong class="text-slate-700">{{
+                                formatNumber(
+                                    remoteTotalCount ??
+                                        individuSearchResults.length,
+                                )
+                            }}</strong>
+                            warga cocok.
+                        </template>
+                    </span>
+                    <span
+                        v-if="isSearchingIndividu"
+                        class="inline-flex items-center gap-1 text-blue-600"
+                    >
+                        <Loader2 class="h-3.5 w-3.5 animate-spin" />
+                        <span>Memperbarui...</span>
+                    </span>
+                </div>
+
+                <div
+                    data-testid="search-individu-results"
+                    class="max-h-[420px] divide-y divide-slate-200 overflow-y-auto rounded-lg border border-slate-200 bg-white"
+                >
                 <div
                     v-for="person in individuSearchResults"
                     :key="person.id || person.nik"
@@ -459,6 +572,7 @@ function handleClose() {
                             <span>Lihat KK</span>
                         </BaseButton>
                     </div>
+                </div>
                 </div>
             </div>
         </div>

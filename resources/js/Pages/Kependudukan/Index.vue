@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { Head, router, usePage } from '@inertiajs/vue3';
 import axios from 'axios';
 import {
@@ -74,6 +74,26 @@ const selectedStatusKesejahteraan = ref(
     props.filters?.status_kesejahteraan || '',
 );
 
+watch(
+    () => props.filters,
+    (next) => {
+        if (!next) return;
+        const nextSearch = next.search || '';
+        const nextDusun = next.dusun || '';
+        const nextDtsen = next.status_kesejahteraan || '';
+        if (nextSearch !== searchQuery.value) {
+            searchQuery.value = nextSearch;
+        }
+        if (nextDusun !== selectedDusun.value) {
+            selectedDusun.value = nextDusun;
+        }
+        if (nextDtsen !== selectedStatusKesejahteraan.value) {
+            selectedStatusKesejahteraan.value = nextDtsen;
+        }
+    },
+    { deep: true },
+);
+
 const filterBarConfig = computed(() => [
     {
         key: 'dusun',
@@ -116,12 +136,20 @@ function handleExportKependudukanExcel() {
 }
 
 function applyFilters(overrides = {}) {
+    const cleanSearch = String(
+        overrides.search !== undefined ? overrides.search : searchQuery.value,
+    ).trim();
+
     const payload = {
-        search: searchQuery.value || undefined,
+        search: cleanSearch || undefined,
         dusun: selectedDusun.value || undefined,
         status_kesejahteraan: selectedStatusKesejahteraan.value || undefined,
         ...overrides,
     };
+
+    if (typeof payload.search === 'string') {
+        payload.search = payload.search.trim() || undefined;
+    }
 
     Object.keys(payload).forEach((k) => {
         if (!payload[k]) {
@@ -137,8 +165,9 @@ function applyFilters(overrides = {}) {
 }
 
 function handleSearch(val) {
-    searchQuery.value = val;
-    applyFilters({ search: val || undefined });
+    const cleanVal = String(val ?? '').trim();
+    searchQuery.value = val ?? '';
+    applyFilters({ search: cleanVal || undefined });
 }
 
 function handleFilterUpdate({ key, value }) {
@@ -174,6 +203,33 @@ const activeDetailKk = computed(() => {
     const fresh = rows.find((r) => r.id === detailKkSnapshot.value.id);
     return fresh || detailKkSnapshot.value;
 });
+
+watch(
+    () => props.kartu_keluarga,
+    async () => {
+        if (!isDetailKkModalOpen.value || !detailKkSnapshot.value?.id) {
+            return;
+        }
+        const rows = Array.isArray(props.kartu_keluarga?.data)
+            ? props.kartu_keluarga.data
+            : [];
+        const existsOnPage = rows.some(
+            (r) => r.id === detailKkSnapshot.value.id,
+        );
+        if (!existsOnPage) {
+            try {
+                const res = await axios.get(
+                    `/panel/kependudukan/kartu-keluarga/${detailKkSnapshot.value.id}`,
+                );
+                if (res?.data?.data) {
+                    detailKkSnapshot.value = res.data.data;
+                }
+            } catch {
+                // Abaikan bila gagal memuat ulang snapshot KK
+            }
+        }
+    },
+);
 
 function openDetailKkModal(row, focusMemberId = null) {
     if (!row) return;
@@ -217,7 +273,9 @@ async function handleShowKkFromIndividu(person) {
 
     if (targetKkId) {
         try {
-            const res = await axios.get(`/panel/kependudukan/kk/${targetKkId}`);
+            const res = await axios.get(
+                `/panel/kependudukan/kartu-keluarga/${targetKkId}`,
+            );
             if (res?.data?.data) {
                 openDetailKkModal(res.data.data, memberId);
             }
@@ -447,7 +505,7 @@ function getKkRowActions(row) {
             <!-- Filter Satu Baris (UnifiedFilterBar) + Aksi Cari Individu -->
             <UnifiedFilterBar
                 :model-value="searchQuery"
-                search-placeholder="Cari Nomor KK, Kepala Keluarga, atau Wilayah..."
+                search-placeholder="Cari Nomor KK, Nama / NIK Warga, atau Wilayah..."
                 :filters="filterBarConfig"
                 @search="handleSearch"
                 @update:filter="handleFilterUpdate"
