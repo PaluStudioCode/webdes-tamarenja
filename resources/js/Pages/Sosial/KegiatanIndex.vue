@@ -17,6 +17,7 @@ import StatusBadge from '@/Components/StatusBadge.vue';
 import BaseButton from '@/Components/BaseButton.vue';
 import KegiatanModal from '@/Components/KegiatanModal.vue';
 import { useConfirm } from '@/Composables/useConfirm';
+import { usePageLoading } from '@/Composables/usePageLoading';
 import { usePermissions } from '@/Composables/usePermissions';
 
 const props = defineProps({
@@ -53,6 +54,7 @@ const props = defineProps({
 
 const page = usePage();
 const confirm = useConfirm();
+const { isInPageLoading } = usePageLoading();
 const { can } = usePermissions();
 
 const isOperator = computed(() => can('manage_kegiatan'));
@@ -231,6 +233,7 @@ function closeModal() {
             <DataTable
                 :columns="columns"
                 :rows="filteredKegiatan"
+                :loading="isInPageLoading"
                 empty-title="Belum ada dokumentasi kegiatan desa"
                 empty-description="Publikasikan bukti pelaksanaan penyaluran Bansos, Posyandu, Musdes, atau Gotong Royong lengkap dengan galeri foto."
             >

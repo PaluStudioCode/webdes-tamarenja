@@ -14,8 +14,10 @@ import {
 import BaseButton from '@/Components/BaseButton.vue';
 import ContextualTabs from '@/Components/ContextualTabs.vue';
 import PageHeader from '@/Components/PageHeader.vue';
+import SkeletonBlock from '@/Components/Skeleton/SkeletonBlock.vue';
 import SotkOrgChart from '@/Components/SotkOrgChart.vue';
 import { useConfirm } from '@/Composables/useConfirm';
+import { usePageLoading } from '@/Composables/usePageLoading';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import { PENGATURAN_TABS } from '@/Utils/pengaturanTabs';
 import { buildSotkHierarchyFromAll } from '@/Utils/sotkHierarchy';
@@ -67,6 +69,7 @@ const props = defineProps({
 
 const page = usePage();
 const confirm = useConfirm();
+const { isInPageLoading } = usePageLoading();
 const pengaturanTabs = PENGATURAN_TABS;
 
 const fallbackItems = computed(() => {
@@ -287,7 +290,41 @@ async function handleDelete(row) {
 
         <!-- PRATINJAU BAGAN PUBLIK INTERAKTIF 1:1 -->
         <div data-testid="sotk-chart-preview-panel">
+            <div
+                v-if="isInPageLoading"
+                data-testid="sotk-chart-skeleton"
+                role="status"
+                aria-busy="true"
+                aria-label="Memuat bagan struktur organisasi desa"
+                class="space-y-6 rounded-lg border border-slate-200 bg-white p-6 shadow-xs"
+            >
+                <div class="flex flex-col items-center space-y-2.5">
+                    <SkeletonBlock class="h-20 w-16" rounded="lg" />
+                    <SkeletonBlock class="h-4 w-40" />
+                    <SkeletonBlock class="h-3 w-28" />
+                </div>
+
+                <div
+                    class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4"
+                >
+                    <div
+                        v-for="idx in 8"
+                        :key="`sotk-sk-${idx}`"
+                        class="flex items-center gap-3 rounded-lg border border-slate-200 bg-slate-50/40 p-3"
+                    >
+                        <SkeletonBlock
+                            rounded="md"
+                            class="h-14 w-11 shrink-0"
+                        />
+                        <div class="min-w-0 flex-1 space-y-2">
+                            <SkeletonBlock class="h-3.5 w-4/5" />
+                            <SkeletonBlock class="h-3 w-3/5" />
+                        </div>
+                    </div>
+                </div>
+            </div>
             <SotkOrgChart
+                v-else
                 :pemerintah="activePemerintahList"
                 :bpd="activeBpdList"
                 :interactive="true"

@@ -18,6 +18,7 @@ import BaseModal from '@/Components/BaseModal.vue';
 import FileDropzone from '@/Components/FileDropzone.vue';
 import { useConfirm } from '@/Composables/useConfirm';
 import { useFileDownload } from '@/Composables/useFileDownload';
+import { usePageLoading } from '@/Composables/usePageLoading';
 import { usePermissions } from '@/Composables/usePermissions';
 
 const props = defineProps({
@@ -43,6 +44,10 @@ const page = usePage();
 const confirm = useConfirm();
 const { downloadFile, isDownloading } = useFileDownload();
 const { can } = usePermissions();
+const { isYearReloading, isInPageLoading } = usePageLoading();
+const isTableRefreshing = computed(
+    () => isYearReloading.value || isInPageLoading.value,
+);
 
 function handleCetakAgendaMasuk() {
     downloadFile(
@@ -309,6 +314,7 @@ function resolveStreamUrl(item) {
             <DataTable
                 :columns="columns"
                 :rows="filteredSuratMasuk"
+                :loading="isTableRefreshing"
                 :empty-title="`Belum ada catatan Buku Agenda Surat Masuk pada Tahun ${tahun_agenda}`"
                 empty-description="Catat setiap surat masuk dari instansi kecamatan, kabupaten, maupun lembaga mitra beserta unggahan berkas scan."
             >

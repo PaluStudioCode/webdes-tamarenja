@@ -3,8 +3,11 @@ import { computed } from 'vue';
 import { Link, usePage } from '@inertiajs/vue3';
 import { ArrowLeft, Landmark, MapPin } from 'lucide-vue-next';
 import GlobalNotificationHost from '@/Components/GlobalNotificationHost.vue';
+import PageSkeleton from '@/Components/Skeleton/PageSkeleton.vue';
+import { usePageLoading } from '@/Composables/usePageLoading';
 
 const page = usePage();
+const { isRouteNavigating } = usePageLoading();
 
 const profilDesa = computed(() => page.props?.profil_desa || {});
 const namaDesa = computed(() => profilDesa.value.nama_desa || 'Tamarenja');
@@ -139,7 +142,11 @@ const logoSrc = computed(() => {
                     </div>
                 </div>
 
-                <slot />
+                <PageSkeleton
+                    v-if="isRouteNavigating"
+                    preset="auth"
+                />
+                <slot v-else />
             </div>
 
             <!-- Footer Hak Cipta Ringkas -->

@@ -3,6 +3,7 @@ import { useForm } from '@inertiajs/vue3';
 import { ShieldCheck } from 'lucide-vue-next';
 import BaseButton from '@/Components/BaseButton.vue';
 import EmptyState from '@/Components/EmptyState.vue';
+import SkeletonBlock from '@/Components/Skeleton/SkeletonBlock.vue';
 
 defineProps({
     hasilBansos: {
@@ -108,9 +109,40 @@ function submitCekBansos() {
             </div>
         </form>
 
+        <!-- Skeleton Hasil Pencarian Cek Bansos saat Request Berjalan -->
+        <div
+            v-if="bansosForm.processing"
+            data-testid="cek-bansos-skeleton"
+            role="status"
+            aria-busy="true"
+            aria-label="Memeriksa status kepesertaan bantuan sosial"
+            class="space-y-4 rounded-lg border border-slate-200 bg-white p-6"
+        >
+            <div
+                class="flex flex-col justify-between gap-2 border-b border-slate-100 pb-4 sm:flex-row sm:items-center"
+            >
+                <div class="space-y-2">
+                    <SkeletonBlock class="h-3 w-56" />
+                    <SkeletonBlock class="h-5 w-40" />
+                </div>
+                <SkeletonBlock class="h-7 w-32" rounded="md" />
+            </div>
+
+            <div class="divide-y divide-slate-100">
+                <div
+                    v-for="idx in 3"
+                    :key="`cek-bansos-sk-${idx}`"
+                    class="space-y-2 py-3.5"
+                >
+                    <SkeletonBlock class="h-4 w-52" />
+                    <SkeletonBlock class="h-3 w-72" />
+                </div>
+            </div>
+        </div>
+
         <!-- Hasil Pencarian Cek Bansos Mandiri (Tersamarkan Patuh UU PDP) -->
         <div
-            v-if="hasilBansos"
+            v-else-if="hasilBansos"
             data-testid="hasil-cek-bansos-card"
             class="space-y-4 rounded-lg border border-slate-200 bg-white p-6"
         >

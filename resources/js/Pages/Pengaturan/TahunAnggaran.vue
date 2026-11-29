@@ -11,8 +11,10 @@ import BaseButton from '@/Components/BaseButton.vue';
 import BaseModal from '@/Components/BaseModal.vue';
 import ContextualTabs from '@/Components/ContextualTabs.vue';
 import PageHeader from '@/Components/PageHeader.vue';
+import SkeletonBlock from '@/Components/Skeleton/SkeletonBlock.vue';
 import StatusBadge from '@/Components/StatusBadge.vue';
 import { useConfirm } from '@/Composables/useConfirm';
+import { usePageLoading } from '@/Composables/usePageLoading';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import { PENGATURAN_TABS } from '@/Utils/pengaturanTabs';
 
@@ -28,6 +30,7 @@ const props = defineProps({
 });
 
 const confirm = useConfirm();
+const { isInPageLoading } = usePageLoading();
 
 const showModal = ref(false);
 const editingRow = ref(null);
@@ -295,7 +298,66 @@ function formatUsageBadges(usage) {
                             <th class="px-5 py-3.5 text-right">Aksi</th>
                         </tr>
                     </thead>
-                    <tbody class="divide-y divide-slate-200">
+                    <tbody
+                        v-if="isInPageLoading"
+                        data-testid="tahun-anggaran-skeleton"
+                        role="status"
+                        aria-busy="true"
+                        aria-label="Memuat daftar periode tahun anggaran"
+                        class="divide-y divide-slate-200"
+                    >
+                        <tr v-for="rowIdx in 4" :key="`ta-sk-${rowIdx}`">
+                            <td class="px-5 py-4 align-middle">
+                                <div class="space-y-1.5">
+                                    <SkeletonBlock class="h-4 w-20" />
+                                    <SkeletonBlock class="h-3 w-36" />
+                                </div>
+                            </td>
+                            <td class="px-4 py-4 align-middle">
+                                <div class="space-y-1.5">
+                                    <SkeletonBlock class="h-4 w-44" />
+                                    <SkeletonBlock class="h-3 w-32" />
+                                </div>
+                            </td>
+                            <td class="px-4 py-4 align-middle">
+                                <SkeletonBlock
+                                    class="h-6 w-16"
+                                    rounded="full"
+                                />
+                            </td>
+                            <td class="px-4 py-4 align-middle">
+                                <div class="flex flex-wrap gap-1.5">
+                                    <SkeletonBlock
+                                        class="h-5 w-16"
+                                        rounded="md"
+                                    />
+                                    <SkeletonBlock
+                                        class="h-5 w-16"
+                                        rounded="md"
+                                    />
+                                </div>
+                            </td>
+                            <td class="px-5 py-4 text-right align-middle">
+                                <div
+                                    class="inline-flex items-center justify-end gap-1.5"
+                                >
+                                    <SkeletonBlock
+                                        class="h-8 w-24"
+                                        rounded="md"
+                                    />
+                                    <SkeletonBlock
+                                        class="h-8 w-16"
+                                        rounded="md"
+                                    />
+                                    <SkeletonBlock
+                                        class="h-8 w-16"
+                                        rounded="md"
+                                    />
+                                </div>
+                            </td>
+                        </tr>
+                    </tbody>
+                    <tbody v-else class="divide-y divide-slate-200">
                         <tr v-if="tahunAnggaranList.length === 0">
                             <td
                                 colspan="5"

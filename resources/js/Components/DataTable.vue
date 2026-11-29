@@ -10,6 +10,7 @@ import {
     MoreHorizontal,
 } from 'lucide-vue-next';
 import EmptyState from '@/Components/EmptyState.vue';
+import SkeletonBlock from '@/Components/Skeleton/SkeletonBlock.vue';
 import { usePermissions } from '@/Composables/usePermissions';
 import { formatNumber, formatRupiah } from '@/Utils/formatters';
 
@@ -84,6 +85,14 @@ const props = defineProps({
         type: Boolean,
         default: null,
     },
+    loading: {
+        type: Boolean,
+        default: false,
+    },
+    skeletonRows: {
+        type: Number,
+        default: 6,
+    },
 });
 
 const emit = defineEmits(['sort', 'page-change', 'action', 'empty-action']);
@@ -91,10 +100,18 @@ const emit = defineEmits(['sort', 'page-change', 'action', 'empty-action']);
 const { can, hasAnyWritePermission } = usePermissions();
 const openMenuRowId = ref(null);
 const tableRootRef = ref(null);
+const isPaginating = ref(false);
+
+const isTableLoading = computed(() => props.loading || isPaginating.value);
 
 const isOperator = computed(() =>
     props.canManage !== null ? props.canManage : hasAnyWritePermission.value,
 );
+
+function getSkeletonWidthClass(colIndex, rowIndex) {
+    const pattern = ['w-3/4', 'w-4/5', 'w-2/3', 'w-1/2', 'w-3/5'];
+    return pattern[(colIndex + rowIndex) % pattern.length];
+}
 
 // Disiplin anti-penumpukan kolom: maksimal 7 kolom utama
 const visibleColumns = computed(() =>
@@ -274,7 +291,7 @@ onUnmounted(() => {
         data-testid="data-table"
         class="rounded-lg border border-slate-200 bg-white"
     >
-        <div v-if="items.length > 0" class="overflow-x-auto">
+        <div v-if="isTableLoading || items.length > 0" class="overflow-x-auto">
             <table class="min-w-full divide-y divide-slate-200 text-sm">
                 <thead class="bg-slate-50/80">
                     <tr>
@@ -329,7 +346,48 @@ onUnmounted(() => {
                     </tr>
                 </thead>
 
-                <tbody class="divide-y divide-slate-200 bg-white">
+                <tbody
+                    v-if="isTableLoading"
+                    data-testid="data-table-skeleton"
+                    role="status"
+                    aria-busy="true"
+                    class="divide-y divide-slate-200 bg-white"
+                >
+                    <tr
+                        v-for="r in skeletonRows"
+                        :key="`sk-row-${r}`"
+                    >
+                        <td
+                            v-for="(col, cIdx) in visibleColumns"
+                            :key="`sk-cell-${r}-${col.key}`"
+                            :class="[
+                                'px-4 py-3.5 align-middle',
+                                getColumnAlignClass(col),
+                            ]"
+                        >
+                            <SkeletonBlock
+                                :class="[
+                                    'h-4',
+                                    getSkeletonWidthClass(cIdx, r),
+                                    col.align === 'right' || col.isCurrency || col.type === 'currency'
+                                        ? 'ml-auto'
+                                        : col.align === 'center'
+                                          ? 'mx-auto'
+                                          : '',
+                                ]"
+                            />
+                        </td>
+
+                        <td
+                            v-if="hasActionsColumn || $slots.actions"
+                            class="px-4 py-3.5 text-right align-middle"
+                        >
+                            <SkeletonBlock class="ml-auto h-7 w-20" />
+                        </td>
+                    </tr>
+                </tbody>
+
+                <tbody v-else class="divide-y divide-slate-200 bg-white">
                     <template
                         v-for="(row, rowIndex) in items"
                         :key="getRowId(row, rowIndex)"
@@ -737,6 +795,8 @@ onUnmounted(() => {
                     preserve-scroll
                     preserve-state
                     class="inline-flex h-8 items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 font-medium text-slate-700 hover:bg-slate-50"
+                    @start="isPaginating = true"
+                    @finish="isPaginating = false"
                 >
                     <ChevronLeft class="h-3.5 w-3.5" />
                     <span>Sebelumnya</span>
@@ -766,6 +826,8 @@ onUnmounted(() => {
                     preserve-scroll
                     preserve-state
                     class="inline-flex h-8 items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 font-medium text-slate-700 hover:bg-slate-50"
+                    @start="isPaginating = true"
+                    @finish="isPaginating = false"
                 >
                     <span>Berikutnya</span>
                     <ChevronRight class="h-3.5 w-3.5" />

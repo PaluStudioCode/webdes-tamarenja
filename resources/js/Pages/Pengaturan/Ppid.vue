@@ -19,6 +19,7 @@ import PageHeader from '@/Components/PageHeader.vue';
 import StatusBadge from '@/Components/StatusBadge.vue';
 import UnifiedFilterBar from '@/Components/UnifiedFilterBar.vue';
 import { useConfirm } from '@/Composables/useConfirm';
+import { usePageLoading } from '@/Composables/usePageLoading';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import { PENGATURAN_TABS } from '@/Utils/pengaturanTabs';
 
@@ -51,6 +52,7 @@ const props = defineProps({
 });
 
 const confirm = useConfirm();
+const { isInPageLoading } = usePageLoading();
 
 const pengaturanTabs = PENGATURAN_TABS;
 
@@ -245,6 +247,7 @@ async function handleDelete(row) {
         <DataTable
             :columns="columns"
             :rows="dokumenList"
+            :loading="isInPageLoading"
             empty-text="Belum ada dokumen resmi PPID yang diunggah."
         >
             <template #cell-judul_dokumen="{ row }">

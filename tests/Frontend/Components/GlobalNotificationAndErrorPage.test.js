@@ -6,6 +6,7 @@ import BaseCallout from '@/Components/BaseCallout.vue';
 import GlobalNotificationHost from '@/Components/GlobalNotificationHost.vue';
 import { useConfirm } from '@/Composables/useConfirm';
 import { useNotification } from '@/Composables/useNotification';
+import { resetPageLoading } from '@/Composables/usePageLoading';
 import ErrorPage from '@/Pages/ErrorPage.vue';
 
 describe('Sub-Fase 3.1: Global Notification, Confirm Dialog, BaseCallout & ErrorPage', () => {
@@ -13,11 +14,13 @@ describe('Sub-Fase 3.1: Global Notification, Confirm Dialog, BaseCallout & Error
         vi.useFakeTimers();
         useNotification().clear();
         useConfirm().reset();
+        resetPageLoading();
     });
 
     afterEach(() => {
         useNotification().clear();
         useConfirm().reset();
+        resetPageLoading();
         vi.useRealTimers();
     });
 
@@ -240,6 +243,26 @@ describe('Sub-Fase 3.1: Global Notification, Confirm Dialog, BaseCallout & Error
 
             vi.advanceTimersByTime(3500);
             expect(router.visit).toHaveBeenCalledWith('/login');
+            expiredWrapper.unmount();
+        });
+
+        it('menampilkan error-page-skeleton saat tombol kembali atau pemulihan sesi diklik', async () => {
+            const notFoundWrapper = mount(ErrorPage, {
+                props: { status: 404 },
+            });
+            expect(notFoundWrapper.find('[data-testid="error-page-skeleton"]').exists()).toBe(false);
+
+            await notFoundWrapper.get('[data-testid="error-action-btn"]').trigger('click');
+            await nextTick();
+            expect(notFoundWrapper.find('[data-testid="error-page-skeleton"]').exists()).toBe(true);
+            notFoundWrapper.unmount();
+
+            const expiredWrapper = mount(ErrorPage, {
+                props: { status: 419 },
+            });
+            await expiredWrapper.get('[data-testid="error-action-btn"]').trigger('click');
+            await nextTick();
+            expect(expiredWrapper.find('[data-testid="error-page-skeleton"]').exists()).toBe(true);
             expiredWrapper.unmount();
         });
     });

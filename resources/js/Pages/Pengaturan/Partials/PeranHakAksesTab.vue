@@ -15,6 +15,10 @@ const props = defineProps({
         type: Array,
         default: () => [],
     },
+    loading: {
+        type: Boolean,
+        default: false,
+    },
 });
 
 const confirm = useConfirm();
@@ -88,6 +92,7 @@ defineExpose({
         <DataTable
             :columns="columns"
             :rows="roles"
+            :loading="loading"
             empty-text="Belum ada peran akses terdaftar."
         >
             <template #cell-display_name="{ row }">

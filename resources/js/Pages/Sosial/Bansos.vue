@@ -21,6 +21,7 @@ import DataTable from '@/Components/DataTable.vue';
 import BaseButton from '@/Components/BaseButton.vue';
 import { useConfirm } from '@/Composables/useConfirm';
 import { useFileDownload } from '@/Composables/useFileDownload';
+import { usePageLoading } from '@/Composables/usePageLoading';
 import { usePermissions } from '@/Composables/usePermissions';
 import {
     DEFAULT_OPSI_JENIS_BANTUAN,
@@ -89,6 +90,10 @@ const props = defineProps({
 const confirm = useConfirm();
 const { downloadFile, isDownloading } = useFileDownload();
 const { can } = usePermissions();
+const { isYearReloading, isInPageLoading } = usePageLoading();
+const isBansosRefreshing = computed(
+    () => isYearReloading.value || isInPageLoading.value,
+);
 
 const isOperator = computed(() => can('manage_bansos'));
 const canPrintReports = computed(() => can('print_reports'));
@@ -355,6 +360,7 @@ async function handleDeleteBansos(item) {
                     :subtext="`Tercatat di TA ${tahun_anggaran}`"
                     tone="blue"
                     :icon="Users"
+                    :loading="isBansosRefreshing"
                 />
                 <StatCard
                     label="Bansos Per KK (KPM)"
@@ -362,6 +368,7 @@ async function handleDeleteBansos(item) {
                     subtext="PKH, BPNT, BLT-DD, CBP, RTLH"
                     tone="emerald"
                     :icon="CheckCircle2"
+                    :loading="isBansosRefreshing"
                 />
                 <StatCard
                     label="Bansos Perorangan"
@@ -369,6 +376,7 @@ async function handleDeleteBansos(item) {
                     subtext="PIP, PBI-JK, Lansia, Disabilitas"
                     tone="amber"
                     :icon="UserCheck"
+                    :loading="isBansosRefreshing"
                 />
                 <StatCard
                     label="Bantuan Kelompok Masyarakat"
@@ -376,6 +384,7 @@ async function handleDeleteBansos(item) {
                     subtext="Kelompok Tani, UMKM, Sarana Tani"
                     tone="neutral"
                     :icon="HeartHandshake"
+                    :loading="isBansosRefreshing"
                 />
             </div>
 
@@ -442,6 +451,7 @@ async function handleDeleteBansos(item) {
                 <DataTable
                     :columns="penerimaColumns"
                     :rows="filteredPenerima"
+                    :loading="isBansosRefreshing"
                     :empty-title="`Belum ada data penerima bantuan sosial pada Tahun Anggaran ${tahun_anggaran}`"
                     empty-description="Tambahkan penerima secara manual atau impor daftar NIK penerima melalui berkas Excel."
                 >

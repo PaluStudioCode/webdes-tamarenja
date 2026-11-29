@@ -7,6 +7,7 @@ import BaseButton from '@/Components/BaseButton.vue';
 import BaseModal from '@/Components/BaseModal.vue';
 import BaseCallout from '@/Components/BaseCallout.vue';
 import NikSearchAutocomplete from '@/Components/NikSearchAutocomplete.vue';
+import SkeletonBlock from '@/Components/Skeleton/SkeletonBlock.vue';
 import StatusBadge from '@/Components/StatusBadge.vue';
 import { usePermissions } from '@/Composables/usePermissions';
 import {
@@ -56,6 +57,7 @@ const canManagePengaturan = computed(() => can('manage_settings'));
 
 const isEditing = computed(() => Boolean(props.editingItem));
 const isSubmitting = ref(false);
+const isLoadingKkHistory = ref(false);
 const initialResidentForForm = ref(null);
 const kkHistoryInfo = ref(null);
 const formErrors = ref({});
@@ -133,13 +135,17 @@ const modalOpsiJenisByKategori = computed(() => {
 async function loadKkHistory(pendudukId) {
     if (!pendudukId) {
         kkHistoryInfo.value = null;
+        isLoadingKkHistory.value = false;
         return;
     }
+    isLoadingKkHistory.value = true;
     try {
         const res = await axios.get(`/panel/sosial/bansos/cek-kk/${pendudukId}`);
         kkHistoryInfo.value = res.data;
     } catch {
         kkHistoryInfo.value = null;
+    } finally {
+        isLoadingKkHistory.value = false;
     }
 }
 
@@ -660,9 +666,22 @@ defineExpose({
                 </div>
             </div>
 
+            <!-- Skeleton Cek Riwayat Bantuan 1 KK -->
+            <div
+                v-if="isLoadingKkHistory"
+                data-testid="bansos-kk-history-skeleton"
+                role="status"
+                aria-busy="true"
+                class="space-y-2 rounded-lg border border-slate-200 bg-slate-50 p-3.5"
+            >
+                <span class="sr-only">Memeriksa riwayat bansos 1 KK...</span>
+                <SkeletonBlock class="h-4 w-56" />
+                <SkeletonBlock class="h-3.5 w-72 max-w-full" />
+            </div>
+
             <!-- Peringatan Konflik / Bantuan Ganda dalam 1 KK -->
             <BaseCallout
-                v-if="batchConflictMessage"
+                v-else-if="batchConflictMessage"
                 data-testid="batch-conflict-callout"
                 variant="danger"
                 title="Terdapat Konflik Data Penerima"

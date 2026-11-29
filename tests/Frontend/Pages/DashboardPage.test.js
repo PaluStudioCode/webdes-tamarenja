@@ -1,7 +1,12 @@
 import { flushPromises, mount } from '@vue/test-utils';
+import { nextTick } from 'vue';
 import { usePage } from '@inertiajs/vue3';
 import axios from 'axios';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+    resetPageLoading,
+    setYearReloading,
+} from '@/Composables/usePageLoading';
 import Dashboard from '@/Pages/Panel/Dashboard.vue';
 
 vi.mock('axios', () => ({
@@ -109,7 +114,12 @@ const sampleDashboardProps = {
 describe('Dashboard (/panel/dashboard)', () => {
     beforeEach(() => {
         vi.clearAllMocks();
+        resetPageLoading();
         setupAuthRole('sekdes');
+    });
+
+    afterEach(() => {
+        resetPageLoading();
     });
 
     it('merender 4 kartu ringkasan statistik interaktif beserta tautan modul masing-masing', () => {
@@ -305,5 +315,28 @@ describe('Dashboard (/panel/dashboard)', () => {
         expect(pelayananWrap.find('[data-testid="pdf-shortcut-surat-keluar"]').exists()).toBe(true);
         expect(pelayananWrap.find('[data-testid="pdf-shortcut-surat-masuk"]').exists()).toBe(true);
         expect(pelayananWrap.find('[data-testid="pdf-shortcut-bansos"]').exists()).toBe(false);
+    });
+
+    it('menampilkan in-place skeleton pada StatCard, grafik APBDes, pintasan PDF, dan tabel proyek saat ganti Tahun Anggaran', async () => {
+        const wrapper = mount(Dashboard, { props: sampleDashboardProps });
+
+        expect(wrapper.findAll('[data-testid="stat-card-skeleton"]')).toHaveLength(0);
+        expect(wrapper.find('[data-testid="pdf-shortcuts-skeleton"]').exists()).toBe(false);
+        expect(wrapper.find('[data-testid="dashboard-projects-skeleton"]').exists()).toBe(false);
+
+        setYearReloading(true);
+        await nextTick();
+
+        expect(wrapper.findAll('[data-testid="stat-card-skeleton"]')).toHaveLength(4);
+        expect(wrapper.find('[data-testid="apbdes-chart-skeleton"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="pdf-shortcuts-skeleton"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="dashboard-projects-skeleton"]').exists()).toBe(true);
+
+        setYearReloading(false);
+        await nextTick();
+
+        expect(wrapper.findAll('[data-testid="stat-card-skeleton"]')).toHaveLength(0);
+        expect(wrapper.find('[data-testid="apbdes-chart-container"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="dashboard-projects-skeleton"]').exists()).toBe(false);
     });
 });

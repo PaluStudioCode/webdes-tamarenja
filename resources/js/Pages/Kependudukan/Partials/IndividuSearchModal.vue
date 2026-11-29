@@ -4,6 +4,7 @@ import axios from 'axios';
 import { Eye, Loader2, Search } from 'lucide-vue-next';
 import BaseModal from '@/Components/BaseModal.vue';
 import BaseButton from '@/Components/BaseButton.vue';
+import SkeletonBlock from '@/Components/Skeleton/SkeletonBlock.vue';
 import StatusBadge from '@/Components/StatusBadge.vue';
 import { formatNumber } from '@/Utils/formatters';
 import {
@@ -437,11 +438,28 @@ function handleClose() {
                 v-else-if="
                     isSearchingIndividu && individuSearchResults.length === 0
                 "
-                data-testid="search-individu-loading"
-                class="flex items-center justify-center gap-2 rounded-lg border border-slate-200 bg-slate-50/60 px-4 py-8 text-xs text-slate-500"
+                data-testid="search-individu-skeleton"
+                role="status"
+                aria-busy="true"
+                class="divide-y divide-slate-200 overflow-hidden rounded-lg border border-slate-200 bg-white"
             >
-                <Loader2 class="h-4 w-4 animate-spin text-blue-600" />
-                <span>Mencari data individu di seluruh database desa...</span>
+                <span class="sr-only">Mencari data individu...</span>
+                <div
+                    v-for="i in 4"
+                    :key="`ind-sk-${i}`"
+                    class="flex flex-col justify-between gap-3 p-3.5 sm:flex-row sm:items-center"
+                >
+                    <div class="flex-1 space-y-2">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <SkeletonBlock class="h-4 w-44" />
+                            <SkeletonBlock class="h-5 w-14" rounded="full" />
+                            <SkeletonBlock class="h-5 w-16" rounded="full" />
+                        </div>
+                        <SkeletonBlock class="h-3.5 w-64 max-w-full" />
+                        <SkeletonBlock class="h-3 w-56 max-w-full" />
+                    </div>
+                    <SkeletonBlock class="h-8 w-24 shrink-0" />
+                </div>
             </div>
 
             <div v-else class="space-y-2">

@@ -18,6 +18,7 @@ import BaseModal from '@/Components/BaseModal.vue';
 import BuatSuratLoketModal from '@/Components/BuatSuratLoketModal.vue';
 import { useConfirm } from '@/Composables/useConfirm';
 import { useFileDownload } from '@/Composables/useFileDownload';
+import { usePageLoading } from '@/Composables/usePageLoading';
 import { usePermissions } from '@/Composables/usePermissions';
 
 const props = defineProps({
@@ -71,6 +72,10 @@ const page = usePage();
 const confirm = useConfirm();
 const { downloadFile, isDownloading } = useFileDownload();
 const { can } = usePermissions();
+const { isYearReloading, isInPageLoading } = usePageLoading();
+const isTableRefreshing = computed(
+    () => isYearReloading.value || isInPageLoading.value,
+);
 
 const isOperator = computed(() => can('manage_persuratan'));
 const canPrintReports = computed(() => can('print_reports'));
@@ -360,6 +365,7 @@ async function submitBatalkan() {
             <DataTable
                 :columns="columns"
                 :rows="filteredSurat"
+                :loading="isTableRefreshing"
                 :empty-title="`Belum ada catatan Buku Agenda Surat Keluar pada Tahun ${tahun_surat}`"
                 empty-description="Surat yang diterbitkan dari Loket maupun hasil verifikasi permohonan online akan otomatis tercatat di sini."
             >

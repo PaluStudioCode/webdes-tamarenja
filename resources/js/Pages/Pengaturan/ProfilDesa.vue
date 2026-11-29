@@ -5,6 +5,8 @@ import { BarChart3, FileText, Globe, MapPin, Save } from 'lucide-vue-next';
 import BaseButton from '@/Components/BaseButton.vue';
 import ContextualTabs from '@/Components/ContextualTabs.vue';
 import PageHeader from '@/Components/PageHeader.vue';
+import SkeletonBlock from '@/Components/Skeleton/SkeletonBlock.vue';
+import { usePageLoading } from '@/Composables/usePageLoading';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import { PENGATURAN_TABS } from '@/Utils/pengaturanTabs';
 import IdentitasWilayahSection from './Partials/IdentitasWilayahSection.vue';
@@ -24,6 +26,7 @@ const props = defineProps({
 });
 
 const page = usePage();
+const { isInPageLoading } = usePageLoading();
 const pengaturanTabs = PENGATURAN_TABS;
 
 const sectionMenu = [
@@ -610,7 +613,36 @@ function submitProfil() {
             </aside>
 
             <!-- Panel Konten Fokus (1 Kategori Aktif per Waktu, 1 Form Global) -->
-            <form class="lg:col-span-9" @submit.prevent="submitProfil">
+            <div
+                v-if="isInPageLoading"
+                data-testid="profil-desa-skeleton"
+                role="status"
+                aria-busy="true"
+                aria-label="Memuat formulir profil desa"
+                class="space-y-5 rounded-lg border border-slate-200 bg-white p-6 shadow-xs lg:col-span-9"
+            >
+                <div class="space-y-2 border-b border-slate-100 pb-4">
+                    <SkeletonBlock class="h-5 w-48" />
+                    <SkeletonBlock class="h-3.5 w-80" />
+                </div>
+
+                <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <div
+                        v-for="idx in 6"
+                        :key="`profil-sk-${idx}`"
+                        class="space-y-2"
+                    >
+                        <SkeletonBlock class="h-3.5 w-32" />
+                        <SkeletonBlock class="h-10 w-full" rounded="md" />
+                    </div>
+                </div>
+
+                <div class="space-y-2 pt-2">
+                    <SkeletonBlock class="h-3.5 w-40" />
+                    <SkeletonBlock class="h-24 w-full" rounded="md" />
+                </div>
+            </div>
+            <form v-else class="lg:col-span-9" @submit.prevent="submitProfil">
                 <IdentitasWilayahSection
                     v-show="activeSection === 'identitas'"
                     :form-state="formState"

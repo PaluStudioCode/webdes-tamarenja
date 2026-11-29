@@ -10,6 +10,7 @@ import PageHeader from '@/Components/PageHeader.vue';
 import StatusBadge from '@/Components/StatusBadge.vue';
 import UnifiedFilterBar from '@/Components/UnifiedFilterBar.vue';
 import { useConfirm } from '@/Composables/useConfirm';
+import { usePageLoading } from '@/Composables/usePageLoading';
 import {
     DEFAULT_ROLE_OPTIONS,
     resolveRoleLabel,
@@ -56,6 +57,7 @@ const props = defineProps({
 
 const page = usePage();
 const confirm = useConfirm();
+const { isInPageLoading } = usePageLoading();
 
 const currentUserId = computed(() => Number(page.props?.auth?.user?.id || 0));
 
@@ -391,6 +393,7 @@ async function handleDeleteUser(row) {
             <DataTable
                 :columns="columns"
                 :rows="users"
+                :loading="isInPageLoading"
                 empty-text="Belum ada akun pengguna yang sesuai kriteria pencarian."
             >
             <template #cell-name="{ row }">
@@ -490,6 +493,7 @@ async function handleDeleteUser(row) {
             ref="peranTabRef"
             :roles="roles"
             :permission-groups="permissionGroups"
+            :loading="isInPageLoading"
         />
 
         <!-- Modal Tambah / Edit Pengguna & Reset Kata Sandi -->

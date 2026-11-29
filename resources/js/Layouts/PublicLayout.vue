@@ -12,6 +12,8 @@ import {
     X,
 } from 'lucide-vue-next';
 import GlobalNotificationHost from '@/Components/GlobalNotificationHost.vue';
+import PageSkeleton from '@/Components/Skeleton/PageSkeleton.vue';
+import { usePageLoading } from '@/Composables/usePageLoading';
 
 defineProps({
     noPadding: {
@@ -21,6 +23,7 @@ defineProps({
 });
 
 const page = usePage();
+const { isRouteNavigating, targetSkeletonPreset } = usePageLoading();
 
 const isMobileMenuOpen = ref(false);
 const scrollProgress = ref(0);
@@ -391,17 +394,21 @@ watch(
         </header>
 
         <!-- Slot Opsional Hero / Sub-header Lebar Penuh -->
-        <slot name="banner" />
+        <slot v-if="!isRouteNavigating" name="banner" />
 
         <!-- Kontainer Konten Utama max-w-7xl -->
         <main
             data-testid="public-main-container"
             :class="[
                 'mx-auto w-full max-w-7xl flex-1 px-4 sm:px-6 lg:px-8',
-                noPadding ? '' : 'py-8 sm:py-10',
+                noPadding && !isRouteNavigating ? '' : 'py-8 sm:py-10',
             ]"
         >
-            <slot />
+            <PageSkeleton
+                v-if="isRouteNavigating"
+                :preset="targetSkeletonPreset"
+            />
+            <slot v-else />
         </main>
 
         <!-- Footer Resmi Pemerintah Desa -->

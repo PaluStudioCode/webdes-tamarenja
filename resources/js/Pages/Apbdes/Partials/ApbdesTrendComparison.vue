@@ -10,6 +10,7 @@ import {
     Tooltip,
 } from 'chart.js';
 import { Bar } from 'vue-chartjs';
+import SkeletonBlock from '@/Components/Skeleton/SkeletonBlock.vue';
 import StatusBadge from '@/Components/StatusBadge.vue';
 import { formatPercentage, formatRupiah } from '@/Utils/formatters';
 
@@ -23,6 +24,10 @@ ChartJS.register(
 );
 
 const props = defineProps({
+    loading: {
+        type: Boolean,
+        default: false,
+    },
     tahunAnggaran: {
         type: Number,
         required: true,
@@ -202,7 +207,32 @@ const chartOptions = {
 </script>
 
 <template>
-    <div class="space-y-6">
+    <div
+        v-if="loading"
+        data-testid="apbdes-trend-skeleton"
+        role="status"
+        aria-busy="true"
+        class="space-y-6"
+    >
+        <span class="sr-only">Memuat grafik perbandingan APBDes...</span>
+        <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
+            <div
+                v-for="c in 2"
+                :key="`trend-chart-sk-${c}`"
+                class="rounded-lg border border-slate-200 bg-white p-6 space-y-4"
+            >
+                <SkeletonBlock class="h-5 w-60" />
+                <SkeletonBlock class="h-3.5 w-72 max-w-full" />
+                <SkeletonBlock class="h-72 w-full" rounded="lg" />
+            </div>
+        </div>
+        <div class="rounded-lg border border-slate-200 bg-white p-5 space-y-3">
+            <SkeletonBlock class="h-4 w-64" />
+            <SkeletonBlock v-for="r in 3" :key="`trend-row-sk-${r}`" class="h-10 w-full" />
+        </div>
+    </div>
+
+    <div v-else class="space-y-6">
         <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
             <div class="rounded-lg border border-slate-200 bg-white p-6">
                 <h2 class="text-base font-semibold text-slate-900">

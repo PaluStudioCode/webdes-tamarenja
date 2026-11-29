@@ -1,6 +1,7 @@
 <script setup>
 import { computed } from 'vue';
 import { Link } from '@inertiajs/vue3';
+import SkeletonBlock from '@/Components/Skeleton/SkeletonBlock.vue';
 
 const props = defineProps({
     label: {
@@ -28,6 +29,10 @@ const props = defineProps({
     href: {
         type: String,
         default: '',
+    },
+    loading: {
+        type: Boolean,
+        default: false,
     },
 });
 
@@ -78,19 +83,34 @@ const subtextClass = computed(
             />
         </div>
 
-        <p
-            data-testid="stat-card-value"
-            class="mt-2 text-2xl font-semibold tabular-nums text-slate-900"
-        >
-            {{ value }}
-        </p>
+        <template v-if="loading">
+            <div
+                data-testid="stat-card-skeleton"
+                role="status"
+                aria-busy="true"
+                class="mt-2 space-y-2"
+            >
+                <SkeletonBlock class="h-7 w-28" />
+                <SkeletonBlock v-if="subtext" class="h-3.5 w-40 max-w-full" />
+                <span class="sr-only">Memuat ringkasan...</span>
+            </div>
+        </template>
 
-        <p
-            v-if="subtext"
-            data-testid="stat-card-subtext"
-            :class="['mt-1.5 text-xs tabular-nums', subtextClass]"
-        >
-            {{ subtext }}
-        </p>
+        <template v-else>
+            <p
+                data-testid="stat-card-value"
+                class="mt-2 text-2xl font-semibold tabular-nums text-slate-900"
+            >
+                {{ value }}
+            </p>
+
+            <p
+                v-if="subtext"
+                data-testid="stat-card-subtext"
+                :class="['mt-1.5 text-xs tabular-nums', subtextClass]"
+            >
+                {{ subtext }}
+            </p>
+        </template>
     </component>
 </template>

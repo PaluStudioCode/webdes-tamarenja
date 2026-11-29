@@ -1,12 +1,21 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mount } from '@vue/test-utils';
+import { nextTick, reactive } from 'vue';
+import * as InertiaVue from '@inertiajs/vue3';
 import { usePage } from '@inertiajs/vue3';
+import {
+    SMART_DELAY_MS,
+    handleVisitStart,
+    resetPageLoading,
+} from '@/Composables/usePageLoading';
 import LayananMandiriIndex from '@/Pages/LayananMandiri/Index.vue';
+import CekBansosTab from '@/Pages/LayananMandiri/Partials/CekBansosTab.vue';
 import VerifikasiSurat from '@/Pages/LayananMandiri/VerifikasiSurat.vue';
 
 describe('Layanan Mandiri & Verifikasi QR Pages (Sub-Fase 10.2)', () => {
     beforeEach(() => {
         vi.clearAllMocks();
+        resetPageLoading();
         const page = usePage();
         page.url = '/layanan-mandiri';
         page.props.auth = { user: null };
@@ -16,6 +25,11 @@ describe('Layanan Mandiri & Verifikasi QR Pages (Sub-Fase 10.2)', () => {
             kabupaten: 'Donggala',
             provinsi: 'Sulawesi Tengah',
         };
+    });
+
+    afterEach(() => {
+        resetPageLoading();
+        vi.useRealTimers();
     });
 
     it('dynamically updates NIK and Birthdate labels when switching between sku, kelahiran, and kematian and ensures >= 44px mobile touch height', async () => {
@@ -160,5 +174,48 @@ describe('Layanan Mandiri & Verifikasi QR Pages (Sub-Fase 10.2)', () => {
 
         expect(invalidWrapper.find('[data-testid="banner-verifikasi-tidak-terdaftar"]').exists()).toBe(true);
         expect(invalidWrapper.text()).toContain('DOKUMEN TIDAK TERDAFTAR PADA BUKU AGENDA DESA');
+    });
+
+    it('renders cek-bansos-skeleton while bansos lookup is processing and PageSkeleton on route transition in VerifikasiSurat', async () => {
+        const processingForm = reactive({
+            nik: '7203181205900001',
+            tanggal_lahir: '1990-05-12',
+            errors: {},
+            processing: true,
+            post: vi.fn(),
+        });
+        const useFormSpy = vi
+            .spyOn(InertiaVue, 'useForm')
+            .mockReturnValueOnce(processingForm);
+
+        const cekWrapper = mount(CekBansosTab, {
+            props: { hasilBansos: null },
+        });
+        expect(cekWrapper.find('[data-testid="cek-bansos-skeleton"]').exists()).toBe(true);
+        expect(cekWrapper.find('[data-testid="hasil-cek-bansos-card"]').exists()).toBe(false);
+
+        processingForm.processing = false;
+        await nextTick();
+        expect(cekWrapper.find('[data-testid="cek-bansos-skeleton"]').exists()).toBe(false);
+        useFormSpy.mockRestore();
+        cekWrapper.unmount();
+
+        // Transisi lintas halaman pada VerifikasiSurat via PublicLayout
+        vi.useFakeTimers();
+        const verifWrapper = mount(VerifikasiSurat, {
+            props: { status_verifikasi: 'tidak_terdaftar', dokumen: null },
+        });
+        handleVisitStart(
+            { detail: { visit: { method: 'get', url: '/layanan-mandiri' } } },
+            '/verifikasi-surat/abc',
+        );
+        vi.advanceTimersByTime(SMART_DELAY_MS);
+        await nextTick();
+
+        expect(verifWrapper.find('[data-testid="page-skeleton"]').exists()).toBe(true);
+        expect(
+            verifWrapper.get('[data-testid="page-skeleton"]').attributes('data-skeleton-preset'),
+        ).toBe('public-form');
+        verifWrapper.unmount();
     });
 });

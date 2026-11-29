@@ -17,6 +17,7 @@ import BaseButton from '@/Components/BaseButton.vue';
 import { useConfirm } from '@/Composables/useConfirm';
 import { useFileDownload } from '@/Composables/useFileDownload';
 import { useNotification } from '@/Composables/useNotification';
+import { usePageLoading } from '@/Composables/usePageLoading';
 import { usePermissions } from '@/Composables/usePermissions';
 import { formatPercentage, formatRupiah } from '@/Utils/formatters';
 import {
@@ -74,6 +75,10 @@ const confirm = useConfirm();
 const { downloadFile, isDownloading } = useFileDownload();
 const notify = useNotification();
 const { can } = usePermissions();
+const { isYearReloading, isInPageLoading } = usePageLoading();
+const isApbdesRefreshing = computed(
+    () => isYearReloading.value || isInPageLoading.value,
+);
 
 function handleCetakPdfApbdes() {
     if (!currentDocument.value?.id) {
@@ -498,22 +503,26 @@ function saveApbdesDocument() {
                     :value="formatRupiah(liveRingkasan.total_pagu_pendapatan)"
                     :subtext="`Realisasi ${formatRupiah(liveRingkasan.total_realisasi_pendapatan)} (${formatPercentage(liveRingkasan.persentase_realisasi_pendapatan)})`"
                     :icon="FileSpreadsheet"
+                    :loading="isApbdesRefreshing"
                 />
                 <StatCard
                     label="Total Belanja (5 Bidang)"
                     :value="formatRupiah(liveRingkasan.total_pagu_belanja)"
                     :subtext="`Realisasi ${formatRupiah(liveRingkasan.total_realisasi_belanja)} (${formatPercentage(liveRingkasan.persentase_serapan_belanja)})`"
                     :icon="TrendingUp"
+                    :loading="isApbdesRefreshing"
                 />
                 <StatCard
                     label="Pembiayaan Netto"
                     :value="formatRupiah(liveRingkasan.pembiayaan_netto_pagu)"
                     :subtext="pembiayaanNettoSubtext"
+                    :loading="isApbdesRefreshing"
                 />
                 <StatCard
                     label="Sisa Anggaran Belanja"
                     :value="formatRupiah(liveRingkasan.sisa_anggaran_belanja)"
                     :tone="liveRingkasan.is_pagu_seimbang ? 'emerald' : 'amber'"
+                    :loading="isApbdesRefreshing"
                     :subtext="
                         liveRingkasan.is_pagu_seimbang
                             ? 'Struktur Pagu APBDes Seimbang (Selisih Rp 0)'
@@ -526,8 +535,18 @@ function saveApbdesDocument() {
 
             <!-- TAB 1: RINCIAN POS ANGGARAN -->
             <div v-if="activeTab === 'rincian'" class="space-y-6">
+                <ApbdesRincianTable
+                    v-if="isApbdesRefreshing"
+                    :loading="true"
+                    :form-metadata="formMetadata"
+                    :grouped-rows="groupedRows"
+                    :get-row-validation-error="getRowValidationError"
+                    :get-row-total-realisasi="getRowTotalRealisasi"
+                    :get-row-percentage="getRowPercentage"
+                />
+
                 <div
-                    v-if="!hasDocument"
+                    v-else-if="!hasDocument"
                     data-testid="apbdes-empty-state"
                     class="flex flex-col items-center justify-center rounded-lg border border-dashed border-slate-300 bg-white px-6 py-14 text-center"
                 >
@@ -613,6 +632,7 @@ function saveApbdesDocument() {
             <!-- TAB 2: GRAFIK & PERBANDINGAN LINTAS TAHUN -->
             <ApbdesTrendComparison
                 v-else-if="activeTab === 'grafik'"
+                :loading="isApbdesRefreshing"
                 :tahun-anggaran="tahun_anggaran"
                 :jenis-label="currentDocument?.jenis_label || 'APBDes'"
                 :editable-rows="editableRows"

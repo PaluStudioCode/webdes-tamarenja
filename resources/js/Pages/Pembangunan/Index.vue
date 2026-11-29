@@ -24,6 +24,7 @@ import ProyekDetailModal from '@/Components/ProyekDetailModal.vue';
 import BaseButton from '@/Components/BaseButton.vue';
 import { useConfirm } from '@/Composables/useConfirm';
 import { useFileDownload } from '@/Composables/useFileDownload';
+import { usePageLoading } from '@/Composables/usePageLoading';
 import { usePermissions } from '@/Composables/usePermissions';
 import { formatRupiah } from '@/Utils/formatters';
 
@@ -66,6 +67,10 @@ const page = usePage();
 const confirm = useConfirm();
 const { downloadFile, isDownloading } = useFileDownload();
 const { can } = usePermissions();
+const { isYearReloading, isInPageLoading } = usePageLoading();
+const isRefreshing = computed(
+    () => isYearReloading.value || isInPageLoading.value,
+);
 const canPrintReports = computed(() => can('print_reports'));
 
 function handleCetakRekapProyek() {
@@ -252,24 +257,28 @@ async function confirmDeleteProyek(proyekItem) {
                     :value="ringkasan?.total_proyek ?? proyek.length"
                     subtext="Kegiatan infrastruktur desa TA aktif"
                     :icon="Hammer"
+                    :loading="isRefreshing"
                 />
                 <StatCard
                     label="Proyek Selesai"
                     :value="ringkasan?.jumlah_selesai ?? 0"
                     subtext="Tuntas 100% dan terdokumentasi"
                     :icon="CheckCircle2"
+                    :loading="isRefreshing"
                 />
                 <StatCard
                     label="Sedang Dikerjakan"
                     :value="ringkasan?.jumlah_sedang_dikerjakan ?? 0"
                     subtext="Pengerjaan fisik aktif di lapangan"
                     :icon="Clock"
+                    :loading="isRefreshing"
                 />
                 <StatCard
                     label="Total Alokasi Anggaran"
                     :value="formatRupiah(ringkasan?.total_pagu || 0)"
                     subtext="Akumulasi pagu proyek infrastruktur"
                     :icon="FileSpreadsheet"
+                    :loading="isRefreshing"
                 />
             </div>
 
@@ -335,6 +344,7 @@ async function confirmDeleteProyek(proyekItem) {
             <DataTable
                 :columns="columns"
                 :rows="filteredProjects"
+                :loading="isRefreshing"
                 :empty-title="`Belum ada data proyek pembangunan pada Tahun Anggaran ${tahun_anggaran}`"
                 empty-description="Tambahkan kegiatan pembangunan fisik desa untuk mulai mendokumentasikan progres dan transparansi publik."
                 :empty-action-label="isOperator ? '+ Tambah Proyek' : ''"

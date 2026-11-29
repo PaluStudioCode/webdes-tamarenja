@@ -21,6 +21,7 @@ import BaseButton from '@/Components/BaseButton.vue';
 import BaseCallout from '@/Components/BaseCallout.vue';
 import { useConfirm } from '@/Composables/useConfirm';
 import { useFileDownload } from '@/Composables/useFileDownload';
+import { usePageLoading } from '@/Composables/usePageLoading';
 import { usePermissions } from '@/Composables/usePermissions';
 import { formatNumber } from '@/Utils/formatters';
 import {
@@ -64,6 +65,7 @@ const props = defineProps({
 const page = usePage();
 const confirm = useConfirm();
 const { can } = usePermissions();
+const { isInPageLoading } = usePageLoading();
 
 const isOperator = computed(() => can('manage_kependudukan'));
 
@@ -192,6 +194,7 @@ function handleResetFilters() {
 const isSearchIndividuModalOpen = ref(false);
 
 const isDetailKkModalOpen = ref(false);
+const isLoadingDetailKk = ref(false);
 const detailKkSnapshot = ref(null);
 const highlightedMemberId = ref(null);
 
@@ -233,6 +236,7 @@ watch(
 
 function openDetailKkModal(row, focusMemberId = null) {
     if (!row) return;
+    isLoadingDetailKk.value = false;
     highlightedMemberId.value = focusMemberId;
     detailKkSnapshot.value = row;
     isDetailKkModalOpen.value = true;
@@ -240,6 +244,7 @@ function openDetailKkModal(row, focusMemberId = null) {
 
 function closeDetailKkModal() {
     isDetailKkModalOpen.value = false;
+    isLoadingDetailKk.value = false;
     highlightedMemberId.value = null;
 }
 
@@ -272,15 +277,23 @@ async function handleShowKkFromIndividu(person) {
     }
 
     if (targetKkId) {
+        detailKkSnapshot.value = null;
+        highlightedMemberId.value = memberId;
+        isLoadingDetailKk.value = true;
+        isDetailKkModalOpen.value = true;
         try {
             const res = await axios.get(
                 `/panel/kependudukan/kartu-keluarga/${targetKkId}`,
             );
             if (res?.data?.data) {
-                openDetailKkModal(res.data.data, memberId);
+                detailKkSnapshot.value = res.data.data;
+            } else {
+                isDetailKkModalOpen.value = false;
             }
         } catch {
-            // Abaikan apabila gagal memuat detail KK
+            isDetailKkModalOpen.value = false;
+        } finally {
+            isLoadingDetailKk.value = false;
         }
     }
 }
@@ -529,6 +542,7 @@ function getKkRowActions(row) {
                     :rows="kartu_keluarga"
                     :row-actions="getKkRowActions"
                     :can-manage="isOperator"
+                    :loading="isInPageLoading"
                     :responsive-actions="true"
                     empty-text="Belum ada data Kartu Keluarga atau Penduduk yang sesuai dengan pencarian/filter."
                     :empty-action-label="isOperator ? '+ Tambah KK' : ''"
@@ -633,6 +647,7 @@ function getKkRowActions(row) {
         <KkDetailModal
             :show="isDetailKkModalOpen"
             :kk="activeDetailKk"
+            :loading="isLoadingDetailKk"
             :is-operator="isOperator"
             :highlighted-member-id="highlightedMemberId"
             @close="closeDetailKkModal"

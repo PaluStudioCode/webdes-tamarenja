@@ -3,8 +3,10 @@ import { ref } from 'vue';
 import { Head, router } from '@inertiajs/vue3';
 import { Download, FileText, Loader2 } from 'lucide-vue-next';
 import EmptyState from '@/Components/EmptyState.vue';
+import SkeletonBlock from '@/Components/Skeleton/SkeletonBlock.vue';
 import PublicLayout from '@/Layouts/PublicLayout.vue';
 import { useFileDownload } from '@/Composables/useFileDownload';
+import { usePageLoading } from '@/Composables/usePageLoading';
 
 const props = defineProps({
     dokumen: {
@@ -26,6 +28,7 @@ const props = defineProps({
 });
 
 const { downloadFile, isDownloading } = useFileDownload();
+const { isInPageLoading } = usePageLoading();
 const selectedKategori = ref(props.filters?.kategori || '');
 const selectedTahun = ref(props.filters?.tahun || '');
 
@@ -124,8 +127,42 @@ function applyFilters() {
                 </div>
             </div>
 
+            <div
+                v-if="isInPageLoading"
+                data-testid="public-unduhan-skeleton"
+                role="status"
+                aria-busy="true"
+                aria-label="Memuat daftar dokumen resmi PPID"
+                class="divide-y divide-slate-200 rounded-lg border border-slate-200 bg-white"
+            >
+                <div
+                    v-for="idx in 5"
+                    :key="`pub-ppid-sk-${idx}`"
+                    class="flex flex-col justify-between gap-4 p-5 sm:flex-row sm:items-center"
+                >
+                    <div class="flex min-w-0 flex-1 items-start gap-3">
+                        <SkeletonBlock
+                            class="mt-0.5 h-10 w-10 shrink-0"
+                            rounded="lg"
+                        />
+                        <div class="min-w-0 flex-1 space-y-2">
+                            <SkeletonBlock class="h-4 w-3/4 max-w-md" />
+                            <div class="flex flex-wrap items-center gap-2">
+                                <SkeletonBlock class="h-5 w-24" rounded="sm" />
+                                <SkeletonBlock class="h-3.5 w-20" />
+                                <SkeletonBlock class="h-3.5 w-16" />
+                            </div>
+                        </div>
+                    </div>
+                    <SkeletonBlock
+                        class="h-10 w-28 shrink-0"
+                        rounded="md"
+                    />
+                </div>
+            </div>
+
             <EmptyState
-                v-if="dokumen.length === 0"
+                v-else-if="dokumen.length === 0"
                 title="Belum ada dokumen resmi PPID pada kriteria ini"
                 description="Silakan pilih kategori atau tahun regulasi lainnya."
             />

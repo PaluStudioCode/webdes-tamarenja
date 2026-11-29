@@ -17,6 +17,7 @@ import StatusBadge from '@/Components/StatusBadge.vue';
 import BaseButton from '@/Components/BaseButton.vue';
 import BuatSuratLoketModal from '@/Components/BuatSuratLoketModal.vue';
 import { useConfirm } from '@/Composables/useConfirm';
+import { usePageLoading } from '@/Composables/usePageLoading';
 import { usePermissions } from '@/Composables/usePermissions';
 import VerifikasiSuratModal from './Partials/VerifikasiSuratModal.vue';
 import TolakSuratModal from './Partials/TolakSuratModal.vue';
@@ -54,6 +55,7 @@ const props = defineProps({
 
 const confirm = useConfirm();
 const { can } = usePermissions();
+const { isInPageLoading } = usePageLoading();
 const showBuatModal = ref(false);
 
 const isOperator = computed(() => can('manage_persuratan'));
@@ -241,6 +243,7 @@ async function handleDeleteAntrean(item) {
             <DataTable
                 :columns="columns"
                 :rows="filteredAntrean"
+                :loading="isInPageLoading"
                 empty-title="Belum ada permohonan surat online dari warga"
                 empty-description="Permohonan yang diajukan melalui halaman Layanan Mandiri Warga akan otomatis tampil di daftar antrean ini."
             >

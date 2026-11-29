@@ -1,5 +1,6 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { mount, flushPromises } from '@vue/test-utils';
+import { nextTick } from 'vue';
 import { router, usePage } from '@inertiajs/vue3';
 import axios from 'axios';
 import PersuratanAntrean from '@/Pages/Persuratan/Antrean.vue';
@@ -7,6 +8,11 @@ import PersuratanSuratKeluar from '@/Pages/Persuratan/SuratKeluar.vue';
 import PersuratanSuratMasuk from '@/Pages/Persuratan/SuratMasuk.vue';
 import BuatSuratLoketModal from '@/Components/BuatSuratLoketModal.vue';
 import { useConfirm } from '@/Composables/useConfirm';
+import {
+    resetPageLoading,
+    setInPageLoading,
+    setYearReloading,
+} from '@/Composables/usePageLoading';
 
 vi.mock('axios', () => ({
     default: {
@@ -485,5 +491,69 @@ describe('Sub-Fase 7.3: Antarmuka Grup Persuratan (/panel/persuratan/*), Cek Ban
         expect(wrapperKadesAntrean.find('[data-testid="btn-buat-surat-loket"]').exists()).toBe(false);
         expect(wrapperKadesAntrean.find('[data-testid="btn-verifikasi-antrean-102"]').exists()).toBe(false);
         expect(wrapperKadesAntrean.find('[data-testid="btn-tolak-antrean-102"]').exists()).toBe(false);
+    });
+
+    it('menampilkan in-place skeleton di Antrean, SuratKeluar, SuratMasuk, serta skeleton cek Bansos SKTM pada VerifikasiSuratModal', async () => {
+        resetPageLoading();
+
+        let resolveBansos;
+        axios.get.mockImplementationOnce(
+            () =>
+                new Promise((resolve) => {
+                    resolveBansos = resolve;
+                }),
+        );
+
+        const antreanWrap = mount(PersuratanAntrean, {
+            props: {
+                jumlah_menunggu: 1,
+                antrean: [
+                    {
+                        id: 201,
+                        penduduk_id: 55,
+                        nama_pemohon: 'Warga SKTM',
+                        nik_pemohon: '7203084506950055',
+                        jenis_surat: 'sktm',
+                        jenis_surat_label: 'SKTM',
+                        keperluan: 'Beasiswa',
+                        status: 'menunggu_verifikasi',
+                        status_label: 'Menunggu Verifikasi',
+                    },
+                ],
+            },
+        });
+
+        // 1. Skeleton cek bansos 1 KK pada VerifikasiSuratModal saat Axios pending
+        await antreanWrap.get('[data-testid="btn-verifikasi-antrean-201"]').trigger('click');
+        await nextTick();
+        expect(antreanWrap.find('[data-testid="verifikasi-bansos-skeleton"]').exists()).toBe(true);
+
+        resolveBansos({
+            data: {
+                status_kesejahteraan_label: 'Desil 1',
+                nomor_kk: '7203080101200055',
+                total_bantuan_aktif: 1,
+            },
+        });
+        await flushPromises();
+        expect(antreanWrap.find('[data-testid="verifikasi-bansos-skeleton"]').exists()).toBe(false);
+
+        // 2. Skeleton DataTable pada Antrean, SuratKeluar, dan SuratMasuk
+        const keluarWrap = mount(PersuratanSuratKeluar, {
+            props: { tahun_surat: 2026, surat_keluar: [] },
+        });
+        const masukWrap = mount(PersuratanSuratMasuk, {
+            props: { tahun_agenda: 2026, surat_masuk: [] },
+        });
+
+        setInPageLoading(true);
+        setYearReloading(true);
+        await nextTick();
+
+        expect(antreanWrap.find('[data-testid="data-table-skeleton"]').exists()).toBe(true);
+        expect(keluarWrap.find('[data-testid="data-table-skeleton"]').exists()).toBe(true);
+        expect(masukWrap.find('[data-testid="data-table-skeleton"]').exists()).toBe(true);
+
+        resetPageLoading();
     });
 });

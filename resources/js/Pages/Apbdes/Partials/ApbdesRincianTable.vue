@@ -2,9 +2,14 @@
 import { RotateCcw, Save } from 'lucide-vue-next';
 import BaseButton from '@/Components/BaseButton.vue';
 import CurrencyInput from '@/Components/CurrencyInput.vue';
+import SkeletonBlock from '@/Components/Skeleton/SkeletonBlock.vue';
 import { formatPercentage, formatRupiah } from '@/Utils/formatters';
 
 defineProps({
+    loading: {
+        type: Boolean,
+        default: false,
+    },
     formMetadata: {
         type: Object,
         required: true,
@@ -55,7 +60,50 @@ const emit = defineEmits(['save', 'reset']);
 </script>
 
 <template>
+    <div
+        v-if="loading"
+        data-testid="apbdes-rincian-skeleton"
+        role="status"
+        aria-busy="true"
+        class="space-y-6"
+    >
+        <span class="sr-only">Memuat rincian APBDes...</span>
+        <div class="grid grid-cols-1 gap-4 rounded-lg border border-slate-200 bg-white p-5 sm:grid-cols-2">
+            <div class="space-y-2">
+                <SkeletonBlock class="h-4 w-44" />
+                <SkeletonBlock class="h-10 w-full" />
+            </div>
+            <div class="space-y-2">
+                <SkeletonBlock class="h-4 w-40" />
+                <SkeletonBlock class="h-10 w-full" />
+            </div>
+        </div>
+        <div
+            v-for="g in 3"
+            :key="`apb-grp-sk-${g}`"
+            class="overflow-hidden rounded-lg border border-slate-200 bg-white"
+        >
+            <div class="border-b border-slate-200 bg-slate-50 px-5 py-3.5">
+                <SkeletonBlock class="h-4 w-52" />
+            </div>
+            <div class="divide-y divide-slate-100 p-4 space-y-3">
+                <div
+                    v-for="r in 4"
+                    :key="`apb-row-sk-${g}-${r}`"
+                    class="grid grid-cols-1 gap-3 pt-3 first:pt-0 sm:grid-cols-12 sm:items-center"
+                >
+                    <SkeletonBlock class="h-4 sm:col-span-5" />
+                    <SkeletonBlock class="h-9 sm:col-span-2" />
+                    <SkeletonBlock class="h-9 sm:col-span-2" />
+                    <SkeletonBlock class="h-4 sm:col-span-2" />
+                    <SkeletonBlock class="h-4 sm:col-span-1" />
+                </div>
+            </div>
+        </div>
+    </div>
+
     <form
+        v-else
         data-testid="form-rincian-apbdes"
         class="space-y-6"
         @submit.prevent="emit('save')"

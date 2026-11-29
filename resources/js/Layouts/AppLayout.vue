@@ -20,10 +20,13 @@ import {
     X,
 } from 'lucide-vue-next';
 import GlobalNotificationHost from '@/Components/GlobalNotificationHost.vue';
+import PageSkeleton from '@/Components/Skeleton/PageSkeleton.vue';
+import { usePageLoading } from '@/Composables/usePageLoading';
 import { usePermissions } from '@/Composables/usePermissions';
 
 const page = usePage();
 const { can, roleLabel: roleBadgeLabel } = usePermissions();
+const { isRouteNavigating, targetSkeletonPreset } = usePageLoading();
 
 const isSidebarCollapsed = ref(false);
 const isMobileDrawerOpen = ref(false);
@@ -759,7 +762,11 @@ onUnmounted(() => {
             <!-- Area Kerja Konten -->
             <main class="flex-1 p-4 sm:p-6 lg:p-8">
                 <div class="mx-auto max-w-7xl space-y-6">
-                    <slot />
+                    <PageSkeleton
+                        v-if="isRouteNavigating"
+                        :preset="targetSkeletonPreset"
+                    />
+                    <slot v-else />
                 </div>
             </main>
         </div>

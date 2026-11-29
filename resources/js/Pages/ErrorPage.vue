@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, onUnmounted } from 'vue';
+import { computed, onMounted, onUnmounted, ref } from 'vue';
 import { Head, Link, router, usePage } from '@inertiajs/vue3';
 import {
     ArrowLeft,
@@ -10,6 +10,8 @@ import {
     ShieldAlert,
 } from 'lucide-vue-next';
 import GlobalNotificationHost from '@/Components/GlobalNotificationHost.vue';
+import SkeletonBlock from '@/Components/Skeleton/SkeletonBlock.vue';
+import { usePageLoading } from '@/Composables/usePageLoading';
 
 const props = defineProps({
     status: {
@@ -23,6 +25,11 @@ const props = defineProps({
 });
 
 const page = usePage();
+const { isRouteNavigating } = usePageLoading();
+const isRecovering = ref(false);
+const showTransitionSkeleton = computed(
+    () => isRecovering.value || isRouteNavigating.value,
+);
 
 const isAuthenticated = computed(() => Boolean(page.props?.auth?.user));
 const isInternalUrl = computed(() =>
@@ -112,6 +119,7 @@ const safeTarget = computed(() => {
 let sessionRedirectTimer = null;
 
 function handleSessionRecovery() {
+    isRecovering.value = true;
     router.visit(safeTarget.value.href);
 }
 
@@ -140,6 +148,28 @@ onUnmounted(() => {
         class="flex min-h-screen items-center justify-center bg-slate-50 px-4 py-12 text-slate-900"
     >
         <div
+            v-if="showTransitionSkeleton"
+            data-testid="error-page-skeleton"
+            role="status"
+            aria-busy="true"
+            aria-label="Mengalihkan ke halaman tujuan"
+            class="w-full max-w-md rounded-lg border border-slate-200 bg-white p-6 text-center shadow-xs sm:p-8"
+        >
+            <div class="flex flex-col items-center space-y-4">
+                <SkeletonBlock class="h-3.5 w-40" />
+                <SkeletonBlock class="h-12 w-12" rounded="lg" />
+                <SkeletonBlock class="h-5 w-28" rounded="md" />
+                <SkeletonBlock class="h-6 w-56" />
+                <div class="w-full space-y-2">
+                    <SkeletonBlock class="mx-auto h-3.5 w-full" />
+                    <SkeletonBlock class="mx-auto h-3.5 w-4/5" />
+                </div>
+                <SkeletonBlock class="mt-2 h-10 w-44" rounded="md" />
+            </div>
+        </div>
+
+        <div
+            v-else
             class="w-full max-w-md rounded-lg border border-slate-200 bg-white p-6 text-center shadow-xs sm:p-8"
         >
             <p
@@ -206,6 +236,7 @@ onUnmounted(() => {
                     :href="safeTarget.href"
                     data-testid="error-action-btn"
                     class="inline-flex h-10 items-center justify-center gap-2 rounded-md bg-blue-700 px-5 text-sm font-medium text-white transition-colors hover:bg-blue-800 focus:outline-none focus:ring-2 focus:ring-blue-700 focus:ring-offset-1"
+                    @click="isRecovering = true"
                 >
                     <ArrowLeft class="h-4 w-4" :stroke-width="2" />
                     <span>{{ safeTarget.label }}</span>

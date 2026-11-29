@@ -5,6 +5,10 @@ import axios from 'axios';
 import { router, usePage } from '@inertiajs/vue3';
 import KependudukanIndex from '@/Pages/Kependudukan/Index.vue';
 import { useConfirm } from '@/Composables/useConfirm';
+import {
+    resetPageLoading,
+    setInPageLoading,
+} from '@/Composables/usePageLoading';
 
 function createSampleProps() {
     return {
@@ -203,9 +207,11 @@ function createSampleProps() {
 describe('Kependudukan/Index.vue Unified Interface', () => {
     beforeEach(() => {
         useConfirm().reset();
+        resetPageLoading();
     });
 
     afterEach(() => {
+        resetPageLoading();
         vi.restoreAllMocks();
     });
 
@@ -1065,5 +1071,95 @@ describe('Kependudukan/Index.vue Unified Interface', () => {
         expect(axiosSpy).toHaveBeenCalledWith('/panel/kependudukan/kartu-keluarga/77');
         expect(wrapper.find('[data-testid="modal-detail-kk"]').exists()).toBe(true);
         expect(wrapper.text()).toContain('7203080101260077');
+    });
+
+    it('menampilkan in-place skeleton di DataTable KK, modal Cari Individu, dan modal Detail KK saat memuat data', async () => {
+        const page = usePage();
+        page.props.auth.user = {
+            id: 4,
+            name: 'Operator Pelayanan & Sosial',
+            role: 'operator_pelayanan',
+        };
+
+        const wrapper = mount(KependudukanIndex, {
+            props: createSampleProps(),
+        });
+
+        // 1. Skeleton in-place pada DataTable KK saat in-page filter/search sedang memuat
+        setInPageLoading(true);
+        await nextTick();
+        expect(wrapper.find('[data-testid="data-table-skeleton"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="filter-search-input"]').exists()).toBe(true);
+
+        setInPageLoading(false);
+        await nextTick();
+        expect(wrapper.find('[data-testid="data-table-skeleton"]').exists()).toBe(false);
+
+        // 2. Skeleton 4 kartu pada modal Cari Individu saat request cari-nik pending & skeleton KkDetailModal saat Lihat KK pending
+        let resolveSearch;
+        let resolveKkDetail;
+        const remotePerson = {
+            id: 999,
+            kartu_keluarga_id: 77,
+            nik: '7203081205900999',
+            nama_lengkap: 'Warga Remote',
+            jenis_kelamin: 'L',
+            hubungan_keluarga: 'kepala_keluarga',
+            status_kependudukan: 'aktif',
+            status_kesejahteraan: 'dtsen_desil_3',
+            nomor_kk: '7203080101260077',
+            dusun: 'Dusun III',
+            rt: '002',
+            rw: '001',
+        };
+
+        vi.spyOn(axios, 'get').mockImplementation((url) => {
+            if (url === '/panel/kependudukan/cari-nik') {
+                return new Promise((resolve) => {
+                    resolveSearch = resolve;
+                });
+            }
+            if (url === '/panel/kependudukan/kartu-keluarga/77') {
+                return new Promise((resolve) => {
+                    resolveKkDetail = resolve;
+                });
+            }
+            return Promise.reject(new Error(`Unexpected URL: ${url}`));
+        });
+
+        await wrapper.get('[data-testid="btn-open-search-individu"]').trigger('click');
+        await wrapper.get('[data-testid="search-individu-filter-dusun"]').setValue('Dusun III');
+        await nextTick();
+
+        expect(wrapper.find('[data-testid="search-individu-skeleton"]').exists()).toBe(true);
+
+        resolveSearch({
+            data: { data: [remotePerson], meta: { total: 1, limit: 50 } },
+        });
+        await flushPromises();
+        expect(wrapper.find('[data-testid="search-individu-skeleton"]').exists()).toBe(false);
+        expect(wrapper.find('[data-testid="search-individu-item-999"]').exists()).toBe(true);
+
+        // Klik Lihat KK -> KkDetailModal langsung terbuka dengan skeleton sambil menunggu Axios
+        await wrapper.get('[data-testid="btn-lihat-kk-individu-999"]').trigger('click');
+        await nextTick();
+        expect(wrapper.find('[data-testid="kk-detail-skeleton"]').exists()).toBe(true);
+
+        resolveKkDetail({
+            data: {
+                data: {
+                    id: 77,
+                    nomor_kk: '7203080101260077',
+                    dusun: 'Dusun III',
+                    rt: '002',
+                    rw: '001',
+                    alamat: 'Jl. Dusun III',
+                    anggota: [remotePerson],
+                },
+            },
+        });
+        await flushPromises();
+        expect(wrapper.find('[data-testid="kk-detail-skeleton"]').exists()).toBe(false);
+        expect(wrapper.find('[data-testid="modal-detail-kk"]').exists()).toBe(true);
     });
 });

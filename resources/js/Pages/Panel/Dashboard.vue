@@ -21,9 +21,11 @@ import {
     Users,
     Wallet,
 } from 'lucide-vue-next';
+import SkeletonBlock from '@/Components/Skeleton/SkeletonBlock.vue';
 import StatCard from '@/Components/StatCard.vue';
 import StatusBadge from '@/Components/StatusBadge.vue';
 import { useFileDownload } from '@/Composables/useFileDownload';
+import { usePageLoading } from '@/Composables/usePageLoading';
 import { usePermissions } from '@/Composables/usePermissions';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import {
@@ -95,6 +97,13 @@ const props = defineProps({
 
 const page = usePage();
 const { can } = usePermissions();
+const { isYearReloading, isInPageLoading } = usePageLoading();
+const isDashboardRefreshing = computed(
+    () => isYearReloading.value || isInPageLoading.value,
+);
+const isChartLoading = computed(
+    () => props.loadingChart || isDashboardRefreshing.value,
+);
 
 const canViewKependudukan = computed(() => can('view_kependudukan'));
 const canViewApbdes = computed(() => can('view_apbdes'));
@@ -327,6 +336,7 @@ const topProjects = computed(() => daftarProyekList.value.slice(0, 5));
                     :subtext="`${formatNumber(sosial.kk_aktif_count || 0)} Kartu Keluarga (KK) aktif`"
                     tone="neutral"
                     :icon="Users"
+                    :loading="isDashboardRefreshing"
                     href="/panel/kependudukan"
                 />
 
@@ -337,6 +347,7 @@ const topProjects = computed(() => daftarProyekList.value.slice(0, 5));
                     :subtext="`Serapan ${formatPercentage(apbdes.persentase_serapan_belanja || 0)} dari Pagu ${formatRupiah(apbdes.total_pagu_belanja || 0)}`"
                     tone="blue"
                     :icon="Wallet"
+                    :loading="isDashboardRefreshing"
                     href="/panel/apbdes"
                 />
 
@@ -347,6 +358,7 @@ const topProjects = computed(() => daftarProyekList.value.slice(0, 5));
                     :subtext="`Rata-rata fisik ${pembangunan.rata_progres_fisik || 0}% • ${pembangunan.sedang_dikerjakan_count || 0} berjalan`"
                     tone="emerald"
                     :icon="Hammer"
+                    :loading="isDashboardRefreshing"
                     href="/panel/pembangunan"
                 />
 
@@ -357,6 +369,7 @@ const topProjects = computed(() => daftarProyekList.value.slice(0, 5));
                     :subtext="`${formatNumber(antreanSuratCount)} antrean online • ${formatNumber(persuratan.surat_masuk_count || 0)} surat masuk`"
                     :tone="antreanSuratCount > 0 ? 'amber' : 'neutral'"
                     :icon="FileText"
+                    :loading="isDashboardRefreshing"
                     :href="suratCardHref"
                 />
 
@@ -367,6 +380,7 @@ const topProjects = computed(() => daftarProyekList.value.slice(0, 5));
                     :subtext="`Total ${formatNumber(sosial.total_penerima_bansos || 0)} data penyaluran TA ${tahunAnggaran}`"
                     tone="emerald"
                     :icon="HeartHandshake"
+                    :loading="isDashboardRefreshing"
                     href="/panel/sosial/bansos"
                 />
             </div>
@@ -420,10 +434,24 @@ const topProjects = computed(() => daftarProyekList.value.slice(0, 5));
 
                     <div class="mt-4">
                         <div
-                            v-if="loadingChart"
+                            v-if="isChartLoading"
                             data-testid="apbdes-chart-skeleton"
-                            class="h-72 w-full animate-pulse rounded-md bg-slate-100"
-                        />
+                            role="status"
+                            aria-busy="true"
+                            class="flex h-72 w-full items-end justify-between gap-4 rounded-md border border-slate-100 bg-slate-50/60 px-6 pt-8 pb-5"
+                        >
+                            <div
+                                v-for="(h, idx) in ['h-44', 'h-56', 'h-32', 'h-48', 'h-24']"
+                                :key="`chart-sk-${idx}`"
+                                class="flex flex-1 flex-col items-center gap-2"
+                            >
+                                <div class="flex w-full items-end justify-center gap-1.5">
+                                    <SkeletonBlock :class="[h, 'w-1/2']" rounded="sm" />
+                                    <SkeletonBlock :class="['h-28', 'w-1/2']" rounded="sm" />
+                                </div>
+                                <SkeletonBlock class="h-3 w-14" />
+                            </div>
+                        </div>
                         <div
                             v-else-if="!hasApbdesChartData"
                             data-testid="apbdes-chart-empty"
@@ -472,7 +500,21 @@ const topProjects = computed(() => daftarProyekList.value.slice(0, 5));
                         </p>
                     </div>
 
-                    <div class="mt-4 space-y-2">
+                    <div
+                        v-if="isDashboardRefreshing"
+                        data-testid="pdf-shortcuts-skeleton"
+                        role="status"
+                        aria-busy="true"
+                        class="mt-4 space-y-2"
+                    >
+                        <SkeletonBlock
+                            v-for="i in pdfShortcuts.length"
+                            :key="`pdf-sk-${i}`"
+                            class="h-[46px] w-full"
+                        />
+                    </div>
+
+                    <div v-else class="mt-4 space-y-2">
                         <button
                             v-for="item in pdfShortcuts"
                             :key="item.key"
@@ -547,7 +589,29 @@ const topProjects = computed(() => daftarProyekList.value.slice(0, 5));
                 </div>
 
                 <div
-                    v-if="topProjects.length === 0"
+                    v-if="isDashboardRefreshing"
+                    data-testid="dashboard-projects-skeleton"
+                    role="status"
+                    aria-busy="true"
+                    class="divide-y divide-slate-100 p-5 sm:px-6"
+                >
+                    <div
+                        v-for="i in 4"
+                        :key="`proj-sk-${i}`"
+                        class="grid grid-cols-1 gap-3 py-3 first:pt-0 last:pb-0 sm:grid-cols-12 sm:items-center"
+                    >
+                        <div class="space-y-1.5 sm:col-span-6">
+                            <SkeletonBlock class="h-4 w-3/4" />
+                            <SkeletonBlock class="h-3 w-44" />
+                        </div>
+                        <SkeletonBlock class="h-4 w-24 sm:col-span-2 sm:ml-auto" />
+                        <SkeletonBlock class="h-4 w-24 sm:col-span-2 sm:ml-auto" />
+                        <SkeletonBlock class="h-6 w-24 sm:col-span-2 sm:ml-auto" rounded="full" />
+                    </div>
+                </div>
+
+                <div
+                    v-else-if="topProjects.length === 0"
                     data-testid="dashboard-projects-empty"
                     class="flex flex-col items-center justify-center px-6 py-12 text-center"
                 >

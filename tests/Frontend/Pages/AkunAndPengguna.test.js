@@ -1,8 +1,12 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { mount } from '@vue/test-utils';
 import { nextTick } from 'vue';
 import { router, usePage } from '@inertiajs/vue3';
 import { useConfirm } from '@/Composables/useConfirm';
+import {
+    resetPageLoading,
+    setInPageLoading,
+} from '@/Composables/usePageLoading';
 import { DEFAULT_PERMISSION_GROUPS } from '@/Composables/usePermissions';
 import DataTable from '@/Components/DataTable.vue';
 import AkunEdit from '@/Pages/Akun/Edit.vue';
@@ -12,6 +16,11 @@ import PenggunaIndex from '@/Pages/Pengaturan/Pengguna.vue';
 describe('Sub-Fase 4.2: Halaman Akun/Edit.vue & Pengaturan/Pengguna.vue', () => {
     beforeEach(() => {
         useConfirm().reset();
+        resetPageLoading();
+    });
+
+    afterEach(() => {
+        resetPageLoading();
     });
 
     describe('Pages/Akun/Edit.vue', () => {
@@ -38,6 +47,36 @@ describe('Sub-Fase 4.2: Halaman Akun/Edit.vue & Pengaturan/Pengguna.vue', () => 
 
             // Pastikan fitur hapus akun mandiri bawaan Breeze sudah dihapus
             expect(wrapper.text()).not.toMatch(/delete account|hapus akun/i);
+        });
+
+        it('menampilkan akun-edit-skeleton saat isInPageLoading aktif', async () => {
+            const page = usePage();
+            page.url = '/panel/akun';
+            page.props.auth.user = {
+                id: 1,
+                name: 'Sekretaris Desa Tamarenja',
+                email: 'sekdes@desa.id',
+                role: 'sekdes',
+            };
+
+            const wrapper = mount(AkunEdit, {
+                props: { user: page.props.auth.user },
+            });
+
+            expect(wrapper.find('[data-testid="akun-edit-skeleton"]').exists()).toBe(false);
+            expect(wrapper.find('[data-testid="akun-profile-form"]').exists()).toBe(true);
+
+            setInPageLoading(true);
+            await nextTick();
+
+            expect(wrapper.find('[data-testid="akun-edit-skeleton"]').exists()).toBe(true);
+            expect(wrapper.find('[data-testid="akun-profile-form"]').exists()).toBe(false);
+
+            resetPageLoading();
+            await nextTick();
+
+            expect(wrapper.find('[data-testid="akun-edit-skeleton"]').exists()).toBe(false);
+            expect(wrapper.find('[data-testid="akun-profile-form"]').exists()).toBe(true);
         });
     });
 
@@ -388,6 +427,42 @@ describe('Sub-Fase 4.2: Halaman Akun/Edit.vue & Pengaturan/Pengguna.vue', () => 
             });
             expect(tableWrapper.text()).toContain('Detail');
             expect(tableWrapper.text()).not.toContain('Hapus');
+        });
+
+        it('menampilkan data-table-skeleton pada sub-tab Daftar Pengguna maupun Peran & Hak Akses saat isInPageLoading aktif', async () => {
+            const page = usePage();
+            page.url = '/panel/pengaturan/pengguna';
+            page.props.auth.user = {
+                id: 1,
+                name: 'Sekretaris Desa Utama',
+                email: 'sekdes@desa.id',
+                role: 'sekdes',
+            };
+
+            const wrapper = mount(PenggunaIndex, {
+                props: {
+                    activeTab: 'pengguna',
+                    users: { data: [], total: 0 },
+                    roles: [],
+                    permissionGroups: DEFAULT_PERMISSION_GROUPS,
+                },
+            });
+
+            // 1. Sub-tab Daftar Pengguna
+            expect(wrapper.find('[data-testid="data-table-skeleton"]').exists()).toBe(false);
+            setInPageLoading(true);
+            await nextTick();
+            expect(wrapper.find('[data-testid="data-table-skeleton"]').exists()).toBe(true);
+
+            // 2. Beralih ke sub-tab Peran & Hak Akses saat loading aktif
+            await wrapper.get('[data-testid="subtab-peran"]').trigger('click');
+            await nextTick();
+            expect(wrapper.find('[data-testid="peran-hak-akses-section"]').exists()).toBe(true);
+            expect(wrapper.find('[data-testid="data-table-skeleton"]').exists()).toBe(true);
+
+            resetPageLoading();
+            await nextTick();
+            expect(wrapper.find('[data-testid="data-table-skeleton"]').exists()).toBe(false);
         });
     });
 });

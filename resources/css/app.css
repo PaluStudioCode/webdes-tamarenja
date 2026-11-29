@@ -38,6 +38,31 @@
         transform: none !important;
         transition: none !important;
     }
+    .skeleton-shimmer {
+        animation: none !important;
+        background: rgb(226 232 240 / 0.8) !important;
+    }
+}
+
+/* Animasi Skeleton Loading (Shimmer Halus) */
+@keyframes skeleton-shimmer {
+    0% {
+        background-position: 200% 0;
+    }
+    100% {
+        background-position: -200% 0;
+    }
+}
+
+.skeleton-shimmer {
+    background: linear-gradient(
+        90deg,
+        rgb(226 232 240 / 0.78) 25%,
+        rgb(241 245 249 / 0.96) 50%,
+        rgb(226 232 240 / 0.78) 75%
+    );
+    background-size: 200% 100%;
+    animation: skeleton-shimmer 1.5s ease-in-out infinite;
 }
 
 @layer utilities {

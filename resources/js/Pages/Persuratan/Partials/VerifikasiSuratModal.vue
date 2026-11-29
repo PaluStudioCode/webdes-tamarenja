@@ -6,6 +6,7 @@ import { Printer, XCircle } from 'lucide-vue-next';
 import BaseModal from '@/Components/BaseModal.vue';
 import BaseButton from '@/Components/BaseButton.vue';
 import BaseCallout from '@/Components/BaseCallout.vue';
+import SkeletonBlock from '@/Components/Skeleton/SkeletonBlock.vue';
 import SuratDetailSummary from '@/Components/Persuratan/SuratDetailSummary.vue';
 import { useFileDownload } from '@/Composables/useFileDownload';
 
@@ -32,6 +33,7 @@ const emit = defineEmits(['close', 'reject']);
 
 const { downloadFile } = useFileDownload();
 const isSubmittingVerifikasi = ref(false);
+const isLoadingBansosKk = ref(false);
 const bansosKkInfo = ref(null);
 const verifikasiForm = reactive({
     opsi_penandatangan: 'kepala_desa',
@@ -54,6 +56,7 @@ watch(
         bansosKkInfo.value = null;
 
         if (item.jenis_surat === 'sktm' && item.penduduk_id) {
+            isLoadingBansosKk.value = true;
             try {
                 const res = await axios.get(
                     `/panel/persuratan/cek-bansos-kk/${item.penduduk_id}`,
@@ -61,7 +64,11 @@ watch(
                 bansosKkInfo.value = res.data;
             } catch {
                 bansosKkInfo.value = null;
+            } finally {
+                isLoadingBansosKk.value = false;
             }
+        } else {
+            isLoadingBansosKk.value = false;
         }
     },
     { immediate: true },
@@ -166,8 +173,20 @@ function submitVerifikasi() {
             />
 
             <!-- Panel Riwayat Bansos 1 KK otomatis bila SKTM -->
+            <div
+                v-if="antrean.jenis_surat === 'sktm' && isLoadingBansosKk"
+                data-testid="verifikasi-bansos-skeleton"
+                role="status"
+                aria-busy="true"
+                class="space-y-2 rounded-lg border border-blue-200 bg-blue-50/60 p-3.5"
+            >
+                <span class="sr-only">Memuat riwayat bansos 1 KK...</span>
+                <SkeletonBlock class="h-4 w-64" />
+                <SkeletonBlock class="h-3.5 w-80 max-w-full" />
+            </div>
+
             <BaseCallout
-                v-if="antrean.jenis_surat === 'sktm' && bansosKkInfo"
+                v-else-if="antrean.jenis_surat === 'sktm' && bansosKkInfo"
                 variant="info"
                 title="Rujukan Verifikasi SKTM — Riwayat Bansos 1 KK"
             >

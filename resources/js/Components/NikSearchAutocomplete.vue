@@ -2,6 +2,7 @@
 import { computed, onMounted, onUnmounted, ref, useId, watch } from 'vue';
 import axios from 'axios';
 import { Loader2, Search, UserCheck, X } from 'lucide-vue-next';
+import SkeletonBlock from '@/Components/Skeleton/SkeletonBlock.vue';
 import StatusBadge from '@/Components/StatusBadge.vue';
 
 const MIN_QUERY_LENGTH = 3;
@@ -291,11 +292,31 @@ onUnmounted(() => {
 
             <!-- Daftar Hasil Pencarian -->
             <div
-                v-if="isDropdownOpen"
+                v-if="isDropdownOpen || isLoading"
                 data-testid="nik-search-dropdown"
                 class="absolute z-30 mt-1 max-h-60 w-full overflow-y-auto rounded-lg border border-slate-200 bg-white py-1 shadow-md"
             >
-                <template v-if="results.length > 0">
+                <div
+                    v-if="isLoading"
+                    data-testid="nik-search-skeleton"
+                    role="status"
+                    aria-busy="true"
+                    class="divide-y divide-slate-100"
+                >
+                    <div
+                        v-for="i in 3"
+                        :key="`nik-sk-${i}`"
+                        class="flex items-center justify-between gap-3 px-3.5 py-2.5"
+                    >
+                        <div class="min-w-0 flex-1 space-y-1.5">
+                            <SkeletonBlock class="h-4 w-40" />
+                            <SkeletonBlock class="h-3 w-52 max-w-full" />
+                        </div>
+                        <SkeletonBlock class="h-5 w-16 shrink-0" rounded="full" />
+                    </div>
+                </div>
+
+                <template v-else-if="results.length > 0">
                     <button
                         v-for="item in results"
                         :key="item.id || item.nik"

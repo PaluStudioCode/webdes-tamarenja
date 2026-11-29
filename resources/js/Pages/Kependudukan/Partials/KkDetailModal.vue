@@ -11,6 +11,7 @@ import {
 } from 'lucide-vue-next';
 import BaseModal from '@/Components/BaseModal.vue';
 import BaseButton from '@/Components/BaseButton.vue';
+import SkeletonBlock from '@/Components/Skeleton/SkeletonBlock.vue';
 import StatusBadge from '@/Components/StatusBadge.vue';
 import { formatDateId } from '@/Utils/formatters';
 import {
@@ -36,6 +37,10 @@ const props = defineProps({
     highlightedMemberId: {
         type: [Number, String],
         default: null,
+    },
+    loading: {
+        type: Boolean,
+        default: false,
     },
 });
 
@@ -94,7 +99,34 @@ onUnmounted(() => {
         max-width="6xl"
         @close="emit('close')"
     >
-        <div v-if="kk" data-testid="modal-detail-kk" class="space-y-4">
+        <div
+            v-if="loading && !kk"
+            data-testid="kk-detail-skeleton"
+            role="status"
+            aria-busy="true"
+            class="space-y-4"
+        >
+            <span class="sr-only">Memuat detail Kartu Keluarga...</span>
+            <div class="grid grid-cols-1 gap-4 rounded-lg border border-slate-200 bg-slate-50/70 p-4 sm:grid-cols-2 lg:grid-cols-4">
+                <div v-for="i in 4" :key="`kk-sum-sk-${i}`" class="space-y-2">
+                    <SkeletonBlock class="h-3 w-24" />
+                    <SkeletonBlock class="h-4 w-36" />
+                    <SkeletonBlock class="h-3 w-28" />
+                </div>
+            </div>
+            <div class="rounded-lg border border-slate-200 bg-white p-4 space-y-3">
+                <SkeletonBlock class="h-4 w-56" />
+                <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                    <SkeletonBlock v-for="a in 8" :key="`kk-asset-sk-${a}`" class="h-8 w-full" />
+                </div>
+            </div>
+            <div class="overflow-hidden rounded-lg border border-slate-200 bg-white p-4 space-y-3">
+                <SkeletonBlock class="h-4 w-48" />
+                <SkeletonBlock v-for="r in 4" :key="`kk-mem-sk-${r}`" class="h-11 w-full" />
+            </div>
+        </div>
+
+        <div v-else-if="kk" data-testid="modal-detail-kk" class="space-y-4">
             <!-- Peringatan Kepala Keluarga Non-Aktif -->
             <div
                 v-if="kk.perlu_update_kepala_keluarga"

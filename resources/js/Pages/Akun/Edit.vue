@@ -4,6 +4,8 @@ import { Head, useForm, usePage } from '@inertiajs/vue3';
 import BaseButton from '@/Components/BaseButton.vue';
 import BaseCard from '@/Components/BaseCard.vue';
 import PageHeader from '@/Components/PageHeader.vue';
+import SkeletonBlock from '@/Components/Skeleton/SkeletonBlock.vue';
+import { usePageLoading } from '@/Composables/usePageLoading';
 import { resolveRoleLabel } from '@/Composables/usePermissions';
 import AppLayout from '@/Layouts/AppLayout.vue';
 
@@ -15,6 +17,7 @@ const props = defineProps({
 });
 
 const page = usePage();
+const { isInPageLoading } = usePageLoading();
 const currentUser = computed(
     () => props.user || page.props?.auth?.user || {},
 );
@@ -65,7 +68,38 @@ function submitPassword() {
             description="Perbarui identitas nama lengkap serta kata sandi akun perangkat desa yang sedang Anda gunakan."
         />
 
-        <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
+        <div
+            v-if="isInPageLoading"
+            data-testid="akun-edit-skeleton"
+            role="status"
+            aria-busy="true"
+            aria-label="Memuat formulir pengaturan akun"
+            class="grid grid-cols-1 gap-6 lg:grid-cols-2"
+        >
+            <div
+                v-for="cardIdx in 2"
+                :key="`akun-sk-card-${cardIdx}`"
+                class="space-y-4 rounded-lg border border-slate-200 bg-white p-6 shadow-xs"
+            >
+                <div class="space-y-1.5 border-b border-slate-100 pb-3">
+                    <SkeletonBlock class="h-5 w-40" />
+                    <SkeletonBlock class="h-3.5 w-64" />
+                </div>
+                <div
+                    v-for="fieldIdx in 3"
+                    :key="`akun-sk-${cardIdx}-${fieldIdx}`"
+                    class="space-y-2"
+                >
+                    <SkeletonBlock class="h-3.5 w-32" />
+                    <SkeletonBlock class="h-10 w-full" rounded="md" />
+                </div>
+                <div class="pt-2">
+                    <SkeletonBlock class="h-10 w-44" rounded="md" />
+                </div>
+            </div>
+        </div>
+
+        <div v-else class="grid grid-cols-1 gap-6 lg:grid-cols-2">
             <!-- Kartu 1: Informasi Profil -->
             <BaseCard
                 title="Informasi Akun"

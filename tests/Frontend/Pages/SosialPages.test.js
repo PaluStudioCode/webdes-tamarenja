@@ -1,10 +1,16 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { mount, flushPromises } from '@vue/test-utils';
+import { nextTick } from 'vue';
 import { router, usePage } from '@inertiajs/vue3';
 import axios from 'axios';
 import SosialBansos from '@/Pages/Sosial/Bansos.vue';
 import SosialKegiatanIndex from '@/Pages/Sosial/KegiatanIndex.vue';
 import KegiatanModal from '@/Components/KegiatanModal.vue';
+import {
+    resetPageLoading,
+    setInPageLoading,
+    setYearReloading,
+} from '@/Composables/usePageLoading';
 
 vi.mock('axios', () => ({
     default: {
@@ -412,5 +418,29 @@ describe('Sub-Fase 8.3: Antarmuka Modul 4 Bansos & Dokumentasi Kegiatan (/panel/
         expect(wrapper.find('[data-testid="input-lokasi-dusun"]').element.value).toBe('Dusun I');
         expect(wrapper.find('[data-testid="photo-counter"]').text()).toBe('1 / 5');
         expect(wrapper.find('[data-testid="badge-sampul-utama"]').exists()).toBe(true);
+    });
+
+    it('menampilkan in-place skeleton di Sosial/Bansos (StatCard & DataTable) dan Sosial/KegiatanIndex saat loading', async () => {
+        resetPageLoading();
+
+        const bansosWrap = mount(SosialBansos, {
+            props: { tahun_anggaran: 2026, penerima_bansos: [] },
+        });
+        const kegiatanWrap = mount(SosialKegiatanIndex, {
+            props: { kegiatan: [] },
+        });
+
+        setYearReloading(true);
+        setInPageLoading(true);
+        await nextTick();
+
+        expect(bansosWrap.findAll('[data-testid="stat-card-skeleton"]')).toHaveLength(4);
+        expect(bansosWrap.find('[data-testid="data-table-skeleton"]').exists()).toBe(true);
+        expect(kegiatanWrap.find('[data-testid="data-table-skeleton"]').exists()).toBe(true);
+
+        resetPageLoading();
+        await nextTick();
+        expect(bansosWrap.find('[data-testid="data-table-skeleton"]').exists()).toBe(false);
+        expect(kegiatanWrap.find('[data-testid="data-table-skeleton"]').exists()).toBe(false);
     });
 });

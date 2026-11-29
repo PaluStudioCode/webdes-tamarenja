@@ -1,13 +1,24 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mount } from '@vue/test-utils';
-import { reactive } from 'vue';
+import { nextTick, reactive } from 'vue';
 import * as InertiaVue from '@inertiajs/vue3';
 import { useNotification } from '@/Composables/useNotification';
+import {
+    SMART_DELAY_MS,
+    handleVisitStart,
+    resetPageLoading,
+} from '@/Composables/usePageLoading';
 import Login from '@/Pages/Auth/Login.vue';
 
 describe('Sub-Fase 4.1: Halaman Auth/Login.vue di dalam AuthLayout.vue', () => {
     beforeEach(() => {
         useNotification().clear();
+        resetPageLoading();
+    });
+
+    afterEach(() => {
+        resetPageLoading();
+        vi.useRealTimers();
     });
 
     it('merender identitas desa tanpa tautan registrasi maupun lupa kata sandi bawaan Breeze', () => {
@@ -76,5 +87,24 @@ describe('Sub-Fase 4.1: Halaman Auth/Login.vue di dalam AuthLayout.vue', () => {
         expect(submitBtn.find('[data-testid="button-spinner"]').exists()).toBe(true);
 
         useFormSpy.mockRestore();
+    });
+
+    it('menampilkan PageSkeleton preset auth pada AuthLayout saat navigasi keluar dari halaman Login', async () => {
+        vi.useFakeTimers();
+        const wrapper = mount(Login);
+        expect(wrapper.find('[data-testid="login-form"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="page-skeleton"]').exists()).toBe(false);
+
+        handleVisitStart(
+            { detail: { visit: { method: 'get', url: '/' } } },
+            '/login',
+        );
+        vi.advanceTimersByTime(SMART_DELAY_MS);
+        await nextTick();
+
+        expect(wrapper.find('[data-testid="login-form"]').exists()).toBe(false);
+        expect(
+            wrapper.get('[data-testid="page-skeleton"]').attributes('data-skeleton-preset'),
+        ).toBe('auth');
     });
 });

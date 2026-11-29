@@ -1,5 +1,6 @@
-import { describe, expect, it, vi, beforeEach } from 'vitest';
+import { afterEach, describe, expect, it, vi, beforeEach } from 'vitest';
 import { mount } from '@vue/test-utils';
+import { nextTick } from 'vue';
 import { router, usePage } from '@inertiajs/vue3';
 import LeafletMapPicker from '@/Components/LeafletMapPicker.vue';
 import ApbdesIndex from '@/Pages/Apbdes/Index.vue';
@@ -7,6 +8,10 @@ import PembangunanIndex from '@/Pages/Pembangunan/Index.vue';
 import ProyekModal from '@/Components/ProyekModal.vue';
 import ProyekDetailModal from '@/Components/ProyekDetailModal.vue';
 import { useConfirm } from '@/Composables/useConfirm';
+import {
+    resetPageLoading,
+    setYearReloading,
+} from '@/Composables/usePageLoading';
 
 // Stub komponen Bar vue-chartjs agar ringan di JSDOM
 vi.mock('vue-chartjs', () => ({
@@ -589,5 +594,65 @@ describe('Sub-Fase 6.3: Komponen Peta, Baliho APBDes, Pembangunan & APBDes Pages
         // Klik Tutup memicu emit 'close'
         await wrapper.find('[data-testid="btn-close-detail-modal"]').trigger('click');
         expect(wrapper.emitted('close')).toBeTruthy();
+    });
+
+    it('menampilkan in-place skeleton di Pembangunan/Index dan Apbdes/Index (Rincian & Grafik) saat ganti Tahun Anggaran', async () => {
+        resetPageLoading();
+
+        const pembangunanWrap = mount(PembangunanIndex, {
+            props: {
+                tahun_anggaran: 2026,
+                proyek: [],
+                ringkasan: { total_proyek: 2, total_pagu: 300000000 },
+                daftar_dusun: ['Dusun I'],
+                opsi_sumber_dana: [],
+                opsi_status: [],
+            },
+        });
+
+        setYearReloading(true);
+        await nextTick();
+        expect(pembangunanWrap.findAll('[data-testid="stat-card-skeleton"]')).toHaveLength(4);
+        expect(pembangunanWrap.find('[data-testid="data-table-skeleton"]').exists()).toBe(true);
+
+        const apbdesWrap = mount(ApbdesIndex, {
+            props: {
+                tahun_anggaran: 2026,
+                has_dokumen: true,
+                dokumen_aktif: {
+                    id: 1,
+                    tahun_anggaran: 2026,
+                    jenis_dokumen: 'murni',
+                    jenis_label: 'APBDes Awal (Murni)',
+                    is_terkunci: false,
+                    rincian: sampleRincian,
+                },
+                dokumen_murni: {
+                    id: 1,
+                    tahun_anggaran: 2026,
+                    jenis_dokumen: 'murni',
+                    jenis_label: 'APBDes Awal (Murni)',
+                    is_terkunci: false,
+                    rincian: sampleRincian,
+                },
+                dokumen_perubahan: null,
+                has_perubahan: false,
+                ringkasan: sampleSummary,
+                perbandingan_lintas_tahun: [],
+            },
+        });
+
+        expect(apbdesWrap.findAll('[data-testid="stat-card-skeleton"]')).toHaveLength(4);
+        expect(apbdesWrap.find('[data-testid="apbdes-rincian-skeleton"]').exists()).toBe(true);
+
+        // Pindah ke tab Grafik saat loading -> merender apbdes-trend-skeleton
+        await apbdesWrap.get('[data-testid="contextual-tab-grafik"]').trigger('click');
+        await nextTick();
+        expect(apbdesWrap.find('[data-testid="apbdes-trend-skeleton"]').exists()).toBe(true);
+
+        resetPageLoading();
+        await nextTick();
+        expect(apbdesWrap.find('[data-testid="apbdes-trend-skeleton"]').exists()).toBe(false);
+        expect(pembangunanWrap.find('[data-testid="data-table-skeleton"]').exists()).toBe(false);
     });
 });

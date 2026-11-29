@@ -1,11 +1,16 @@
 import { mount } from '@vue/test-utils';
+import { nextTick } from 'vue';
 import { router, usePage } from '@inertiajs/vue3';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import Ppid from '@/Pages/Pengaturan/Ppid.vue';
 import ProfilDesa from '@/Pages/Pengaturan/ProfilDesa.vue';
 import Sotk from '@/Pages/Pengaturan/Sotk.vue';
 import TahunAnggaran from '@/Pages/Pengaturan/TahunAnggaran.vue';
 import { useConfirm } from '@/Composables/useConfirm';
+import {
+    resetPageLoading,
+    setInPageLoading,
+} from '@/Composables/usePageLoading';
 
 function setupAuthRole(role = 'sekdes', currentUrl = '/panel/pengaturan/profil-desa') {
     const page = usePage();
@@ -32,7 +37,12 @@ function setupAuthRole(role = 'sekdes', currentUrl = '/panel/pengaturan/profil-d
 describe('Halaman Pengaturan Sistem (/panel/pengaturan/*)', () => {
     beforeEach(() => {
         vi.restoreAllMocks();
+        resetPageLoading();
         setupAuthRole('sekdes', '/panel/pengaturan/profil-desa');
+    });
+
+    afterEach(() => {
+        resetPageLoading();
     });
 
     it('merender navigasi 4 tab sub-prefix Pengaturan dan mengelola array dinamis daftar_dusun & misi pada ProfilDesa.vue', async () => {
@@ -575,5 +585,65 @@ describe('Halaman Pengaturan Sistem (/panel/pengaturan/*)', () => {
             '/panel/pengaturan/tahun-anggaran/1',
             { preserveScroll: true },
         );
+    });
+
+    it('menampilkan in-place skeleton loading pada ProfilDesa, TahunAnggaran, Sotk, dan Ppid saat isInPageLoading aktif', async () => {
+        // 1. ProfilDesa
+        setupAuthRole('sekdes', '/panel/pengaturan/profil-desa');
+        const profilWrapper = mount(ProfilDesa, {
+            props: {
+                profil: { nama_desa: 'Tamarenja', tahun_anggaran_aktif: 2026 },
+            },
+        });
+        expect(profilWrapper.find('[data-testid="profil-desa-skeleton"]').exists()).toBe(false);
+        setInPageLoading(true);
+        await nextTick();
+        expect(profilWrapper.find('[data-testid="profil-desa-skeleton"]').exists()).toBe(true);
+        resetPageLoading();
+        await nextTick();
+        expect(profilWrapper.find('[data-testid="profil-desa-skeleton"]').exists()).toBe(false);
+        profilWrapper.unmount();
+
+        // 2. TahunAnggaran
+        setupAuthRole('sekdes', '/panel/pengaturan/tahun-anggaran');
+        const taWrapper = mount(TahunAnggaran, {
+            props: { tahunAnggaranList: [] },
+        });
+        expect(taWrapper.find('[data-testid="tahun-anggaran-skeleton"]').exists()).toBe(false);
+        setInPageLoading(true);
+        await nextTick();
+        expect(taWrapper.find('[data-testid="tahun-anggaran-skeleton"]').exists()).toBe(true);
+        resetPageLoading();
+        await nextTick();
+        expect(taWrapper.find('[data-testid="tahun-anggaran-skeleton"]').exists()).toBe(false);
+        taWrapper.unmount();
+
+        // 3. Sotk
+        setupAuthRole('sekdes', '/panel/pengaturan/sotk');
+        const sotkWrapper = mount(Sotk, {
+            props: { allAktifSotk: [] },
+        });
+        expect(sotkWrapper.find('[data-testid="sotk-chart-skeleton"]').exists()).toBe(false);
+        setInPageLoading(true);
+        await nextTick();
+        expect(sotkWrapper.find('[data-testid="sotk-chart-skeleton"]').exists()).toBe(true);
+        resetPageLoading();
+        await nextTick();
+        expect(sotkWrapper.find('[data-testid="sotk-chart-skeleton"]').exists()).toBe(false);
+        sotkWrapper.unmount();
+
+        // 4. Ppid
+        setupAuthRole('sekdes', '/panel/pengaturan/ppid');
+        const ppidWrapper = mount(Ppid, {
+            props: { dokumenList: { data: [], total: 0 } },
+        });
+        expect(ppidWrapper.find('[data-testid="data-table-skeleton"]').exists()).toBe(false);
+        setInPageLoading(true);
+        await nextTick();
+        expect(ppidWrapper.find('[data-testid="data-table-skeleton"]').exists()).toBe(true);
+        resetPageLoading();
+        await nextTick();
+        expect(ppidWrapper.find('[data-testid="data-table-skeleton"]').exists()).toBe(false);
+        ppidWrapper.unmount();
     });
 });

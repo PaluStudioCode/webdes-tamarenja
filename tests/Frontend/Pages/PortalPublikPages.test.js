@@ -1,7 +1,12 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushPromises, mount } from '@vue/test-utils';
+import { nextTick } from 'vue';
 import { router, usePage } from '@inertiajs/vue3';
 import axios from 'axios';
+import {
+    resetPageLoading,
+    setInPageLoading,
+} from '@/Composables/usePageLoading';
 import Beranda from '@/Pages/Publik/Beranda.vue';
 import KegiatanIndex from '@/Pages/Publik/KegiatanIndex.vue';
 import Unduhan from '@/Pages/Publik/Unduhan.vue';
@@ -23,6 +28,7 @@ vi.mock('vue-chartjs', () => ({
 describe('Portal Publik Pages (Sub-Fase 10.1)', () => {
     beforeEach(() => {
         vi.clearAllMocks();
+        resetPageLoading();
         const page = usePage();
         page.url = '/';
         page.props.auth = { user: null };
@@ -32,6 +38,10 @@ describe('Portal Publik Pages (Sub-Fase 10.1)', () => {
             kabupaten: 'Donggala',
             provinsi: 'Sulawesi Tengah',
         };
+    });
+
+    afterEach(() => {
+        resetPageLoading();
     });
 
     it('renders Beranda without APBDes section, renders project cards without progress bar/recap download, and caps kegiatan cards to 3', async () => {
@@ -403,5 +413,64 @@ describe('Portal Publik Pages (Sub-Fase 10.1)', () => {
             { kategori: 'perdes', tahun: undefined },
             expect.any(Object),
         );
+    });
+
+    it('renders public-kegiatan-skeleton and public-unduhan-skeleton when in-page filtering is loading', async () => {
+        const kegiatanWrapper = mount(KegiatanIndex, {
+            props: {
+                kegiatan: {
+                    data: [
+                        {
+                            id: 1,
+                            judul: 'Kerja Bakti Dusun I',
+                            slug: 'kerja-bakti-dusun-i',
+                            tanggal_kegiatan: '2026-04-10',
+                            ringkasan: 'Gotong royong warga',
+                        },
+                    ],
+                },
+            },
+        });
+
+        expect(kegiatanWrapper.find('[data-testid="public-kegiatan-skeleton"]').exists()).toBe(false);
+        expect(kegiatanWrapper.find('[data-testid="publik-kegiatan-card-1"]').exists()).toBe(true);
+
+        setInPageLoading(true);
+        await nextTick();
+        expect(kegiatanWrapper.find('[data-testid="public-kegiatan-skeleton"]').exists()).toBe(true);
+        expect(kegiatanWrapper.find('[data-testid="publik-kegiatan-card-1"]').exists()).toBe(false);
+
+        resetPageLoading();
+        await nextTick();
+        expect(kegiatanWrapper.find('[data-testid="public-kegiatan-skeleton"]').exists()).toBe(false);
+        kegiatanWrapper.unmount();
+
+        const unduhanWrapper = mount(Unduhan, {
+            props: {
+                dokumen: [
+                    {
+                        id: 5,
+                        judul_dokumen: 'Perdes APBDes 2026',
+                        kategori_label: 'Perdes',
+                        tahun_dokumen: 2026,
+                        ukuran_file_kb: 512,
+                        jumlah_unduhan: 12,
+                    },
+                ],
+            },
+        });
+
+        expect(unduhanWrapper.find('[data-testid="public-unduhan-skeleton"]').exists()).toBe(false);
+        expect(unduhanWrapper.find('[data-testid="publik-ppid-row-5"]').exists()).toBe(true);
+
+        setInPageLoading(true);
+        await nextTick();
+        expect(unduhanWrapper.find('[data-testid="public-unduhan-skeleton"]').exists()).toBe(true);
+        expect(unduhanWrapper.find('[data-testid="publik-ppid-row-5"]').exists()).toBe(false);
+
+        resetPageLoading();
+        await nextTick();
+        expect(unduhanWrapper.find('[data-testid="public-unduhan-skeleton"]').exists()).toBe(false);
+        unduhanWrapper.unmount();
     });
 });

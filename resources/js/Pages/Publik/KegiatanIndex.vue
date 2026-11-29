@@ -3,6 +3,8 @@ import { computed, ref } from 'vue';
 import { Head, Link, router } from '@inertiajs/vue3';
 import { ArrowRight, Calendar, ImageIcon } from 'lucide-vue-next';
 import EmptyState from '@/Components/EmptyState.vue';
+import SkeletonBlock from '@/Components/Skeleton/SkeletonBlock.vue';
+import { usePageLoading } from '@/Composables/usePageLoading';
 import PublicLayout from '@/Layouts/PublicLayout.vue';
 import { formatDateId } from '@/Utils/formatters';
 
@@ -21,6 +23,7 @@ const props = defineProps({
     },
 });
 
+const { isInPageLoading } = usePageLoading();
 const selectedKategori = ref(props.filters?.kategori || '');
 
 const rows = computed(() => {
@@ -84,8 +87,44 @@ function selectKategori(val) {
                 </div>
             </div>
 
+            <div
+                v-if="isInPageLoading"
+                data-testid="public-kegiatan-skeleton"
+                role="status"
+                aria-busy="true"
+                aria-label="Memuat daftar dokumentasi kegiatan desa"
+                class="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3"
+            >
+                <div
+                    v-for="idx in 6"
+                    :key="`pub-keg-sk-${idx}`"
+                    class="flex flex-col justify-between overflow-hidden rounded-lg border border-slate-200 bg-white"
+                >
+                    <div>
+                        <SkeletonBlock
+                            class="h-48 w-full"
+                            rounded="none"
+                        />
+                        <div class="space-y-3 p-5">
+                            <SkeletonBlock class="h-3.5 w-28" />
+                            <div class="space-y-1.5">
+                                <SkeletonBlock class="h-4 w-full" />
+                                <SkeletonBlock class="h-4 w-3/4" />
+                            </div>
+                            <div class="space-y-1.5">
+                                <SkeletonBlock class="h-3 w-full" />
+                                <SkeletonBlock class="h-3 w-5/6" />
+                            </div>
+                        </div>
+                    </div>
+                    <div class="border-t border-slate-100 bg-slate-50 px-5 py-3.5">
+                        <SkeletonBlock class="h-3.5 w-40" />
+                    </div>
+                </div>
+            </div>
+
             <EmptyState
-                v-if="rows.length === 0"
+                v-else-if="rows.length === 0"
                 title="Belum ada dokumentasi kegiatan yang dipublikasikan"
                 description="Silakan pilih kategori kegiatan lainnya."
             />
