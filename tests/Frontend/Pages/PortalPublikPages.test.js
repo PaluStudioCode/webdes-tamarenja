@@ -133,6 +133,10 @@ describe('Portal Publik Pages (Sub-Fase 10.1)', () => {
         const mapCanvas = petaSection.get('[data-testid="beranda-peta-canvas"]');
         expect(mapCanvas.attributes('data-map-mode')).toBe('m');
         expect(mapCanvas.attributes('data-has-boundary')).toBe('true');
+        expect(mapCanvas.classes()).not.toContain('flex-1');
+        expect(mapCanvas.classes()).toContain('h-[340px]');
+        expect(mapCanvas.classes()).toContain('min-h-[340px]');
+        expect(mapCanvas.classes()).toContain('lg:flex-1');
         expect(petaSection.get('[data-testid="btn-peta-petunjuk-arah"]').attributes('href')).toContain(
             'https://www.google.com/maps/dir/?api=1&destination=',
         );
@@ -332,6 +336,64 @@ describe('Portal Publik Pages (Sub-Fase 10.1)', () => {
         // Tutup modal
         await wrapper.find('[data-testid="base-modal-close"]').trigger('click');
         expect(wrapper.find('[data-testid="beranda-proyek-modal"]').exists()).toBe(false);
+    });
+
+    it('renders responsive SOTK organization chart on Beranda without mobile horizontal scroll hint or fixed mobile min-width', () => {
+        const sotkPemerintah = [
+            { id: 1, urutan: 1, nama_lengkap: 'Baswan Laramang', jabatan: 'Kepala Desa', kelompok_sotk: 'pimpinan' },
+            { id: 2, urutan: 2, nama_lengkap: 'Arif Sandi', jabatan: 'Sekretaris Desa', kelompok_sotk: 'sekretariat', nip_niap: '198604122010011008' },
+            { id: 3, urutan: 3, nama_lengkap: 'Efendi', jabatan: 'Kepala Urusan Keuangan', kelompok_sotk: 'sekretariat' },
+            { id: 4, urutan: 4, nama_lengkap: 'Andri', jabatan: 'Kepala Urusan Tata Usaha dan Umum', kelompok_sotk: 'sekretariat' },
+            { id: 5, urutan: 5, nama_lengkap: 'Kisman', jabatan: 'Kepala Urusan Perencanaan', kelompok_sotk: 'sekretariat' },
+            { id: 6, urutan: 6, nama_lengkap: 'Arifain', jabatan: 'Kepala Seksi Pemerintahan', kelompok_sotk: 'pelaksana_teknis' },
+            { id: 7, urutan: 7, nama_lengkap: 'Alwin', jabatan: 'Kepala Seksi Kesejahteraan', kelompok_sotk: 'pelaksana_teknis' },
+            { id: 8, urutan: 8, nama_lengkap: 'Sandra', jabatan: 'Kepala Seksi Pelayanan', kelompok_sotk: 'pelaksana_teknis' },
+            { id: 9, urutan: 9, nama_lengkap: 'Sharil', jabatan: 'Kepala Dusun I', kelompok_sotk: 'kewilayahan_dusun' },
+            { id: 10, urutan: 10, nama_lengkap: 'Moh. Irfan', jabatan: 'Kepala Dusun II', kelompok_sotk: 'kewilayahan_dusun' },
+            { id: 11, urutan: 11, nama_lengkap: 'Taufik. E', jabatan: 'Kepala Dusun III', kelompok_sotk: 'kewilayahan_dusun' },
+        ];
+        const sotkBpd = [
+            { id: 12, urutan: 12, nama_lengkap: 'Drs. H. Mahmud Lamakarate', jabatan: 'Ketua BPD', kelompok_sotk: 'bpd' },
+            { id: 13, urutan: 13, nama_lengkap: 'Hj. Rostina', jabatan: 'Sekretaris BPD', kelompok_sotk: 'bpd' },
+        ];
+
+        const wrapper = mount(Beranda, {
+            props: {
+                tahun_aktif: 2026,
+                profil: {
+                    nama_desa: 'Tamarenja',
+                    daftar_dusun: ['Dusun I', 'Dusun II', 'Dusun III'],
+                },
+                sotk_pemerintah: sotkPemerintah,
+                sotk_bpd: sotkBpd,
+            },
+        });
+
+        const sotkSection = wrapper.get('[data-testid="beranda-sotk-section"]');
+        const chartBoard = sotkSection.get('[data-testid="sotk-org-chart"]');
+
+        // Tidak lagi menampilkan petunjuk geser horizontal dan tidak memaksa min-w-[960px] pada mobile
+        expect(sotkSection.text()).not.toContain('Geser untuk melihat bagan lengkap');
+        expect(chartBoard.classes()).not.toContain('overflow-x-auto');
+        expect(chartBoard.classes()).toContain('lg:overflow-x-auto');
+
+        const chartInner = chartBoard.element.firstElementChild;
+        expect(chartInner.classList.contains('min-w-[960px]')).toBe(false);
+        expect(chartInner.classList.contains('w-full')).toBe(true);
+        expect(chartInner.classList.contains('lg:min-w-[960px]')).toBe(true);
+
+        // Seluruh 13 pejabat tampil satu kali tanpa duplikasi DOM
+        expect(sotkSection.findAll('[data-testid="beranda-sotk-card"]')).toHaveLength(13);
+
+        // Setiap tingkat hierarki dan sayap koordinasi BPD terpetakan dengan urutan mobile yang bersih
+        expect(sotkSection.get('[data-testid="sotk-tier-kaur"]').classes()).toContain('order-2');
+        expect(sotkSection.get('[data-testid="sotk-tier-kasi"]').classes()).toContain('order-2');
+        expect(sotkSection.get('[data-testid="sotk-tier-kadus"]').classes()).toContain('order-2');
+        const bpdWing = sotkSection.get('[data-testid="sotk-bpd-wing"]');
+        expect(bpdWing.classes()).toContain('order-4');
+        expect(bpdWing.text()).toContain('Garis Koordinasi');
+        expect(bpdWing.text()).toContain('Drs. H. Mahmud Lamakarate');
+        expect(bpdWing.text()).toContain('Hj. Rostina');
     });
 
     it('filters categories on KegiatanIndex.vue and Unduhan.vue', async () => {

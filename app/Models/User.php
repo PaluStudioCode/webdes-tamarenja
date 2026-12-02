@@ -27,6 +27,7 @@ class User extends Authenticatable
         'email',
         'password',
         'is_active',
+        'is_billing_owner',
         'last_login_at',
     ];
 
@@ -46,6 +47,7 @@ class User extends Authenticatable
         return [
             'password' => 'hashed',
             'is_active' => 'boolean',
+            'is_billing_owner' => 'boolean',
             'last_login_at' => 'datetime',
         ];
     }
@@ -53,6 +55,16 @@ class User extends Authenticatable
     public function scopeAktif(Builder $query): Builder
     {
         return $query->where('is_active', true);
+    }
+
+    public function scopeDesa(Builder $query): Builder
+    {
+        return $query->where('is_billing_owner', false);
+    }
+
+    public function isBillingOwner(): bool
+    {
+        return (bool) $this->is_billing_owner;
     }
 
     /**
@@ -70,6 +82,10 @@ class User extends Authenticatable
      */
     public function roleName(): ?string
     {
+        if ($this->isBillingOwner()) {
+            return 'billing_owner';
+        }
+
         return $this->primaryRole()?->name;
     }
 
@@ -78,6 +94,10 @@ class User extends Authenticatable
      */
     public function roleLabel(): string
     {
+        if ($this->isBillingOwner()) {
+            return 'Pengelola Layanan (Billing)';
+        }
+
         return $this->primaryRole()?->resolvedDisplayName() ?? 'Perangkat Desa';
     }
 

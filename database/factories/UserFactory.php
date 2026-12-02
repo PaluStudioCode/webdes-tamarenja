@@ -38,10 +38,29 @@ class UserFactory extends Factory
     public function configure(): static
     {
         return $this->afterCreating(function (User $user): void {
+            if ($user->is_billing_owner) {
+                $user->syncRoles([]);
+
+                return;
+            }
+
             if ($user->roles()->doesntExist()) {
                 app(RbacService::class)->ensureSeeded();
                 $user->syncRoles(['sekdes']);
             }
+        });
+    }
+
+    /**
+     * State 1 akun khusus pengelola konfirmasi pembayaran & tagihan website.
+     */
+    public function billingOwner(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'is_billing_owner' => true,
+            'is_active' => true,
+        ])->afterCreating(function (User $user): void {
+            $user->syncRoles([]);
         });
     }
 

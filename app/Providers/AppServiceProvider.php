@@ -69,5 +69,11 @@ class AppServiceProvider extends ServiceProvider
             'manage-budget-and-projects',
             fn (User $user): bool => $user->hasPermission('manage_apbdes') && $user->hasPermission('manage_pembangunan'),
         );
+
+        // Gate khusus 1 akun pengelola konfirmasi pembayaran & langganan tahunan
+        Gate::define(
+            'manage-billing',
+            fn (User $user): bool => (bool) $user->is_active && $user->isBillingOwner(),
+        );
     }
 }

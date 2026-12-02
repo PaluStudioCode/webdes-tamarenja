@@ -31,6 +31,13 @@ const activeHash = ref('');
 
 const profilDesa = computed(() => page.props?.profil_desa || {});
 const isAuthenticated = computed(() => Boolean(page.props?.auth?.user));
+const isBillingOwner = computed(() => Boolean(page.props?.auth?.user?.is_billing_owner));
+const isWebsiteLockedPreview = computed(
+    () =>
+        isBillingOwner.value &&
+        Boolean(page.props?.billing_status?.is_enforced) &&
+        page.props?.billing_status?.is_active === false,
+);
 
 const namaDesa = computed(() => profilDesa.value.nama_desa || 'Tamarenja');
 const wilayahDesa = computed(() => {
@@ -188,6 +195,25 @@ watch(
 <template>
     <div class="flex min-h-screen flex-col bg-slate-50 text-slate-900">
         <GlobalNotificationHost />
+
+        <!-- Pita Pratinjau Khusus 1 Akun Pengelola saat Website Terkunci untuk Publik -->
+        <div
+            v-if="isWebsiteLockedPreview"
+            data-testid="billing-owner-preview-banner"
+            class="border-b border-amber-300 bg-amber-100 px-4 py-2 text-xs text-amber-950"
+        >
+            <div class="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 sm:px-2 lg:px-4">
+                <span>
+                    <strong>Mode Pratinjau Pengelola:</strong> Website saat ini sedang terkunci bagi pengunjung publik &amp; perangkat desa sampai pembayaran dikonfirmasi.
+                </span>
+                <Link
+                    href="/billing"
+                    class="inline-flex items-center rounded bg-slate-900 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-slate-800"
+                >
+                    Kembali ke Panel Konfirmasi
+                </Link>
+            </div>
+        </div>
 
         <!-- Top Navbar (6 Item Datar, Tanpa Tombol Login Internal Mencolok) -->
         <header

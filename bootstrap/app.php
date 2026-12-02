@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\EnsureSubscriptionActive;
 use App\Http\Middleware\EnsureUserActive;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Models\ProfilDesa;
@@ -21,11 +22,24 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        $middleware->redirectGuestsTo('/login');
-        $middleware->redirectUsersTo('/panel/dashboard');
+        $middleware->redirectGuestsTo(function (Request $request): string {
+            if ($request->is('billing') || $request->is('billing/*')) {
+                return '/billing/login';
+            }
+
+            return '/login';
+        });
+        $middleware->redirectUsersTo(function (Request $request): string {
+            if ($request->user()?->isBillingOwner()) {
+                return '/billing';
+            }
+
+            return '/panel/dashboard';
+        });
 
         $middleware->web(append: [
             HandleInertiaRequests::class,
+            EnsureSubscriptionActive::class,
             AddLinkHeadersForPreloadedAssets::class,
         ]);
 

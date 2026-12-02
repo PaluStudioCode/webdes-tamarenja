@@ -35,6 +35,13 @@ const userMenuRef = ref(null);
 
 const profilDesa = computed(() => page.props?.profil_desa || {});
 const currentUser = computed(() => page.props?.auth?.user || null);
+const billingStatus = computed(() => page.props?.billing_status || null);
+const showBillingReminder = computed(
+    () =>
+        Boolean(billingStatus.value?.is_enforced) &&
+        (Boolean(billingStatus.value?.is_expiring_soon) ||
+            Boolean(billingStatus.value?.has_unpaid_invoice)),
+);
 
 const namaDesa = computed(() => profilDesa.value.nama_desa || 'Tamarenja');
 
@@ -762,6 +769,30 @@ onUnmounted(() => {
             <!-- Area Kerja Konten -->
             <main class="flex-1 p-4 sm:p-6 lg:p-8">
                 <div class="mx-auto max-w-7xl space-y-6">
+                    <div
+                        v-if="showBillingReminder"
+                        data-testid="panel-billing-reminder"
+                        class="flex flex-col gap-2 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900 sm:flex-row sm:items-center sm:justify-between"
+                    >
+                        <p class="leading-relaxed">
+                            <strong class="font-semibold">Pengingat Langganan Tahunan:</strong>
+                            <template v-if="billingStatus?.is_expiring_soon">
+                                Masa aktif website tersisa
+                                <strong>{{ billingStatus.sisa_hari }} hari</strong>
+                                (hingga {{ billingStatus.berlaku_sampai }}).
+                            </template>
+                            <template v-else>
+                                Terdapat tagihan langganan tahunan ({{ billingStatus?.active_invoice_number || 'baru' }}) yang menunggu pembayaran/konfirmasi.
+                            </template>
+                        </p>
+                        <Link
+                            href="/tagihan"
+                            class="inline-flex h-8 shrink-0 items-center justify-center rounded-md bg-amber-700 px-3 text-xs font-semibold text-white transition-colors hover:bg-amber-800"
+                        >
+                            Lihat Halaman Tagihan
+                        </Link>
+                    </div>
+
                     <PageSkeleton
                         v-if="isRouteNavigating"
                         :preset="targetSkeletonPreset"

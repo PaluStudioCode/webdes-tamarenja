@@ -210,8 +210,8 @@ function initScrollReveal() {
             });
         },
         {
-            rootMargin: '0px 0px -50px 0px',
-            threshold: 0.08,
+            rootMargin: '0px 0px -24px 0px',
+            threshold: 0.01,
         },
     );
 
@@ -271,7 +271,7 @@ onUnmounted(() => {
             <section
                 id="sotk"
                 data-testid="beranda-sotk-section"
-                class="scroll-mt-24 space-y-8 border-t border-slate-200 pt-12 scroll-reveal"
+                class="scroll-mt-24 space-y-6 border-t border-slate-200 pt-10 sm:space-y-8 sm:pt-12 scroll-reveal"
             >
                 <div class="mx-auto max-w-3xl space-y-1.5 text-center">
                     <p class="text-xs font-semibold uppercase tracking-wider text-blue-700">

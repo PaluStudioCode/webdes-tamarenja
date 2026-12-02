@@ -32,15 +32,15 @@ const VARIANT_META = {
     kades: {
         headerTitle: 'Kepala Desa',
         headerClass:
-            'bg-blue-700 py-1.5 text-center text-xs font-bold uppercase tracking-wider text-white',
+            'bg-blue-700 px-2 py-1.5 text-center text-xs font-bold uppercase tracking-wider text-white',
         cardClass:
-            'w-60 border-2 border-blue-700 shadow-sm hover:shadow-md',
+            'w-full max-w-[260px] border-2 border-blue-700 shadow-sm hover:shadow-md lg:w-60 lg:max-w-none',
         badgeTop: 'top-9',
-        photoWrapClass: 'h-48 px-3 pt-3',
+        photoWrapClass: 'h-40 px-3 pt-2.5 sm:h-48 sm:pt-3',
         imgClass: 'drop-shadow-md duration-300',
         placeholderWrapClass: 'h-16 w-16',
         placeholderIconClass: 'h-8 w-8',
-        bodyClass: 'p-3.5',
+        bodyClass: 'p-3 sm:p-3.5',
         nameClass: 'text-sm leading-tight',
         roleClass: 'text-xs font-semibold text-blue-700',
         showNip: true,
@@ -48,15 +48,15 @@ const VARIANT_META = {
     'bpd-leader': {
         headerTitle: 'Badan Permusyawaratan Desa',
         headerClass:
-            'bg-slate-800 py-1.5 text-center text-xs font-bold uppercase tracking-wider text-white',
+            'bg-slate-800 px-2 py-1.5 text-center text-[11px] font-bold uppercase tracking-wider text-white sm:text-xs',
         cardClass:
-            'w-56 border-2 border-slate-700 shadow-sm hover:shadow-md',
+            'w-full max-w-[252px] border-2 border-slate-700 shadow-sm hover:shadow-md lg:w-56 lg:max-w-none',
         badgeTop: 'top-9',
-        photoWrapClass: 'h-48 px-3 pt-3',
+        photoWrapClass: 'h-40 px-3 pt-2.5 sm:h-48 sm:pt-3',
         imgClass: 'drop-shadow-md duration-300',
         placeholderWrapClass: 'h-16 w-16',
         placeholderIconClass: 'h-8 w-8',
-        bodyClass: 'p-3.5',
+        bodyClass: 'p-3 sm:p-3.5',
         nameClass: 'text-sm leading-tight',
         roleClass: 'text-xs font-semibold text-slate-700',
         showNip: true,
@@ -64,16 +64,16 @@ const VARIANT_META = {
     sekdes: {
         headerTitle: 'Sekretaris Desa',
         headerClass:
-            'bg-slate-100 py-1 text-center text-xs font-bold uppercase tracking-wider text-slate-700',
+            'bg-slate-100 px-2 py-1 text-center text-xs font-bold uppercase tracking-wider text-slate-700',
         cardClass:
-            'w-56 border border-slate-300 shadow-sm hover:border-blue-400 hover:shadow-md',
+            'w-full max-w-[240px] border border-slate-300 shadow-sm hover:border-blue-400 hover:shadow-md lg:w-56 lg:max-w-none',
         badgeTop: 'top-8',
-        photoWrapClass: 'h-40 px-2 pt-2',
+        photoWrapClass: 'h-36 px-2 pt-2 sm:h-40',
         imgClass: 'drop-shadow-sm duration-300',
         placeholderWrapClass: 'h-12 w-12',
         placeholderIconClass: 'h-6 w-6',
         bodyClass: 'p-2.5',
-        nameClass: 'truncate text-xs sm:text-sm',
+        nameClass: 'text-xs leading-snug sm:text-sm lg:truncate',
         roleClass: 'text-[11px] font-semibold text-blue-700',
         showNip: true,
     },
@@ -81,30 +81,32 @@ const VARIANT_META = {
         headerTitle: null,
         headerClass: '',
         cardClass:
-            'w-48 border border-slate-200 shadow-sm hover:border-blue-300 hover:shadow-md sm:w-52',
+            'flex h-full w-full flex-col border border-slate-200 shadow-sm hover:border-blue-300 hover:shadow-md lg:block lg:h-auto lg:w-52',
         badgeTop: 'top-2',
-        photoWrapClass: 'h-36 px-2 pt-2',
+        photoWrapClass: 'h-28 shrink-0 px-2 pt-2 sm:h-36',
         imgClass: 'drop-shadow-sm duration-200',
         placeholderWrapClass: 'h-10 w-10',
         placeholderIconClass: 'h-5 w-5',
-        bodyClass: 'p-2.5',
-        nameClass: 'truncate text-xs',
-        roleClass: 'truncate text-[11px] font-medium text-slate-600',
+        bodyClass: 'flex flex-1 flex-col justify-center p-2 sm:p-2.5 lg:block',
+        nameClass: 'text-xs leading-snug lg:truncate',
+        roleClass:
+            'text-[11px] font-medium leading-snug text-slate-600 lg:truncate',
         showNip: false,
     },
     'staff-row': {
         headerTitle: null,
         headerClass: '',
         cardClass:
-            'flex h-[216px] w-48 flex-col justify-between border border-slate-200 shadow-sm hover:border-blue-300 hover:shadow-md sm:w-52',
+            'flex h-full w-full flex-col border border-slate-200 shadow-sm hover:border-blue-300 hover:shadow-md lg:h-[216px] lg:w-52 lg:justify-between',
         badgeTop: 'top-2',
-        photoWrapClass: 'h-36 px-2 pt-2',
+        photoWrapClass: 'h-28 shrink-0 px-2 pt-2 sm:h-36',
         imgClass: 'drop-shadow-sm duration-200',
         placeholderWrapClass: 'h-10 w-10',
         placeholderIconClass: 'h-5 w-5',
-        bodyClass: 'p-2.5',
-        nameClass: 'truncate text-xs',
-        roleClass: 'truncate text-[11px] font-medium text-slate-600',
+        bodyClass: 'flex flex-1 flex-col justify-center p-2 sm:p-2.5 lg:block',
+        nameClass: 'text-xs leading-snug lg:truncate',
+        roleClass:
+            'text-[11px] font-medium leading-snug text-slate-600 lg:truncate',
         showNip: false,
     },
 };
@@ -119,17 +121,17 @@ const meta = computed(() => VARIANT_META[props.variant] || VARIANT_META['staff-r
             interactive ? `sotk-chart-card-${person.id}` : 'beranda-sotk-card'
         "
         :class="[
-            'group relative w-48 overflow-hidden rounded-lg border border-slate-200 bg-white p-3 text-center shadow-sm',
+            'group relative w-[calc(50%_-_0.35rem)] max-w-[216px] overflow-hidden rounded-lg border border-slate-200 bg-white p-2.5 text-center shadow-sm sm:w-48 sm:max-w-none sm:p-3',
             interactive
                 ? 'cursor-pointer border-amber-300 hover:ring-2 hover:ring-amber-400'
                 : '',
         ]"
         @click="emit('select', person)"
     >
-        <p class="truncate text-xs font-bold text-slate-900">
+        <p class="text-xs font-bold leading-snug text-slate-900 lg:truncate">
             {{ person.nama_lengkap }}
         </p>
-        <p class="truncate text-[11px] text-slate-500">
+        <p class="mt-0.5 text-[11px] leading-snug text-slate-500 lg:truncate">
             {{ person.jabatan }}
         </p>
     </article>
@@ -183,7 +185,7 @@ const meta = computed(() => VARIANT_META[props.variant] || VARIANT_META['staff-r
                 :src="person.foto_url"
                 :alt="person.nama_lengkap"
                 :class="[
-                    'h-full w-auto object-contain object-bottom transition-transform group-hover:scale-105',
+                    'h-full max-w-full w-auto object-contain object-bottom transition-transform group-hover:scale-105',
                     meta.imgClass,
                 ]"
             />

@@ -289,6 +289,7 @@ class RbacService
             }
 
             $otherAdminUsersExist = User::query()
+                ->desa()
                 ->where('is_active', true)
                 ->whereHas('roles', function ($q) use ($role): void {
                     $q->where('roles.id', '!=', $role->id)
@@ -356,6 +357,7 @@ class RbacService
         $this->ensureSeeded();
 
         return User::query()
+            ->desa()
             ->where('is_active', true)
             ->when($excludeUserId !== null, fn ($q) => $q->where('id', '!=', $excludeUserId))
             ->whereHas('roles', function ($q): void {

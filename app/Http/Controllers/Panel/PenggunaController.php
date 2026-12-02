@@ -43,6 +43,7 @@ class PenggunaController extends Controller
         $validRoleNames = array_column($roleOptions, 'value');
 
         $users = User::query()
+            ->desa()
             ->with('roles.permissions')
             ->when($search !== '', function ($query) use ($search) {
                 $query->where(function ($sub) use ($search) {
@@ -138,6 +139,7 @@ class PenggunaController extends Controller
     public function update(Request $request, User $pengguna): RedirectResponse
     {
         Gate::authorize('manage-village-settings');
+        abort_if($pengguna->isBillingOwner(), 404);
 
         $this->rbacService->ensureSeeded();
 
@@ -218,6 +220,7 @@ class PenggunaController extends Controller
     public function toggleStatus(Request $request, User $pengguna): RedirectResponse
     {
         Gate::authorize('manage-village-settings');
+        abort_if($pengguna->isBillingOwner(), 404);
 
         $authUser = $request->user();
         $nextActive = ! $pengguna->is_active;
@@ -254,6 +257,7 @@ class PenggunaController extends Controller
     public function destroy(Request $request, User $pengguna): RedirectResponse
     {
         Gate::authorize('manage-village-settings');
+        abort_if($pengguna->isBillingOwner(), 404);
 
         $authUser = $request->user();
 

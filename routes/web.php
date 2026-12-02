@@ -1,6 +1,9 @@
 <?php
 
 use App\Http\Controllers\Auth\PasswordController;
+use App\Http\Controllers\Billing\BillingAdminController;
+use App\Http\Controllers\Billing\BillingAuthController;
+use App\Http\Controllers\Billing\BillingPublicController;
 use App\Http\Controllers\Panel\ApbdesController;
 use App\Http\Controllers\Panel\DashboardController;
 use App\Http\Controllers\Panel\DokumenPpidController;
@@ -74,6 +77,66 @@ Route::prefix('layanan-mandiri')
 
         Route::get('/verifikasi-surat/{qr_token}', [LayananMandiriController::class, 'verifikasiSurat'])
             ->name('verifikasi-surat');
+    });
+
+// Rute Halaman Tagihan Tahunan Publik (Selalu Terbuka bagi Kantor Desa meski Website Terkunci)
+Route::prefix('tagihan')
+    ->name('publik.tagihan.')
+    ->group(function () {
+        Route::get('/', [BillingPublicController::class, 'index'])
+            ->name('index');
+
+        Route::post('/{tagihan}/bukti-transfer', [BillingPublicController::class, 'uploadProof'])
+            ->whereNumber('tagihan')
+            ->middleware('throttle:10,1')
+            ->name('upload');
+
+        Route::get('/{tagihan}/invoice', [BillingPublicController::class, 'downloadInvoice'])
+            ->whereNumber('tagihan')
+            ->name('invoice');
+    });
+
+// Halaman Login Khusus 1 Akun Konfirmasi Pembayaran (Tidak pernah redirect ke /tagihan)
+Route::get('/billing/login', [BillingAuthController::class, 'create'])
+    ->name('billing.login');
+
+Route::post('/billing/login', [BillingAuthController::class, 'store'])
+    ->middleware('throttle:10,1')
+    ->name('billing.login.store');
+
+// Rute Panel Konfirmasi Pembayaran Khusus 1 Akun Pengelola Layanan (Terisolasi dari Perangkat Desa)
+Route::prefix('billing')
+    ->name('billing.')
+    ->middleware(['auth', 'active', 'can:manage-billing'])
+    ->group(function () {
+        Route::get('/', [BillingAdminController::class, 'index'])
+            ->name('index');
+
+        Route::post('/tagihan', [BillingAdminController::class, 'storeInvoice'])
+            ->name('tagihan.store');
+
+        Route::put('/tagihan/{tagihan}', [BillingAdminController::class, 'updateInvoice'])
+            ->whereNumber('tagihan')
+            ->name('tagihan.update');
+
+        Route::delete('/tagihan/{tagihan}', [BillingAdminController::class, 'destroyInvoice'])
+            ->whereNumber('tagihan')
+            ->name('tagihan.destroy');
+
+        Route::post('/tagihan/{tagihan}/konfirmasi', [BillingAdminController::class, 'approve'])
+            ->whereNumber('tagihan')
+            ->name('tagihan.approve');
+
+        Route::post('/tagihan/{tagihan}/tolak', [BillingAdminController::class, 'reject'])
+            ->whereNumber('tagihan')
+            ->name('tagihan.reject');
+
+        Route::get('/tagihan/{tagihan}/bukti', [BillingAdminController::class, 'streamProof'])
+            ->whereNumber('tagihan')
+            ->name('tagihan.bukti');
+
+        Route::put('/pengaturan', [BillingAdminController::class, 'updateSettings'])
+            ->name('pengaturan.update');
     });
 
 // Rute Panel Operasional Internal Desa

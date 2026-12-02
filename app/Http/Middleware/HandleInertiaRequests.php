@@ -6,6 +6,7 @@ use App\Enums\StatusSuratKeluar;
 use App\Models\ProfilDesa;
 use App\Models\SuratKeluar;
 use App\Models\TahunAnggaran;
+use App\Services\BillingService;
 use App\Services\TahunAnggaranService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -52,6 +53,7 @@ class HandleInertiaRequests extends Middleware
                     'role' => $user->roleName(),
                     'role_label' => $user->roleLabel(),
                     'is_active' => (bool) $user->is_active,
+                    'is_billing_owner' => $user->isBillingOwner(),
                 ] : null,
                 'permissions' => $user ? $user->permissionMap() : [],
             ],
@@ -107,6 +109,7 @@ class HandleInertiaRequests extends Middleware
             'tahun_anggaran_list' => fn (): array => $user
                 ? $this->resolveTahunAnggaranList($tahunAktif)
                 : [],
+            'billing_status' => fn (): array => app(BillingService::class)->resolveSummary(),
         ];
     }
 

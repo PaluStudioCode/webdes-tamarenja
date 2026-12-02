@@ -48,6 +48,9 @@ let mapInstance = null;
 let roadmapLayer = null;
 let satelliteLayer = null;
 let boundaryLayer = null;
+let resizeObserver = null;
+let initialInvalidateTimer = null;
+let hasFittedInitialBounds = false;
 
 const kecamatan = computed(() => props.profil?.kecamatan || 'Sindue Tobata');
 const kabupaten = computed(() => props.profil?.kabupaten || 'Donggala');
@@ -119,7 +122,14 @@ function applyActiveLayer(mode) {
     }
 }
 
-function recenterMap() {
+function getBoundaryPadding() {
+    if (typeof window !== 'undefined' && window.innerWidth < 640) {
+        return [16, 16];
+    }
+    return [24, 24];
+}
+
+function fitBoundary(animate = false) {
     if (!mapInstance) {
         return;
     }
@@ -130,17 +140,29 @@ function recenterMap() {
         typeof mapInstance.fitBounds === 'function'
     ) {
         mapInstance.fitBounds(boundaryLayer.getBounds(), {
-            padding: [24, 24],
-            animate: true,
+            padding: getBoundaryPadding(),
+            animate,
         });
         return;
     }
 
     if (typeof mapInstance.setView === 'function') {
         mapInstance.setView([TAMARENJA_CENTER.lat, TAMARENJA_CENTER.lng], 13, {
-            animate: true,
+            animate,
         });
     }
+}
+
+function recenterMap() {
+    if (!mapInstance) {
+        return;
+    }
+
+    if (typeof mapInstance.invalidateSize === 'function') {
+        mapInstance.invalidateSize({ animate: false });
+    }
+
+    fitBoundary(true);
 }
 
 watch(mapType, (nextMode) => {
@@ -190,10 +212,12 @@ onMounted(() => {
             { sticky: true },
         );
 
-        if (typeof boundaryLayer.getBounds === 'function') {
-            mapInstance.fitBounds(boundaryLayer.getBounds(), {
-                padding: [24, 24],
-            });
+        if (
+            mapContainerRef.value.clientWidth > 0 &&
+            mapContainerRef.value.clientHeight > 0
+        ) {
+            fitBoundary(false);
+            hasFittedInitialBounds = true;
         }
 
         const marker = L.marker([
@@ -204,12 +228,48 @@ onMounted(() => {
             direction: 'top',
             offset: [0, -32],
         });
+
+        const refreshMapSize = () => {
+            if (!mapInstance || !mapContainerRef.value) {
+                return;
+            }
+            const { clientWidth, clientHeight } = mapContainerRef.value;
+            if (clientWidth <= 0 || clientHeight <= 0) {
+                return;
+            }
+            if (typeof mapInstance.invalidateSize === 'function') {
+                mapInstance.invalidateSize({ animate: false });
+            }
+            if (!hasFittedInitialBounds) {
+                fitBoundary(false);
+                hasFittedInitialBounds = true;
+            }
+        };
+
+        if (typeof ResizeObserver !== 'undefined') {
+            resizeObserver = new ResizeObserver(() => {
+                refreshMapSize();
+            });
+            resizeObserver.observe(mapContainerRef.value);
+        }
+
+        initialInvalidateTimer = setTimeout(() => {
+            refreshMapSize();
+        }, 250);
     } catch {
         // Fallback aman pada environment non-DOM/JSDOM
     }
 });
 
 onBeforeUnmount(() => {
+    if (initialInvalidateTimer) {
+        clearTimeout(initialInvalidateTimer);
+        initialInvalidateTimer = null;
+    }
+    if (resizeObserver) {
+        resizeObserver.disconnect();
+        resizeObserver = null;
+    }
     if (mapInstance) {
         mapInstance.remove();
         mapInstance = null;
@@ -217,6 +277,7 @@ onBeforeUnmount(() => {
         satelliteLayer = null;
         boundaryLayer = null;
     }
+    hasFittedInitialBounds = false;
 });
 </script>
 
@@ -310,7 +371,7 @@ onBeforeUnmount(() => {
                     :data-map-mode="mapType"
                     data-has-boundary="true"
                     :aria-label="`Peta Wilayah Desa ${namaDesa}`"
-                    class="isolate relative z-0 h-[340px] w-full flex-1 bg-slate-100 sm:h-[400px] lg:min-h-[420px]"
+                    class="isolate relative z-0 h-[340px] min-h-[340px] w-full shrink-0 bg-slate-100 sm:h-[400px] sm:min-h-[400px] lg:h-auto lg:min-h-[420px] lg:flex-1 lg:shrink"
                 ></div>
             </div>
 

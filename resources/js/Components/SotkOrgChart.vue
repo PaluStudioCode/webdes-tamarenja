@@ -52,6 +52,10 @@ const showBpdWing = computed(
     () => props.interactive || Boolean(bpdLeader.value),
 );
 
+const hasPemerintahSection = computed(
+    () => props.interactive || Boolean(kades.value) || hasBelowKades.value,
+);
+
 const staffTiers = computed(() => [
     {
         key: 'kaur',
@@ -116,25 +120,25 @@ function branchLineClass(idx, length) {
     </div>
 
     <div v-else class="space-y-3">
-        <!-- Petunjuk Geser Horizontal di Mobile -->
-        <div
-            class="flex items-center justify-end gap-1.5 text-xs text-slate-500 sm:hidden"
-        >
-            <span>&larr; Geser untuk melihat bagan lengkap &rarr;</span>
-        </div>
-
         <!-- Papan Kanvas SOTK -->
         <div
             data-testid="sotk-org-chart"
-            class="relative overflow-x-auto rounded-lg border border-slate-200 bg-slate-100/60 p-6 sm:p-8"
+            class="relative rounded-lg border border-slate-200 bg-slate-100/60 p-3.5 sm:p-6 lg:overflow-x-auto lg:p-8"
         >
-            <div class="mx-auto flex min-w-[960px] flex-col items-center">
+            <div
+                class="mx-auto flex w-full flex-col items-center lg:min-w-[960px]"
+            >
                 <!-- BAGIAN 1: KEPALA DESA, BPD BESERTA TURUNANNYA, & SEKDES -->
-                <div class="flex items-start justify-center">
-                    <div v-if="showBpdWing" class="w-72 shrink-0"></div>
+                <div class="contents lg:flex lg:items-start lg:justify-center">
+                    <div
+                        v-if="showBpdWing"
+                        class="hidden lg:block lg:w-72 lg:shrink-0"
+                    ></div>
 
                     <!-- POROS TENGAH: EKSEKUTIF UTAMA -->
-                    <div class="flex flex-col items-center">
+                    <div
+                        class="order-1 flex w-full flex-col items-center lg:order-none lg:w-auto"
+                    >
                         <SotkNodeCard
                             v-if="kades"
                             :person="kades"
@@ -147,7 +151,7 @@ function branchLineClass(idx, length) {
                             v-else-if="interactive"
                             type="button"
                             data-testid="sotk-add-slot-kades"
-                            class="flex h-52 w-60 flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed border-blue-300 bg-white/80 p-4 text-center text-blue-700 transition-colors hover:border-blue-500 hover:bg-blue-50/60"
+                            class="flex h-48 w-full max-w-[260px] flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed border-blue-300 bg-white/80 p-4 text-center text-blue-700 transition-colors hover:border-blue-500 hover:bg-blue-50/60 sm:h-52 lg:w-60 lg:max-w-none"
                             @click="
                                 handleAddSlot({
                                     kelompok_sotk: 'pimpinan',
@@ -173,7 +177,7 @@ function branchLineClass(idx, length) {
 
                         <div
                             v-if="(kades || interactive) && hasBelowKades"
-                            class="h-8 w-0.5 bg-slate-400"
+                            class="h-6 w-0.5 bg-slate-400 lg:h-8"
                         ></div>
 
                         <SotkNodeCard
@@ -188,7 +192,7 @@ function branchLineClass(idx, length) {
                             v-else-if="interactive"
                             type="button"
                             data-testid="sotk-add-slot-sekdes"
-                            class="flex h-40 w-56 flex-col items-center justify-center gap-1.5 rounded-lg border-2 border-dashed border-slate-300 bg-white/80 p-3 text-center text-slate-600 transition-colors hover:border-blue-400 hover:bg-blue-50/50 hover:text-blue-700"
+                            class="flex h-36 w-full max-w-[240px] flex-col items-center justify-center gap-1.5 rounded-lg border-2 border-dashed border-slate-300 bg-white/80 p-3 text-center text-slate-600 transition-colors hover:border-blue-400 hover:bg-blue-50/50 hover:text-blue-700 sm:h-40 lg:w-56 lg:max-w-none"
                             @click="
                                 handleAddSlot({
                                     kelompok_sotk: 'sekretariat',
@@ -207,11 +211,28 @@ function branchLineClass(idx, length) {
                     <!-- SAYAP KANAN: GARIS KOORDINASI KADES - BPD & KELEMBAGAAN BPD -->
                     <div
                         v-if="showBpdWing"
-                        class="flex w-72 shrink-0 items-start"
+                        data-testid="sotk-bpd-wing"
+                        :class="[
+                            'order-4 flex w-full flex-col items-center lg:order-none lg:w-72 lg:shrink-0 lg:flex-row lg:items-start',
+                            hasPemerintahSection
+                                ? 'mt-8 border-t border-dashed border-slate-300 pt-6 lg:mt-0 lg:border-t-0 lg:pt-0'
+                                : '',
+                        ]"
                     >
-                        <div class="mt-32 h-0.5 w-16 shrink-0 bg-slate-400"></div>
+                        <div
+                            v-if="hasPemerintahSection"
+                            class="mb-4 inline-flex items-center rounded-full border border-slate-200 bg-white px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-slate-600 shadow-sm lg:hidden"
+                        >
+                            Garis Koordinasi &middot; Mitra BPD
+                        </div>
 
-                        <div class="flex w-56 flex-col items-center">
+                        <div
+                            class="hidden lg:mt-32 lg:block lg:h-0.5 lg:w-16 lg:shrink-0 lg:bg-slate-400"
+                        ></div>
+
+                        <div
+                            class="flex w-full flex-col items-center lg:w-56"
+                        >
                             <SotkNodeCard
                                 v-if="bpdLeader"
                                 :person="bpdLeader"
@@ -224,7 +245,7 @@ function branchLineClass(idx, length) {
                                 v-else-if="interactive"
                                 type="button"
                                 data-testid="sotk-add-slot-bpd"
-                                class="flex h-52 w-56 flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed border-slate-300 bg-white/80 p-4 text-center text-slate-600 transition-colors hover:border-slate-500 hover:bg-slate-50"
+                                class="flex h-48 w-full max-w-[252px] flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed border-slate-300 bg-white/80 p-4 text-center text-slate-600 transition-colors hover:border-slate-500 hover:bg-slate-50 sm:h-52 lg:w-56 lg:max-w-none"
                                 @click="
                                     handleAddSlot({
                                         kelompok_sotk: 'bpd',
@@ -250,20 +271,29 @@ function branchLineClass(idx, length) {
                             <!-- TURUNAN BPD -->
                             <div
                                 v-if="bpdAnggotaList.length > 0"
-                                class="flex flex-col items-center"
+                                class="flex w-full flex-col items-center lg:w-auto"
                             >
-                                <div class="h-6 w-0.5 bg-slate-400"></div>
+                                <div
+                                    class="h-5 w-0.5 bg-slate-400 lg:h-6"
+                                ></div>
 
-                                <div class="flex items-start justify-center">
+                                <div
+                                    class="flex w-full flex-wrap items-stretch justify-center gap-2.5 sm:gap-4 lg:w-auto lg:flex-nowrap lg:items-start lg:gap-0"
+                                >
                                     <div
                                         v-for="(anggota, idx) in bpdAnggotaList"
                                         :key="anggota.id"
-                                        class="relative flex flex-col items-center px-2"
+                                        :class="[
+                                            'relative flex flex-col items-center lg:w-auto lg:max-w-none lg:px-2',
+                                            bpdAnggotaList.length === 1
+                                                ? 'w-full max-w-[192px] sm:max-w-[216px]'
+                                                : 'w-[calc(50%_-_0.35rem)] max-w-[216px] sm:w-[calc(33.333%_-_0.7rem)]',
+                                        ]"
                                     >
                                         <div
                                             v-if="bpdAnggotaList.length > 1"
                                             :class="[
-                                                'absolute top-0 h-0.5 bg-slate-400',
+                                                'absolute top-0 hidden h-0.5 bg-slate-400 lg:block',
                                                 branchLineClass(
                                                     idx,
                                                     bpdAnggotaList.length,
@@ -272,7 +302,7 @@ function branchLineClass(idx, length) {
                                         ></div>
                                         <div
                                             v-if="bpdAnggotaList.length > 1"
-                                            class="h-4 w-0.5 bg-slate-400"
+                                            class="hidden h-4 w-0.5 bg-slate-400 lg:block"
                                         ></div>
 
                                         <SotkNodeCard
@@ -288,7 +318,7 @@ function branchLineClass(idx, length) {
                             <button
                                 v-if="interactive && bpdLeader"
                                 type="button"
-                                class="mt-2 inline-flex items-center gap-1 rounded-md border border-dashed border-slate-300 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-600 transition-colors hover:border-blue-400 hover:text-blue-700"
+                                class="mt-3 inline-flex items-center gap-1 rounded-md border border-dashed border-slate-300 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-600 transition-colors hover:border-blue-400 hover:text-blue-700 lg:mt-2"
                                 @click="
                                     handleAddSlot({
                                         kelompok_sotk: 'bpd',
@@ -307,87 +337,103 @@ function branchLineClass(idx, length) {
                 <template v-for="tier in staffTiers" :key="tier.key">
                     <div
                         v-if="tier.items.length > 0 || interactive"
-                        class="relative flex flex-col items-center"
+                        :data-testid="`sotk-tier-${tier.key}`"
+                        class="order-2 flex w-full flex-col items-center lg:order-none lg:w-auto"
                     >
-                        <div class="h-8 w-0.5 bg-slate-400"></div>
-                        <div
-                            class="absolute left-4 top-1/2 flex -translate-y-1/2 items-center gap-2 whitespace-nowrap"
-                        >
-                            <span
-                                class="text-[10px] font-bold uppercase tracking-wider text-slate-400"
+                        <div class="relative flex flex-col items-center">
+                            <div class="h-5 w-0.5 bg-slate-400 lg:h-8"></div>
+                            <div
+                                class="inline-flex flex-wrap items-center justify-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-1 shadow-sm lg:absolute lg:left-4 lg:top-1/2 lg:-translate-y-1/2 lg:flex-nowrap lg:rounded-none lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none"
                             >
-                                {{ tier.title }}
-                            </span>
-                            <button
-                                v-if="interactive"
-                                type="button"
-                                class="inline-flex items-center gap-0.5 rounded border border-slate-300 bg-white px-1.5 py-0.5 text-[10px] font-semibold text-blue-700 hover:border-blue-400 hover:bg-blue-50"
-                                @click="handleAddSlot(tier.preset)"
-                            >
-                                <Plus class="h-2.5 w-2.5" />
-                                Tambah
-                            </button>
+                                <span
+                                    class="text-[11px] font-bold uppercase tracking-wider text-slate-600 lg:whitespace-nowrap lg:text-[10px] lg:text-slate-400"
+                                >
+                                    {{ tier.title }}
+                                </span>
+                                <button
+                                    v-if="interactive"
+                                    type="button"
+                                    class="inline-flex items-center gap-0.5 rounded border border-slate-300 bg-white px-1.5 py-0.5 text-[10px] font-semibold text-blue-700 hover:border-blue-400 hover:bg-blue-50"
+                                    @click="handleAddSlot(tier.preset)"
+                                >
+                                    <Plus class="h-2.5 w-2.5" />
+                                    Tambah
+                                </button>
+                            </div>
+                            <div
+                                class="h-3.5 w-0.5 bg-slate-400 lg:hidden"
+                            ></div>
                         </div>
-                    </div>
 
-                    <div
-                        v-if="tier.items.length > 0"
-                        class="flex items-start justify-center"
-                    >
                         <div
-                            v-for="(person, idx) in tier.items"
-                            :key="person.id"
-                            class="relative flex flex-col items-center px-3 sm:px-4"
+                            v-if="tier.items.length > 0"
+                            class="flex w-full flex-wrap items-stretch justify-center gap-2.5 sm:gap-4 lg:w-auto lg:flex-nowrap lg:items-start lg:gap-0"
                         >
                             <div
-                                v-if="tier.items.length > 1"
+                                v-for="(person, idx) in tier.items"
+                                :key="person.id"
                                 :class="[
-                                    'absolute top-0 h-0.5 bg-slate-400',
-                                    branchLineClass(idx, tier.items.length),
+                                    'relative flex flex-col items-center lg:w-auto lg:max-w-none lg:px-4',
+                                    tier.items.length === 1
+                                        ? 'w-full max-w-[192px] sm:max-w-[216px]'
+                                        : 'w-[calc(50%_-_0.35rem)] max-w-[216px] sm:w-[calc(33.333%_-_0.7rem)]',
                                 ]"
-                            ></div>
-                            <div class="h-6 w-0.5 bg-slate-400"></div>
+                            >
+                                <div
+                                    v-if="tier.items.length > 1"
+                                    :class="[
+                                        'absolute top-0 hidden h-0.5 bg-slate-400 lg:block',
+                                        branchLineClass(idx, tier.items.length),
+                                    ]"
+                                ></div>
+                                <div
+                                    class="hidden h-6 w-0.5 bg-slate-400 lg:block"
+                                ></div>
 
-                            <SotkNodeCard
-                                :person="person"
-                                variant="staff-row"
-                                :interactive="interactive"
-                                @select="handleCardClick"
-                            />
+                                <SotkNodeCard
+                                    :person="person"
+                                    variant="staff-row"
+                                    :interactive="interactive"
+                                    @select="handleCardClick"
+                                />
+                            </div>
                         </div>
-                    </div>
-                    <div
-                        v-else-if="interactive"
-                        class="rounded-md border border-dashed border-slate-300 bg-white/70 px-5 py-3 text-xs text-slate-500"
-                    >
-                        {{ tier.emptyText }}
+                        <div
+                            v-else-if="interactive"
+                            class="w-full max-w-xs rounded-md border border-dashed border-slate-300 bg-white/70 px-4 py-3 text-center text-xs text-slate-500 lg:w-auto lg:max-w-none lg:px-5"
+                        >
+                            {{ tier.emptyText }}
+                        </div>
                     </div>
                 </template>
 
                 <!-- BAGIAN 5: STAF LAINNYA JIKA ADA -->
                 <div
                     v-if="stafLainList.length > 0"
-                    class="relative flex flex-col items-center"
+                    data-testid="sotk-tier-staf"
+                    class="order-3 flex w-full flex-col items-center lg:order-none lg:w-auto"
                 >
-                    <div class="h-8 w-0.5 bg-slate-400"></div>
-                    <span
-                        class="absolute left-4 top-1/2 -translate-y-1/2 whitespace-nowrap text-[10px] font-bold uppercase tracking-wider text-slate-400"
+                    <div class="relative flex flex-col items-center">
+                        <div class="h-5 w-0.5 bg-slate-400 lg:h-8"></div>
+                        <span
+                            class="inline-flex items-center rounded-full border border-slate-200 bg-white px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-slate-600 shadow-sm lg:absolute lg:left-4 lg:top-1/2 lg:-translate-y-1/2 lg:whitespace-nowrap lg:rounded-none lg:border-0 lg:bg-transparent lg:p-0 lg:text-[10px] lg:text-slate-400 lg:shadow-none"
+                        >
+                            Staf Pendukung Administrasi
+                        </span>
+                        <div class="h-3.5 w-0.5 bg-slate-400 lg:hidden"></div>
+                    </div>
+                    <div
+                        class="flex w-full flex-wrap items-stretch justify-center gap-2.5 sm:gap-4 lg:w-auto lg:pt-2"
                     >
-                        Staf Pendukung Administrasi
-                    </span>
-                </div>
-                <div
-                    v-if="stafLainList.length > 0"
-                    class="flex flex-wrap items-center justify-center gap-4 pt-2"
-                >
-                    <SotkNodeCard
-                        v-for="staf in stafLainList"
-                        :key="staf.id"
-                        :person="staf"
-                        variant="staf-compact"
-                        :interactive="interactive"
-                        @select="handleCardClick"
-                    />
+                        <SotkNodeCard
+                            v-for="staf in stafLainList"
+                            :key="staf.id"
+                            :person="staf"
+                            variant="staf-compact"
+                            :interactive="interactive"
+                            @select="handleCardClick"
+                        />
+                    </div>
                 </div>
             </div>
         </div>
