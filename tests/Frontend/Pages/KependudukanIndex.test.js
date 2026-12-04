@@ -326,16 +326,16 @@ describe('Kependudukan/Index.vue Unified Interface', () => {
             wrapper.find('[data-testid="row-action-menu-hapus-0"]').exists(),
         ).toBe(true);
 
-        // Sub-tabel anggota: tombol aksi Desktop inline dan Mobile titik tiga
+        // Sub-tabel anggota: hanya tombol titik tiga (tanpa tombol inline desktop)
         expect(
             wrapper.find('[data-testid="member-action-edit-101"]').exists(),
-        ).toBe(true);
+        ).toBe(false);
         expect(
             wrapper.find('[data-testid="member-action-mutasi-101"]').exists(),
-        ).toBe(true);
+        ).toBe(false);
         expect(
             wrapper.find('[data-testid="member-action-hapus-101"]').exists(),
-        ).toBe(true);
+        ).toBe(false);
 
         expect(
             wrapper.find('[data-testid="member-more-btn-101"]').exists(),
@@ -351,9 +351,9 @@ describe('Kependudukan/Index.vue Unified Interface', () => {
             wrapper.find('[data-testid="member-action-menu-hapus-101"]').exists(),
         ).toBe(true);
 
-        // Klik aksi Ubah anggota membuka Modal Ubah Biodata Penduduk tanpa input pilihan Kartu Keluarga
+        // Klik aksi Ubah anggota lewat menu titik tiga membuka Modal Ubah Biodata Penduduk tanpa input pilihan Kartu Keluarga
         await wrapper
-            .find('[data-testid="member-action-edit-101"]')
+            .find('[data-testid="member-action-menu-edit-101"]')
             .trigger('click');
         expect(
             wrapper.find('[data-testid="form-penduduk"]').exists(),
@@ -496,12 +496,15 @@ describe('Kependudukan/Index.vue Unified Interface', () => {
             props: createSampleProps(),
         });
 
-        // Buka Modal Detail KK terlebih dahulu -> klik Mutasi pada anggota pertama (id: 101)
+        // Buka Modal Detail KK terlebih dahulu -> buka menu titik tiga lalu klik Mutasi pada anggota pertama (id: 101)
         await wrapper
             .find('[data-testid="row-action-detail-0"]')
             .trigger('click');
         await wrapper
-            .find('[data-testid="member-action-mutasi-101"]')
+            .find('[data-testid="member-more-btn-101"]')
+            .trigger('click');
+        await wrapper
+            .find('[data-testid="member-action-menu-mutasi-101"]')
             .trigger('click');
 
         expect(wrapper.find('[data-testid="form-mutasi"]').exists()).toBe(true);
@@ -516,9 +519,12 @@ describe('Kependudukan/Index.vue Unified Interface', () => {
         useConfirm().cancel();
         await nextTick();
 
-        // Uji klik Hapus Penduduk pada sub-tabel anggota -> wajib memicu dialog konfirmasi global useConfirm()
+        // Uji klik Hapus Penduduk lewat menu titik tiga pada sub-tabel anggota -> wajib memicu dialog konfirmasi global useConfirm()
         await wrapper
-            .find('[data-testid="member-action-hapus-101"]')
+            .find('[data-testid="member-more-btn-101"]')
+            .trigger('click');
+        await wrapper
+            .find('[data-testid="member-action-menu-hapus-101"]')
             .trigger('click');
         await nextTick();
 
@@ -1552,8 +1558,9 @@ describe('Kependudukan/Index.vue Unified Interface', () => {
             wrapper.get('[data-testid="member-hubungan-badge-101"]').text(),
         ).toBe('Kepala Keluarga (Non-Aktif)');
 
-        // 3. Klik Ubah pada Budi Anak -> ubah ke kepala_keluarga & istri -> error inline & submit disabled
-        await wrapper.get('[data-testid="member-action-edit-104"]').trigger('click');
+        // 3. Klik Ubah pada Budi Anak lewat menu titik tiga -> ubah ke kepala_keluarga & istri -> error inline & submit disabled
+        await wrapper.get('[data-testid="member-more-btn-104"]').trigger('click');
+        await wrapper.get('[data-testid="member-action-menu-edit-104"]').trigger('click');
         await nextTick();
 
         await wrapper
@@ -1584,8 +1591,9 @@ describe('Kependudukan/Index.vue Unified Interface', () => {
             wrapper.get('[data-testid="submit-penduduk-btn"]').attributes('disabled'),
         ).toBeUndefined();
 
-        // 4. Klik Mutasi pada Hasanuddin (mantan kepala_keluarga, pindah_keluar) -> default status baru 'aktif' -> diblokir oleh callout konflik Kepala Keluarga aktif!
-        await wrapper.get('[data-testid="member-action-mutasi-101"]').trigger('click');
+        // 4. Klik Mutasi pada Hasanuddin (mantan kepala_keluarga, pindah_keluar) lewat menu titik tiga -> default status baru 'aktif' -> diblokir oleh callout konflik Kepala Keluarga aktif!
+        await wrapper.get('[data-testid="member-more-btn-101"]').trigger('click');
+        await wrapper.get('[data-testid="member-action-menu-mutasi-101"]').trigger('click');
         await nextTick();
 
         expect(
@@ -1635,9 +1643,10 @@ describe('Kependudukan/Index.vue Unified Interface', () => {
 
         const wrapper = mount(KependudukanIndex, { props });
 
-        // 1. Buka Detail KK lalu klik Ubah pada warga #101 (punya pekerjaan & suku kustom)
+        // 1. Buka Detail KK lalu klik Ubah lewat menu titik tiga pada warga #101 (punya pekerjaan & suku kustom)
         await wrapper.get('[data-testid="row-action-detail-0"]').trigger('click');
-        await wrapper.get('[data-testid="member-action-edit-101"]').trigger('click');
+        await wrapper.get('[data-testid="member-more-btn-101"]').trigger('click');
+        await wrapper.get('[data-testid="member-action-menu-edit-101"]').trigger('click');
         await nextTick();
 
         // Agama, Pendidikan, BPJS adalah dropdown standar yang lengkap
@@ -1673,7 +1682,8 @@ describe('Kependudukan/Index.vue Unified Interface', () => {
             ?.click();
         await nextTick();
 
-        await wrapper.get('[data-testid="member-action-edit-109"]').trigger('click');
+        await wrapper.get('[data-testid="member-more-btn-109"]').trigger('click');
+        await wrapper.get('[data-testid="member-action-menu-edit-109"]').trigger('click');
         await nextTick();
         expect(wrapper.find('[data-testid="select-pendidikan"]').exists()).toBe(true);
         expect(wrapper.get('[data-testid="select-pendidikan"]').element.value).toBe('Belum Tamat SD/Sederajat');

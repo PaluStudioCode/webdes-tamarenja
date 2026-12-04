@@ -1,5 +1,5 @@
 <script setup>
-import { onMounted, onUnmounted, ref } from 'vue';
+import { onMounted, onUnmounted, ref, watch } from 'vue';
 import {
     AlertTriangle,
     MoreHorizontal,
@@ -58,6 +58,7 @@ const emit = defineEmits([
 ]);
 
 const openMemberMenuId = ref(null);
+const memberMenuStyle = ref({});
 
 function isMemberMatchingFilter(member) {
     return Boolean(
@@ -65,8 +66,43 @@ function isMemberMatchingFilter(member) {
     );
 }
 
-function toggleMemberMenu(id) {
-    openMemberMenuId.value = openMemberMenuId.value === id ? null : id;
+function closeMemberMenu() {
+    if (openMemberMenuId.value !== null) {
+        openMemberMenuId.value = null;
+    }
+}
+
+function toggleMemberMenu(id, event) {
+    if (openMemberMenuId.value === id) {
+        openMemberMenuId.value = null;
+        return;
+    }
+
+    const btn = event?.currentTarget;
+    if (btn && typeof btn.getBoundingClientRect === 'function') {
+        const rect = btn.getBoundingClientRect();
+        const viewportHeight =
+            typeof window !== 'undefined' ? window.innerHeight : 800;
+        const viewportWidth =
+            typeof window !== 'undefined' ? window.innerWidth : 1280;
+        const spaceBelow = viewportHeight - rect.bottom;
+        const openUpward = spaceBelow < 160 && rect.top > spaceBelow;
+        const right = Math.max(8, viewportWidth - rect.right);
+
+        memberMenuStyle.value = openUpward
+            ? {
+                  bottom: `${Math.max(8, viewportHeight - rect.top + 4)}px`,
+                  right: `${right}px`,
+              }
+            : {
+                  top: `${rect.bottom + 4}px`,
+                  right: `${right}px`,
+              };
+    } else {
+        memberMenuStyle.value = {};
+    }
+
+    openMemberMenuId.value = id;
 }
 
 function handleMemberMenuOutsideClick(event) {
@@ -78,12 +114,25 @@ function handleMemberMenuOutsideClick(event) {
     }
 }
 
+watch(
+    () => props.show,
+    (isOpen) => {
+        if (!isOpen) {
+            openMemberMenuId.value = null;
+        }
+    },
+);
+
 onMounted(() => {
     document.addEventListener('click', handleMemberMenuOutsideClick);
+    window.addEventListener('scroll', closeMemberMenu, true);
+    window.addEventListener('resize', closeMemberMenu);
 });
 
 onUnmounted(() => {
     document.removeEventListener('click', handleMemberMenuOutsideClick);
+    window.removeEventListener('scroll', closeMemberMenu, true);
+    window.removeEventListener('resize', closeMemberMenu);
 });
 </script>
 
@@ -445,7 +494,7 @@ onUnmounted(() => {
                                 </th>
                                 <th
                                     v-if="isOperator"
-                                    class="px-3 py-2 text-right font-medium uppercase tracking-wider text-slate-500 whitespace-nowrap"
+                                    class="w-14 px-3 py-2 text-center font-medium uppercase tracking-wider text-slate-500 whitespace-nowrap"
                                 >
                                     Aksi
                                 </th>
@@ -680,51 +729,11 @@ onUnmounted(() => {
 
                                 <td
                                     v-if="isOperator"
-                                    class="px-3.5 py-2.5 text-right whitespace-nowrap"
+                                    class="px-3 py-2.5 text-center whitespace-nowrap"
                                 >
-                                    <!-- Desktop (>= md): Inline action buttons -->
-                                    <div
-                                        class="hidden items-center justify-end gap-1.5 md:inline-flex"
-                                    >
-                                        <button
-                                            type="button"
-                                            :data-testid="`member-action-edit-${member.id}`"
-                                            class="inline-flex h-8 items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 shadow-xs transition-colors hover:bg-slate-50 hover:text-slate-900"
-                                            @click="emit('edit-member', member)"
-                                        >
-                                            <Pencil class="h-3.5 w-3.5" />
-                                            <span>Ubah</span>
-                                        </button>
-
-                                        <button
-                                            type="button"
-                                            :data-testid="`member-action-mutasi-${member.id}`"
-                                            class="inline-flex h-8 items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 shadow-xs transition-colors hover:bg-slate-50 hover:text-slate-900"
-                                            @click="
-                                                emit('mutate-member', member)
-                                            "
-                                        >
-                                            <RefreshCw class="h-3.5 w-3.5" />
-                                            <span>Mutasi</span>
-                                        </button>
-
-                                        <button
-                                            type="button"
-                                            :data-testid="`member-action-hapus-${member.id}`"
-                                            class="inline-flex h-8 items-center gap-1.5 rounded-md border border-red-200 bg-white px-2.5 text-xs font-medium text-red-600 shadow-xs transition-colors hover:bg-red-50 hover:text-red-700"
-                                            @click="
-                                                emit('delete-member', member)
-                                            "
-                                        >
-                                            <Trash2 class="h-3.5 w-3.5" />
-                                            <span>Hapus</span>
-                                        </button>
-                                    </div>
-
-                                    <!-- Mobile (< md): Titik Tiga (MoreHorizontal) Dropdown -->
                                     <div
                                         :data-testid="`member-more-container-${member.id}`"
-                                        class="relative inline-block text-left md:hidden"
+                                        class="relative inline-block text-left"
                                     >
                                         <button
                                             type="button"
@@ -732,7 +741,10 @@ onUnmounted(() => {
                                             aria-label="Aksi anggota lainnya"
                                             class="inline-flex h-8 w-8 items-center justify-center rounded-md border border-slate-200 bg-white text-slate-500 shadow-xs transition-colors hover:bg-slate-50 hover:text-slate-800"
                                             @click.stop="
-                                                toggleMemberMenu(member.id)
+                                                toggleMemberMenu(
+                                                    member.id,
+                                                    $event,
+                                                )
                                             "
                                         >
                                             <MoreHorizontal class="h-4 w-4" />
@@ -743,7 +755,8 @@ onUnmounted(() => {
                                                 openMemberMenuId === member.id
                                             "
                                             :data-testid="`member-more-menu-${member.id}`"
-                                            class="absolute right-0 z-20 mt-1 w-36 rounded-lg border border-slate-200 bg-white py-1 shadow-md"
+                                            :style="memberMenuStyle"
+                                            class="fixed z-[85] w-40 rounded-lg border border-slate-200 bg-white py-1 shadow-lg"
                                         >
                                             <button
                                                 type="button"
@@ -776,6 +789,9 @@ onUnmounted(() => {
                                                 />
                                                 <span>Mutasi</span>
                                             </button>
+                                            <div
+                                                class="my-1 border-t border-slate-100"
+                                            />
                                             <button
                                                 type="button"
                                                 :data-testid="`member-action-menu-hapus-${member.id}`"
