@@ -22,11 +22,13 @@ import StatusBadge from '@/Components/StatusBadge.vue';
 import ProyekModal from '@/Components/ProyekModal.vue';
 import ProyekDetailModal from '@/Components/ProyekDetailModal.vue';
 import BaseButton from '@/Components/BaseButton.vue';
+import PilihLogoKopModal from '@/Components/PilihLogoKopModal.vue';
 import { useConfirm } from '@/Composables/useConfirm';
 import { useFileDownload } from '@/Composables/useFileDownload';
 import { usePageLoading } from '@/Composables/usePageLoading';
 import { usePermissions } from '@/Composables/usePermissions';
 import { formatRupiah } from '@/Utils/formatters';
+import { appendLogoKopQuery } from '@/Utils/kopSurat';
 
 const props = defineProps({
     tahun_anggaran: {
@@ -73,11 +75,24 @@ const isRefreshing = computed(
 );
 const canPrintReports = computed(() => can('print_reports'));
 
+const showPilihLogoModal = ref(false);
+
 function handleCetakRekapProyek() {
-    downloadFile(`/panel/pembangunan/cetak-pdf?tahun=${props.tahun_anggaran}`, {
-        key: 'cetak-rekap-proyek',
-        fallbackFilename: `Rekapitulasi_Proyek_Pembangunan_TA_${props.tahun_anggaran}.pdf`,
-    });
+    showPilihLogoModal.value = true;
+}
+
+function confirmCetakRekapProyek(logoKop) {
+    showPilihLogoModal.value = false;
+    downloadFile(
+        appendLogoKopQuery(
+            `/panel/pembangunan/cetak-pdf?tahun=${props.tahun_anggaran}`,
+            logoKop,
+        ),
+        {
+            key: 'cetak-rekap-proyek',
+            fallbackFilename: `Rekapitulasi_Proyek_Pembangunan_TA_${props.tahun_anggaran}.pdf`,
+        },
+    );
 }
 
 const isOperator = computed(() => can('manage_pembangunan'));
@@ -286,7 +301,7 @@ async function confirmDeleteProyek(proyekItem) {
             <UnifiedFilterBar
                 v-model="searchQuery"
                 search-placeholder="Cari nama kegiatan, pelaksana, atau dusun..."
-                :has-active-filters="hasActiveFilters"
+                :has-custom-active-filter="hasActiveFilters"
                 @reset="resetFilters"
             >
                 <template #filters>
@@ -326,7 +341,7 @@ async function confirmDeleteProyek(proyekItem) {
                         v-model="selectedSumberDana"
                         aria-label="Filter Sumber Dana"
                         data-testid="filter-sumber-dana-proyek"
-                        class="h-10 rounded-md border border-slate-300 bg-white px-3 text-sm text-slate-700 focus:border-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-700/20"
+                        class="h-10 max-w-[230px] truncate rounded-md border border-slate-300 bg-white px-3 text-sm text-slate-700 focus:border-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-700/20"
                     >
                         <option value="">Semua Sumber Dana</option>
                         <option
@@ -434,6 +449,13 @@ async function confirmDeleteProyek(proyekItem) {
             :opsi-sumber-dana="opsi_sumber_dana"
             :koordinat-default="koordinat_default"
             @close="closeProyekModal"
+        />
+
+        <PilihLogoKopModal
+            :show="showPilihLogoModal"
+            :subtitle="`Rekapitulasi Proyek Pembangunan Fisik TA ${tahun_anggaran}`"
+            @close="showPilihLogoModal = false"
+            @confirm="confirmCetakRekapProyek"
         />
     </AppLayout>
 </template>

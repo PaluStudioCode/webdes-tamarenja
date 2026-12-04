@@ -12,6 +12,8 @@ use App\Models\Penduduk;
 use App\Models\PenerimaBansos;
 use App\Models\SuratKeluar;
 use App\Models\User;
+use App\Support\KartuKeluargaOptions;
+use App\Support\PendudukOptions;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -602,7 +604,7 @@ class KependudukanCrudAndMutasiTest extends TestCase
                 ->where('kartu_keluarga.data.0.nomor_kk', '7203080101261111')
             );
 
-        // 3. Cari berdasarkan alamat & kombinasi filter dusun + DTSEN
+        // 3. Cari berdasarkan alamat & kombinasi filter dusun + DTSEN (default tab = kk)
         $this->actingAs($this->operator)
             ->get(route('panel.kependudukan.index', [
                 'search' => 'Kebun Salak',
@@ -611,8 +613,26 @@ class KependudukanCrudAndMutasiTest extends TestCase
             ]))
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
+                ->where('tab', 'kk')
                 ->has('kartu_keluarga.data', 1)
                 ->where('kartu_keluarga.data.0.nomor_kk', '7203080101262222')
+            );
+
+        // 3B. Tab Individu (?tab=individu) mendukung filter jenis_kelamin, hubungan_keluarga, dan status_kependudukan
+        $this->actingAs($this->operator)
+            ->get(route('panel.kependudukan.index', [
+                'tab' => 'individu',
+                'jenis_kelamin' => 'P',
+                'hubungan_keluarga' => 'istri',
+                'status_kependudukan' => 'aktif',
+            ]))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('tab', 'individu')
+                ->where('filters.jenis_kelamin', 'P')
+                ->where('filters.hubungan_keluarga', 'istri')
+                ->has('penduduk.data', 1)
+                ->where('penduduk.data.0.nama_lengkap', 'Marlina Istri')
             );
 
         // 4. Cari Individu (/cari-nik) mengembalikan meta.total & menghormati parameter limit + filter
@@ -626,5 +646,620 @@ class KependudukanCrudAndMutasiTest extends TestCase
             ->assertJsonCount(1, 'data')
             ->assertJsonPath('meta.total', 2)
             ->assertJsonPath('meta.limit', 1);
+    }
+
+    public function test_enforces_at_most_one_active_kepala_keluarga_and_one_active_istri_across_kk_penduduk_and_mutasi(): void
+    {
+        // 1. Tambah KK baru dengan 2 Kepala Keluarga atau 2 Istri dalam 1 form -> DITOLAK
+        $this->actingAs($this->operator)
+            ->post(route('panel.kependudukan.kk.store'), [
+                'nomor_kk' => '7203080101269001',
+                'dusun' => 'Dusun I',
+                'rt' => '001',
+                'rw' => '001',
+                'status_kesejahteraan' => StatusKesejahteraan::NonPrioritas->value,
+                'anggota' => [
+                    [
+                        'nik' => '7203081001809001',
+                        'nama_lengkap' => 'Kepala Pertama',
+                        'tempat_lahir' => 'Palu',
+                        'tanggal_lahir' => '1980-01-10',
+                        'jenis_kelamin' => 'L',
+                        'agama' => 'Islam',
+                        'status_perkawinan' => 'kawin',
+                        'hubungan_keluarga' => 'kepala_keluarga',
+                    ],
+                    [
+                        'nik' => '7203081001829002',
+                        'nama_lengkap' => 'Kepala Kedua',
+                        'tempat_lahir' => 'Palu',
+                        'tanggal_lahir' => '1982-01-10',
+                        'jenis_kelamin' => 'L',
+                        'agama' => 'Islam',
+                        'status_perkawinan' => 'kawin',
+                        'hubungan_keluarga' => 'kepala_keluarga',
+                    ],
+                ],
+            ])
+            ->assertSessionHasErrors('anggota.1.hubungan_keluarga');
+
+        $this->actingAs($this->operator)
+            ->post(route('panel.kependudukan.kk.store'), [
+                'nomor_kk' => '7203080101269002',
+                'dusun' => 'Dusun I',
+                'rt' => '001',
+                'rw' => '001',
+                'status_kesejahteraan' => StatusKesejahteraan::NonPrioritas->value,
+                'anggota' => [
+                    [
+                        'nik' => '7203081001809011',
+                        'nama_lengkap' => 'Suami Sah',
+                        'tempat_lahir' => 'Palu',
+                        'tanggal_lahir' => '1980-01-10',
+                        'jenis_kelamin' => 'L',
+                        'agama' => 'Islam',
+                        'status_perkawinan' => 'kawin',
+                        'hubungan_keluarga' => 'kepala_keluarga',
+                    ],
+                    [
+                        'nik' => '7203085001849012',
+                        'nama_lengkap' => 'Istri Pertama',
+                        'tempat_lahir' => 'Palu',
+                        'tanggal_lahir' => '1984-01-10',
+                        'jenis_kelamin' => 'P',
+                        'agama' => 'Islam',
+                        'status_perkawinan' => 'kawin',
+                        'hubungan_keluarga' => 'istri',
+                    ],
+                    [
+                        'nik' => '7203085001889013',
+                        'nama_lengkap' => 'Istri Kedua',
+                        'tempat_lahir' => 'Palu',
+                        'tanggal_lahir' => '1988-01-10',
+                        'jenis_kelamin' => 'P',
+                        'agama' => 'Islam',
+                        'status_perkawinan' => 'kawin',
+                        'hubungan_keluarga' => 'istri',
+                    ],
+                ],
+            ])
+            ->assertSessionHasErrors('anggota.2.hubungan_keluarga');
+
+        // 2. Buat KK sah dengan 1 Kepala Keluarga aktif, 1 Istri aktif, dan 1 Anak aktif
+        $kk = KartuKeluarga::factory()->create(['nomor_kk' => '7203080101269009']);
+
+        $suami = Penduduk::factory()->create([
+            'kartu_keluarga_id' => $kk->id,
+            'nik' => '7203081001809091',
+            'nama_lengkap' => 'Suami Aktif',
+            'tanggal_lahir' => '1980-01-10',
+            'hubungan_keluarga' => 'kepala_keluarga',
+            'status_kependudukan' => StatusKependudukan::Aktif,
+        ]);
+
+        $istri = Penduduk::factory()->create([
+            'kartu_keluarga_id' => $kk->id,
+            'nik' => '7203085001849092',
+            'nama_lengkap' => 'Istri Aktif',
+            'tanggal_lahir' => '1984-01-10',
+            'jenis_kelamin' => 'P',
+            'hubungan_keluarga' => 'istri',
+            'status_kependudukan' => StatusKependudukan::Aktif,
+        ]);
+
+        $anak = Penduduk::factory()->create([
+            'kartu_keluarga_id' => $kk->id,
+            'nik' => '7203081001059093',
+            'nama_lengkap' => 'Anak Aktif',
+            'tanggal_lahir' => '2005-01-10',
+            'hubungan_keluarga' => 'anak',
+            'status_kependudukan' => StatusKependudukan::Aktif,
+        ]);
+
+        // 3. Tambah penduduk baru sebagai Kepala Keluarga / Istri aktif di KK yang sudah punya -> DITOLAK
+        $this->actingAs($this->operator)
+            ->post(route('panel.kependudukan.penduduk.store'), [
+                'kartu_keluarga_id' => $kk->id,
+                'nik' => '7203081001909094',
+                'nama_lengkap' => 'Calon Kepala Ganda',
+                'tempat_lahir' => 'Donggala',
+                'tanggal_lahir' => '1990-01-10',
+                'jenis_kelamin' => 'L',
+                'agama' => 'Islam',
+                'status_perkawinan' => 'kawin',
+                'hubungan_keluarga' => 'kepala_keluarga',
+            ])
+            ->assertSessionHasErrors('hubungan_keluarga');
+
+        $this->actingAs($this->operator)
+            ->post(route('panel.kependudukan.penduduk.store'), [
+                'kartu_keluarga_id' => $kk->id,
+                'nik' => '7203085001929095',
+                'nama_lengkap' => 'Calon Istri Ganda',
+                'tempat_lahir' => 'Donggala',
+                'tanggal_lahir' => '1992-01-10',
+                'jenis_kelamin' => 'P',
+                'agama' => 'Islam',
+                'status_perkawinan' => 'kawin',
+                'hubungan_keluarga' => 'istri',
+            ])
+            ->assertSessionHasErrors('hubungan_keluarga');
+
+        // 4. Ubah Anak menjadi Kepala Keluarga atau Istri saat sudah ada pemegang aktif -> DITOLAK
+        $this->actingAs($this->operator)
+            ->put(route('panel.kependudukan.penduduk.update', $anak), [
+                'kartu_keluarga_id' => $kk->id,
+                'nik' => $anak->nik,
+                'nama_lengkap' => $anak->nama_lengkap,
+                'tempat_lahir' => $anak->tempat_lahir,
+                'tanggal_lahir' => '2005-01-10',
+                'jenis_kelamin' => 'L',
+                'agama' => 'Islam',
+                'status_perkawinan' => 'belum_kawin',
+                'hubungan_keluarga' => 'kepala_keluarga',
+            ])
+            ->assertSessionHasErrors('hubungan_keluarga');
+
+        $this->actingAs($this->operator)
+            ->put(route('panel.kependudukan.penduduk.update', $anak), [
+                'kartu_keluarga_id' => $kk->id,
+                'nik' => $anak->nik,
+                'nama_lengkap' => $anak->nama_lengkap,
+                'tempat_lahir' => $anak->tempat_lahir,
+                'tanggal_lahir' => '2005-01-10',
+                'jenis_kelamin' => 'P',
+                'agama' => 'Islam',
+                'status_perkawinan' => 'kawin',
+                'hubungan_keluarga' => 'istri',
+            ])
+            ->assertSessionHasErrors('hubungan_keluarga');
+
+        // Edit biodata Kepala Keluarga sendiri tetap BERHASIL
+        $this->actingAs($this->operator)
+            ->put(route('panel.kependudukan.penduduk.update', $suami), [
+                'kartu_keluarga_id' => $kk->id,
+                'nik' => $suami->nik,
+                'nama_lengkap' => 'Suami Aktif Diperbarui',
+                'tempat_lahir' => $suami->tempat_lahir,
+                'tanggal_lahir' => '1980-01-10',
+                'jenis_kelamin' => 'L',
+                'agama' => 'Islam',
+                'status_perkawinan' => 'kawin',
+                'hubungan_keluarga' => 'kepala_keluarga',
+            ])
+            ->assertSessionHasNoErrors();
+
+        // 5. Mutasi Kepala Keluarga (Suami) -> Pindah Keluar, lalu angkat Istri menjadi Kepala Keluarga baru -> BERHASIL
+        $this->actingAs($this->operator)
+            ->patch(route('panel.kependudukan.penduduk.mutasi', $suami), [
+                'status_kependudukan' => StatusKependudukan::PindahKeluar->value,
+                'tanggal_mutasi' => '2026-04-01',
+                'catatan_mutasi' => 'Pindah kerja ke luar kota',
+            ])
+            ->assertSessionHasNoErrors();
+
+        $this->actingAs($this->operator)
+            ->put(route('panel.kependudukan.penduduk.update', $istri), [
+                'kartu_keluarga_id' => $kk->id,
+                'nik' => $istri->nik,
+                'nama_lengkap' => $istri->nama_lengkap,
+                'tempat_lahir' => $istri->tempat_lahir,
+                'tanggal_lahir' => '1984-01-10',
+                'jenis_kelamin' => 'P',
+                'agama' => 'Islam',
+                'status_perkawinan' => 'kawin',
+                'hubungan_keluarga' => 'kepala_keluarga',
+            ])
+            ->assertSessionHasNoErrors();
+
+        // Header KK & relasi kepalaKeluarga() wajib memprioritaskan Kepala Keluarga AKTIF (Istri) dan warning hilang
+        $this->actingAs($this->operator)
+            ->getJson(route('panel.kependudukan.kk.show', $kk))
+            ->assertOk()
+            ->assertJsonPath('data.kepala_keluarga.id', $istri->id)
+            ->assertJsonPath('data.kepala_keluarga.status_kependudukan', 'aktif')
+            ->assertJsonPath('data.perlu_update_kepala_keluarga', false);
+
+        $this->assertSame($istri->id, $kk->fresh()->kepalaKeluarga?->id);
+
+        // 6. Percobaan reaktivasi Suami (mantan Kepala Keluarga) kembali ke Aktif saat Istri sudah Kepala Keluarga aktif -> DITOLAK
+        $this->actingAs($this->operator)
+            ->patch(route('panel.kependudukan.penduduk.mutasi', $suami), [
+                'status_kependudukan' => StatusKependudukan::Aktif->value,
+                'tanggal_mutasi' => '2026-04-10',
+                'catatan_mutasi' => 'Kembali ke desa',
+            ])
+            ->assertSessionHasErrors('status_kependudukan');
+
+        $this->assertSame(StatusKependudukan::PindahKeluar, $suami->fresh()->status_kependudukan);
+    }
+
+    public function test_individu_tab_supports_age_range_marital_bpjs_kip_pip_filters_and_sorting(): void
+    {
+        $kk = KartuKeluarga::factory()->create([
+            'nomor_kk' => '7203080101267777',
+            'dusun' => 'Dusun I',
+            'status_kesejahteraan' => StatusKesejahteraan::DtsenDesil1,
+        ]);
+
+        // 1. Balita (3 tahun) — nama 'Ahmad', belum_kawin, BPJS null, KIP/PIP null
+        Penduduk::factory()->create([
+            'kartu_keluarga_id' => $kk->id,
+            'nik' => '7203081001237701',
+            'nama_lengkap' => 'Ahmad Balita',
+            'tanggal_lahir' => now()->subYears(3)->toDateString(),
+            'jenis_kelamin' => 'L',
+            'status_perkawinan' => 'belum_kawin',
+            'hubungan_keluarga' => 'anak',
+            'jenis_bpjs' => null,
+            'peserta_kip_pip' => null,
+            'status_kependudukan' => StatusKependudukan::Aktif,
+        ]);
+
+        // 2. Remaja (tepat 17 tahun hari ini) — nama 'Bunga', belum_kawin, BPJS typo 'Pemerintahan', PIP
+        Penduduk::factory()->create([
+            'kartu_keluarga_id' => $kk->id,
+            'nik' => '7203085001097702',
+            'nama_lengkap' => 'Bunga Remaja',
+            'tanggal_lahir' => now()->subYears(17)->toDateString(),
+            'jenis_kelamin' => 'P',
+            'status_perkawinan' => 'belum_kawin',
+            'hubungan_keluarga' => 'anak',
+            'jenis_bpjs' => 'Pemerintahan',
+            'peserta_kip_pip' => 'PIP',
+            'status_kependudukan' => StatusKependudukan::Aktif,
+        ]);
+
+        // 3. Lansia (65 tahun) — nama 'Zainal', cerai_mati, BPJS 'Mandiri', KIP/PIP 'Tidak'
+        Penduduk::factory()->create([
+            'kartu_keluarga_id' => $kk->id,
+            'nik' => '7203081001617703',
+            'nama_lengkap' => 'Zainal Lansia',
+            'tanggal_lahir' => now()->subYears(65)->toDateString(),
+            'jenis_kelamin' => 'L',
+            'status_perkawinan' => 'cerai_mati',
+            'hubungan_keluarga' => 'kepala_keluarga',
+            'jenis_bpjs' => 'Mandiri',
+            'peserta_kip_pip' => 'Tidak',
+            'status_kependudukan' => StatusKependudukan::Aktif,
+        ]);
+
+        // Filter Range Usia 17..30 (Bunga tepat 17 tahun hari ini wajib masuk, Balita & Lansia tidak)
+        $this->actingAs($this->operator)
+            ->get(route('panel.kependudukan.index', ['tab' => 'individu', 'usia_min' => 17, 'usia_max' => 30]))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('penduduk.data', 1)
+                ->where('penduduk.data.0.nama_lengkap', 'Bunga Remaja')
+            );
+
+        // Filter Lansia (usia_min = 60) + status_perkawinan = cerai_mati -> hanya Zainal Lansia
+        $this->actingAs($this->operator)
+            ->get(route('panel.kependudukan.index', [
+                'tab' => 'individu',
+                'usia_min' => 60,
+                'status_perkawinan' => 'cerai_mati',
+            ]))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('penduduk.data', 1)
+                ->where('penduduk.data.0.nama_lengkap', 'Zainal Lansia')
+            );
+
+        // Filter BPJS Pemerintah (mencocokkan variasi 'Pemerintahan') & KIP/PIP = 'pip' -> Bunga Remaja
+        $this->actingAs($this->operator)
+            ->get(route('panel.kependudukan.index', [
+                'tab' => 'individu',
+                'jenis_bpjs' => 'pemerintah',
+                'peserta_kip_pip' => 'pip',
+            ]))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('penduduk.data', 1)
+                ->where('penduduk.data.0.nama_lengkap', 'Bunga Remaja')
+            );
+
+        // Filter BPJS Tidak Ada / Belum Terdata -> Ahmad Balita (null)
+        $this->actingAs($this->operator)
+            ->get(route('panel.kependudukan.index', [
+                'tab' => 'individu',
+                'jenis_bpjs' => 'tidak_ada',
+            ]))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('penduduk.data', 1)
+                ->where('penduduk.data.0.nama_lengkap', 'Ahmad Balita')
+            );
+
+        // Sortir Nama Z-A -> Zainal, Bunga, Ahmad
+        $this->actingAs($this->operator)
+            ->get(route('panel.kependudukan.index', ['tab' => 'individu', 'sort' => 'nama_desc']))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('penduduk.data.0.nama_lengkap', 'Zainal Lansia')
+                ->where('penduduk.data.1.nama_lengkap', 'Bunga Remaja')
+                ->where('penduduk.data.2.nama_lengkap', 'Ahmad Balita')
+            );
+
+        // Sortir Usia Termuda -> Ahmad (3), Bunga (17), Zainal (65)
+        $this->actingAs($this->operator)
+            ->get(route('panel.kependudukan.index', ['tab' => 'individu', 'sort' => 'usia_termuda']))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('penduduk.data.0.nama_lengkap', 'Ahmad Balita')
+                ->where('penduduk.data.2.nama_lengkap', 'Zainal Lansia')
+            );
+
+        // Sortir Usia Tertua -> Zainal (65), Bunga (17), Ahmad (3)
+        $this->actingAs($this->operator)
+            ->get(route('panel.kependudukan.index', ['tab' => 'individu', 'sort' => 'usia_tertua']))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('penduduk.data.0.nama_lengkap', 'Zainal Lansia')
+                ->where('penduduk.data.2.nama_lengkap', 'Ahmad Balita')
+            );
+    }
+
+    public function test_penduduk_options_normalizer_dan_validasi_opsi_standar_pada_store_dan_update(): void
+    {
+        // 1. Uji normalizer typo & variasi lama
+        $this->assertSame('Tamat SD/Sederajat', PendudukOptions::normalizePendidikan('Tamat SD/Sederajad'));
+        $this->assertSame('SLTP/Sederajat', PendudukOptions::normalizePendidikan('Sedang SLTA/Sederajad'));
+        $this->assertSame('SLTA/Sederajat', PendudukOptions::normalizePendidikan('Sedang S1'));
+        $this->assertSame('Diploma IV/Strata I', PendudukOptions::normalizePendidikan('Tamat s1'));
+        $this->assertSame('Tidak/Belum Sekolah', PendudukOptions::normalizePendidikan('Blum skolah'));
+        $this->assertSame('Tamat SD/Sederajat', PendudukOptions::normalizePendidikan('Sedang Bersekolah', '2 SMP'));
+        $this->assertSame('Tidak/Belum Sekolah', PendudukOptions::normalizePendidikan('Sedang Bersekolah', null, now()->subYears(3)->toDateString()));
+        $this->assertNull(PendudukOptions::normalizePendidikan('Sedang Bersekolah', null, now()->subYears(18)->toDateString()));
+        $this->assertSame('SLTA/Sederajat', PendudukOptions::derivePendidikanFromKelas('Kuliah'));
+
+        $this->assertSame('1 SMA/SMK', PendudukOptions::normalizeKelasSekolah('1 SMA'));
+        $this->assertSame('Kuliah', PendudukOptions::normalizeKelasSekolah('Semeseter Akhir'));
+        $this->assertSame('TK', PendudukOptions::normalizeKelasSekolah('B TK'));
+        $this->assertSame('PAUD', PendudukOptions::normalizeKelasSekolah('Paud'));
+
+        $this->assertSame('Belum/Tidak Bekerja', PendudukOptions::normalizePekerjaan('B.bkrja'));
+        $this->assertSame('Mengurus Rumah Tangga', PendudukOptions::normalizePekerjaan('U R T'));
+        $this->assertSame('Petani/Pekebun', PendudukOptions::normalizePekerjaan('Petani/Peekebun'));
+        $this->assertSame('Guru Mengaji', PendudukOptions::normalizePekerjaan('Guru Mengaji'));
+        $this->assertSame('Masamba', PendudukOptions::normalizeSuku('Masamba'));
+
+        $this->assertSame('Pemerintah', PendudukOptions::normalizeJenisBpjs('Pemerintahan'));
+        $this->assertSame('Ketenagakerjaan', PendudukOptions::normalizeJenisBpjs('Ketenagakerjaan dan Mandiri'));
+        $this->assertNull(PendudukOptions::normalizeJenisBpjs('kelapa 70, salat 200, pala 10, pisang 20'));
+        $this->assertSame('KIP Kuliah', PendudukOptions::normalizePesertaKipPip('kip kuliah'));
+
+        $kk = KartuKeluarga::factory()->create([
+            'nomor_kk' => '7203080101269101',
+            'dusun' => 'Dusun I',
+        ]);
+
+        // 2. Store menolak opsi tidak valid pada agama, pendidikan, kelas_sekolah, jenis_bpjs
+        $this->actingAs($this->operator)
+            ->post(route('panel.kependudukan.penduduk.store'), [
+                'kartu_keluarga_id' => $kk->id,
+                'nik' => '7203080101999101',
+                'nama_lengkap' => 'Uji Validasi Opsi',
+                'tempat_lahir' => 'Donggala',
+                'tanggal_lahir' => '2004-05-01',
+                'jenis_kelamin' => 'L',
+                'agama' => 'Agama Tidak Dikenal',
+                'pendidikan' => 'Jenjang Tidak Dikenal',
+                'kelas_sekolah' => 'Kelas Tidak Dikenal',
+                'jenis_bpjs' => 'Asuransi Tidak Dikenal',
+                'status_perkawinan' => 'belum_kawin',
+                'hubungan_keluarga' => 'anak',
+            ])
+            ->assertSessionHasErrors(['agama', 'pendidikan', 'kelas_sekolah', 'jenis_bpjs']);
+
+        // 3. Store menerima opsi standar baru (Ketenagakerjaan, KIP Kuliah, Kuliah, Kepercayaan) + normalisasi alias + pekerjaan/suku kustom
+        $this->actingAs($this->operator)
+            ->post(route('panel.kependudukan.penduduk.store'), [
+                'kartu_keluarga_id' => $kk->id,
+                'nik' => '7203080101999102',
+                'nama_lengkap' => 'Mahasiswa Kustom',
+                'tempat_lahir' => 'Donggala',
+                'tanggal_lahir' => '2005-05-01',
+                'jenis_kelamin' => 'P',
+                'agama' => 'Kristen',
+                'suku' => 'Masamba',
+                'pendidikan' => 'Tamat SLTA/Sederajad',
+                'kelas_sekolah' => 'Kuliah',
+                'peserta_kip_pip' => 'KIP Kuliah',
+                'pekerjaan' => 'Guru Mengaji',
+                'jenis_bpjs' => 'Ketenagakerjaan',
+                'status_perkawinan' => 'belum_kawin',
+                'hubungan_keluarga' => 'anak',
+            ])
+            ->assertRedirect()
+            ->assertSessionHasNoErrors();
+
+        $saved = Penduduk::where('nik', '7203080101999102')->firstOrFail();
+        $this->assertSame('Kristen', $saved->agama);
+        $this->assertSame('SLTA/Sederajat', $saved->pendidikan);
+        $this->assertSame('Kuliah', $saved->kelas_sekolah);
+        $this->assertSame('KIP Kuliah', $saved->peserta_kip_pip);
+        $this->assertSame('Ketenagakerjaan', $saved->jenis_bpjs);
+        $this->assertSame('Guru Mengaji', $saved->pekerjaan);
+        $this->assertSame('Masamba', $saved->suku);
+
+        // 4. Update menormalisasi alias kelas '1 SMA' -> '1 SMA/SMK' & 'Pemerintahan' -> 'Pemerintah'
+        $this->actingAs($this->operator)
+            ->put(route('panel.kependudukan.penduduk.update', $saved), [
+                'kartu_keluarga_id' => $kk->id,
+                'nik' => '7203080101999102',
+                'nama_lengkap' => 'Mahasiswa Kustom',
+                'tempat_lahir' => 'Donggala',
+                'tanggal_lahir' => '2005-05-01',
+                'jenis_kelamin' => 'P',
+                'agama' => 'Islam',
+                'suku' => 'Kaili',
+                'pendidikan' => 'SLTP/Sederajat',
+                'kelas_sekolah' => '1 SMA',
+                'peserta_kip_pip' => 'PIP',
+                'pekerjaan' => 'Pelajar/Mahasiswa',
+                'jenis_bpjs' => 'Pemerintahan',
+                'status_perkawinan' => 'belum_kawin',
+                'hubungan_keluarga' => 'anak',
+            ])
+            ->assertRedirect()
+            ->assertSessionHasNoErrors();
+
+        $saved->refresh();
+        $this->assertSame('1 SMA/SMK', $saved->kelas_sekolah);
+        $this->assertSame('Pemerintah', $saved->jenis_bpjs);
+    }
+
+    public function test_kk_tab_supports_housing_usaha_filters_sorting_and_normalizer(): void
+    {
+        // 1. Uji normalizer typo hunian KartuKeluargaOptions
+        $this->assertSame('Milik Sendiri', KartuKeluargaOptions::normalizeStatusKepemilikanRumah('Milik Sendir'));
+        $this->assertSame('Milik Sendiri', KartuKeluargaOptions::normalizeStatusKepemilikanRumah('Milik endiri'));
+        $this->assertSame('Menumpang', KartuKeluargaOptions::normalizeStatusKepemilikanRumah('Numpang Tinggal'));
+        $this->assertSame('Menumpang', KartuKeluargaOptions::normalizeStatusKepemilikanRumah('Mnumpang'));
+        $this->assertSame('Permanen', KartuKeluargaOptions::normalizeKondisiRumah('prmanen'));
+        $this->assertSame('Semi Permanen', KartuKeluargaOptions::normalizeKondisiRumah('Sem9 permsnen'));
+        $this->assertSame('Rumah Kayu', KartuKeluargaOptions::normalizeKondisiRumah('kayu'));
+        $this->assertSame('Rumah Kayu', KartuKeluargaOptions::normalizeKondisiRumah('Rumah kaytu'));
+        $this->assertSame('Rumah Panggung', KartuKeluargaOptions::normalizeKondisiRumah('Panggung/Kayu'));
+        $this->assertSame('Baik', KartuKeluargaOptions::normalizeKondisiRumah('Baik'));
+        $this->assertSame('Ada', KartuKeluargaOptions::normalizeKamarMandi('ya'));
+        $this->assertSame('Tidak Ada', KartuKeluargaOptions::normalizeKamarMandi('Tdak ada'));
+
+        // 2. Siapkan 3 KK dengan profil hunian, usaha, & jumlah anggota berbeda
+        // KK A: 3 anggota aktif, Milik Sendiri, Permanen, Ada kamar mandi, Punya usaha, Kepala: Zainal
+        $kkA = KartuKeluarga::factory()->create([
+            'nomor_kk' => '7203080101269201',
+            'dusun' => 'Dusun I',
+            'status_kepemilikan_rumah' => 'Milik Sendiri',
+            'kondisi_rumah' => 'Permanen',
+            'kamar_mandi' => 'Ada',
+            'kepemilikan_usaha' => 'Kios Sembako',
+        ]);
+        Penduduk::factory()->create([
+            'kartu_keluarga_id' => $kkA->id,
+            'nama_lengkap' => 'Zainal Kepala',
+            'hubungan_keluarga' => 'kepala_keluarga',
+            'status_kependudukan' => StatusKependudukan::Aktif,
+        ]);
+        Penduduk::factory()->create([
+            'kartu_keluarga_id' => $kkA->id,
+            'nama_lengkap' => 'Istri Zainal',
+            'hubungan_keluarga' => 'istri',
+            'status_kependudukan' => StatusKependudukan::Aktif,
+        ]);
+        Penduduk::factory()->create([
+            'kartu_keluarga_id' => $kkA->id,
+            'nama_lengkap' => 'Anak Zainal',
+            'hubungan_keluarga' => 'anak',
+            'status_kependudukan' => StatusKependudukan::Aktif,
+        ]);
+
+        // KK B: 1 anggota aktif, Menumpang, Baik (data lama), Tidak Ada kamar mandi, Tidak punya usaha, Kepala: Ahmad
+        $kkB = KartuKeluarga::factory()->create([
+            'nomor_kk' => '7203080101269202',
+            'dusun' => 'Dusun I',
+            'status_kepemilikan_rumah' => 'Menumpang',
+            'kondisi_rumah' => 'Baik',
+            'kamar_mandi' => 'Tidak Ada',
+            'kepemilikan_usaha' => null,
+        ]);
+        Penduduk::factory()->create([
+            'kartu_keluarga_id' => $kkB->id,
+            'nama_lengkap' => 'Ahmad Kepala',
+            'hubungan_keluarga' => 'kepala_keluarga',
+            'status_kependudukan' => StatusKependudukan::Aktif,
+        ]);
+
+        // KK C: 2 anggota aktif, hunian belum terdata, usaha '-', Kepala: Budi
+        $kkC = KartuKeluarga::factory()->create([
+            'nomor_kk' => '7203080101269203',
+            'dusun' => 'Dusun II',
+            'status_kepemilikan_rumah' => null,
+            'kondisi_rumah' => null,
+            'kamar_mandi' => null,
+            'kepemilikan_usaha' => '-',
+        ]);
+        Penduduk::factory()->create([
+            'kartu_keluarga_id' => $kkC->id,
+            'nama_lengkap' => 'Budi Kepala',
+            'hubungan_keluarga' => 'kepala_keluarga',
+            'status_kependudukan' => StatusKependudukan::Aktif,
+        ]);
+        Penduduk::factory()->create([
+            'kartu_keluarga_id' => $kkC->id,
+            'nama_lengkap' => 'Anak Budi',
+            'hubungan_keluarga' => 'anak',
+            'status_kependudukan' => StatusKependudukan::Aktif,
+        ]);
+
+        // Filter kepemilikan rumah + kondisi + kamar mandi + usaha -> hanya KK A
+        $this->actingAs($this->operator)
+            ->get(route('panel.kependudukan.index', [
+                'status_kepemilikan_rumah' => 'milik_sendiri',
+                'kondisi_rumah' => 'permanen',
+                'kamar_mandi' => 'ada',
+                'kepemilikan_usaha' => 'punya',
+            ]))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('kartu_keluarga.data', 1)
+                ->where('kartu_keluarga.data.0.nomor_kk', '7203080101269201')
+            );
+
+        // Filter kondisi_rumah = baik & kamar_mandi = tidak_ada & kepemilikan_usaha = tidak_punya -> KK B
+        $this->actingAs($this->operator)
+            ->get(route('panel.kependudukan.index', [
+                'kondisi_rumah' => 'baik',
+                'kamar_mandi' => 'tidak_ada',
+                'kepemilikan_usaha' => 'tidak_punya',
+            ]))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('kartu_keluarga.data', 1)
+                ->where('kartu_keluarga.data.0.nomor_kk', '7203080101269202')
+            );
+
+        // Filter belum_terdata -> KK C
+        $this->actingAs($this->operator)
+            ->get(route('panel.kependudukan.index', [
+                'status_kepemilikan_rumah' => 'belum_terdata',
+                'kondisi_rumah' => 'belum_terdata',
+                'kamar_mandi' => 'belum_terdata',
+            ]))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('kartu_keluarga.data', 1)
+                ->where('kartu_keluarga.data.0.nomor_kk', '7203080101269203')
+            );
+
+        // Urutkan Anggota Terbanyak -> KK A (3), KK C (2), KK B (1)
+        $this->actingAs($this->operator)
+            ->get(route('panel.kependudukan.index', ['sort_kk' => 'anggota_terbanyak']))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('kartu_keluarga.data.0.nomor_kk', '7203080101269201')
+                ->where('kartu_keluarga.data.1.nomor_kk', '7203080101269203')
+                ->where('kartu_keluarga.data.2.nomor_kk', '7203080101269202')
+            );
+
+        // Urutkan Anggota Tersedikit -> KK B (1), KK C (2), KK A (3)
+        $this->actingAs($this->operator)
+            ->get(route('panel.kependudukan.index', ['sort_kk' => 'anggota_tersedikit']))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('kartu_keluarga.data.0.nomor_kk', '7203080101269202')
+                ->where('kartu_keluarga.data.2.nomor_kk', '7203080101269201')
+            );
+
+        // Urutkan Nama Kepala A-Z -> Ahmad (KK B), Budi (KK C), Zainal (KK A)
+        $this->actingAs($this->operator)
+            ->get(route('panel.kependudukan.index', ['sort_kk' => 'nama_kepala_asc']))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('kartu_keluarga.data.0.nomor_kk', '7203080101269202')
+                ->where('kartu_keluarga.data.1.nomor_kk', '7203080101269203')
+                ->where('kartu_keluarga.data.2.nomor_kk', '7203080101269201')
+            );
     }
 }

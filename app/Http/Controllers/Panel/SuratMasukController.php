@@ -225,16 +225,16 @@ class SuratMasukController extends Controller
             ->orderBy('nomor_urut_agenda')
             ->get();
 
-        $logoBase64 = $this->resolveLogoBase64($profilDesa);
+        $kopLogoData = PdfService::resolveSingleKopLogoData($profilDesa, $request->query('logo_kop'));
         $periodeTahun = app(TahunAnggaranService::class)->resolvePeriodeLengkap($tahun);
         $filename = sprintf('Buku_Agenda_Surat_Masuk_TA_%d.pdf', $tahun);
 
         $pdf = PdfService::createF4Pdf('pdf.agenda-surat-masuk', [
+            ...$kopLogoData,
             'tahun' => $tahun,
             'periodeTahun' => $periodeTahun,
             'suratMasukList' => $suratMasukList,
             'profilDesa' => $profilDesa,
-            'logoBase64' => $logoBase64,
         ], 'landscape');
 
         return $pdf->download($filename);

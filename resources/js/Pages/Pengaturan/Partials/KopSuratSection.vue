@@ -1,4 +1,5 @@
 <script setup>
+import { ref } from 'vue';
 import { Building2, ImagePlus } from 'lucide-vue-next';
 
 defineProps({
@@ -21,6 +22,18 @@ defineProps({
 });
 
 const emit = defineEmits(['logo-change', 'logo-kabupaten-change']);
+
+const previewLogoMode = ref('kabupaten');
+
+function onLogoKabupatenChange(event) {
+    previewLogoMode.value = 'kabupaten';
+    emit('logo-kabupaten-change', event);
+}
+
+function onLogoGarudaChange(event) {
+    previewLogoMode.value = 'garuda';
+    emit('logo-change', event);
+}
 </script>
 
 <template>
@@ -30,16 +43,54 @@ const emit = defineEmits(['logo-change', 'logo-kabupaten-change']);
     >
         <!-- Sub-blok A: Pratinjau Mini Kop Surat PDF (Live) -->
         <div class="p-6">
-            <div class="mb-3 flex items-center justify-between gap-2">
+            <div class="mb-3 flex flex-wrap items-start justify-between gap-3">
                 <div>
                     <h2 class="text-base font-semibold text-slate-900">
                         Pratinjau Kop Surat Resmi (PDF F4)
                     </h2>
                     <p class="text-xs text-slate-500">
-                        Tampilan langsung kop surat yang dicetak pada surat
-                        keterangan, agenda, APBDes, rekap proyek, dan daftar
-                        hadir bansos.
+                        Tampilan langsung kop surat PDF F4 (1 logo terpilih di
+                        sisi kiri sesuai pilihan sebelum cetak pada surat
+                        keluar, agenda, APBDes, rekap proyek, dan daftar hadir
+                        bansos).
                     </p>
+                </div>
+
+                <div
+                    class="inline-flex shrink-0 rounded-md border border-slate-200 bg-slate-100 p-0.5 text-xs font-medium"
+                    role="tablist"
+                    aria-label="Pilih pratinjau logo kop surat"
+                >
+                    <button
+                        type="button"
+                        role="tab"
+                        :aria-selected="previewLogoMode === 'kabupaten'"
+                        data-testid="kop-preview-toggle-kabupaten"
+                        :class="[
+                            'rounded px-2.5 py-1 transition-colors',
+                            previewLogoMode === 'kabupaten'
+                                ? 'bg-white font-semibold text-blue-700 shadow-sm'
+                                : 'text-slate-600 hover:text-slate-900',
+                        ]"
+                        @click="previewLogoMode = 'kabupaten'"
+                    >
+                        Logo Kabupaten
+                    </button>
+                    <button
+                        type="button"
+                        role="tab"
+                        :aria-selected="previewLogoMode === 'garuda'"
+                        data-testid="kop-preview-toggle-garuda"
+                        :class="[
+                            'rounded px-2.5 py-1 transition-colors',
+                            previewLogoMode === 'garuda'
+                                ? 'bg-white font-semibold text-blue-700 shadow-sm'
+                                : 'text-slate-600 hover:text-slate-900',
+                        ]"
+                        @click="previewLogoMode = 'garuda'"
+                    >
+                        Logo Garuda
+                    </button>
                 </div>
             </div>
 
@@ -48,23 +99,38 @@ const emit = defineEmits(['logo-change', 'logo-kabupaten-change']);
                 class="rounded-lg border border-slate-200 bg-slate-50/80 p-4"
             >
                 <div
-                    class="mx-auto max-w-2xl rounded border border-slate-200 bg-white px-5 py-4 shadow-xs"
+                    class="mx-auto max-w-2xl rounded border border-slate-200 bg-white px-5 py-4 shadow-sm"
                 >
                     <div class="flex items-center gap-4">
                         <div
                             class="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded bg-slate-50"
                         >
-                            <img
-                                v-if="logoKabupatenPreviewUrl"
-                                :src="logoKabupatenPreviewUrl"
-                                alt="Pratinjau Logo Kabupaten"
-                                data-testid="kop-preview-logo-kabupaten"
-                                class="h-12 w-12 object-contain"
-                            />
-                            <Building2
-                                v-else
-                                class="h-7 w-7 text-slate-400"
-                            />
+                            <template v-if="previewLogoMode === 'kabupaten'">
+                                <img
+                                    v-if="logoKabupatenPreviewUrl"
+                                    :src="logoKabupatenPreviewUrl"
+                                    alt="Pratinjau Logo Kabupaten"
+                                    data-testid="kop-preview-logo-kabupaten"
+                                    class="h-12 w-12 object-contain"
+                                />
+                                <Building2
+                                    v-else
+                                    class="h-7 w-7 text-slate-400"
+                                />
+                            </template>
+                            <template v-else>
+                                <img
+                                    v-if="logoPreviewUrl"
+                                    :src="logoPreviewUrl"
+                                    alt="Pratinjau Logo Garuda"
+                                    data-testid="kop-preview-logo-desa"
+                                    class="h-12 w-12 object-contain"
+                                />
+                                <Building2
+                                    v-else
+                                    class="h-7 w-7 text-slate-400"
+                                />
+                            </template>
                         </div>
                         <div class="flex-1 text-center leading-tight">
                             <p
@@ -93,20 +159,9 @@ const emit = defineEmits(['logo-change', 'logo-kabupaten-change']);
                             </p>
                         </div>
                         <div
-                            class="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded bg-slate-50"
-                        >
-                            <img
-                                v-if="logoPreviewUrl"
-                                :src="logoPreviewUrl"
-                                alt="Pratinjau Logo Garuda"
-                                data-testid="kop-preview-logo-desa"
-                                class="h-12 w-12 object-contain"
-                            />
-                            <Building2
-                                v-else
-                                class="h-7 w-7 text-slate-400"
-                            />
-                        </div>
+                            aria-hidden="true"
+                            class="h-14 w-14 shrink-0"
+                        ></div>
                     </div>
                     <div class="mt-3 border-b-2 border-slate-900 pb-0.5">
                         <div class="border-b border-slate-600"></div>
@@ -122,14 +177,14 @@ const emit = defineEmits(['logo-change', 'logo-kabupaten-change']);
             </div>
         </div>
 
-        <!-- Sub-blok B: Logo Kabupaten, Logo Desa & Kode Nomor Surat -->
+        <!-- Sub-blok B: Logo Kabupaten, Logo Garuda & Kode Nomor Surat -->
         <div class="p-6">
             <div class="grid grid-cols-1 gap-5 sm:grid-cols-2">
                 <div>
                     <label
                         class="mb-1.5 block text-sm font-medium text-slate-700"
                     >
-                        Logo Kabupaten (Kiri Kop Surat)
+                        Logo Kabupaten (Opsi Kop Surat)
                     </label>
                     <div class="flex items-center gap-3.5">
                         <div
@@ -157,14 +212,13 @@ const emit = defineEmits(['logo-change', 'logo-kabupaten-change']);
                                     accept=".jpg,.jpeg,.png,.webp"
                                     data-testid="input-logo-kabupaten"
                                     class="hidden"
-                                    @change="
-                                        emit('logo-kabupaten-change', $event)
-                                    "
+                                    @change="onLogoKabupatenChange"
                                 />
                             </label>
                             <p class="text-[11px] text-slate-500">
                                 Maks. 3 MB — otomatis disimpan sebagai
-                                <strong>PNG</strong> untuk sisi kiri Kop PDF F4.
+                                <strong>PNG</strong>, tampil di sisi kiri kop
+                                saat opsi Logo Kabupaten dipilih.
                             </p>
                         </div>
                     </div>
@@ -180,7 +234,7 @@ const emit = defineEmits(['logo-change', 'logo-kabupaten-change']);
                     <label
                         class="mb-1.5 block text-sm font-medium text-slate-700"
                     >
-                        Logo Garuda / Desa (Kanan Kop &amp; Portal)
+                        Logo Garuda / Desa (Opsi Kop Surat &amp; Portal)
                     </label>
                     <div class="flex items-center gap-3.5">
                         <div
@@ -202,19 +256,20 @@ const emit = defineEmits(['logo-change', 'logo-kabupaten-change']);
                                 class="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 text-xs font-medium text-slate-700 hover:bg-slate-50"
                             >
                                 <ImagePlus class="h-4 w-4" />
-                                <span>Pilih Logo Baru</span>
+                                <span>Pilih Logo Garuda</span>
                                 <input
                                     type="file"
                                     accept=".jpg,.jpeg,.png,.webp"
                                     data-testid="input-logo-desa"
                                     class="hidden"
-                                    @change="emit('logo-change', $event)"
+                                    @change="onLogoGarudaChange"
                                 />
                             </label>
                             <p class="text-[11px] text-slate-500">
                                 Maks. 3 MB — otomatis disimpan sebagai
-                                <strong>PNG</strong> untuk sisi kanan Kop &amp;
-                                Portal.
+                                <strong>PNG</strong>, tampil di sisi kiri kop
+                                saat opsi Logo Garuda dipilih serta pada Portal
+                                Publik.
                             </p>
                         </div>
                     </div>

@@ -19,6 +19,10 @@ import {
     formatDtsenTableLabel,
     formatHubungan,
     formatPerkawinan,
+    formatStatusKependudukan,
+    getBpjsTextClass,
+    getHubunganTextClass,
+    getStatusKependudukanTextClass,
 } from './kependudukanConstants';
 
 const props = defineProps({
@@ -481,9 +485,9 @@ onUnmounted(() => {
                                             v-if="
                                                 isMemberMatchingFilter(member)
                                             "
-                                            class="inline-flex items-center rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800"
+                                            class="text-[11px] font-semibold text-amber-700"
                                         >
-                                            Cocok
+                                            (Cocok)
                                         </span>
                                     </div>
                                     <p
@@ -505,18 +509,28 @@ onUnmounted(() => {
 
                                 <td class="px-3 py-2.5 whitespace-nowrap">
                                     <span
+                                        :data-testid="`member-hubungan-badge-${member.id}`"
                                         :class="[
-                                            'inline-flex items-center rounded px-2 py-0.5 text-[11px] font-medium',
-                                            member.hubungan_keluarga ===
-                                            'kepala_keluarga'
-                                                ? 'bg-slate-800 text-white'
-                                                : 'bg-slate-100 text-slate-700',
+                                            'text-xs',
+                                            getHubunganTextClass(
+                                                member.hubungan_keluarga,
+                                                member.status_kependudukan,
+                                            ),
                                         ]"
                                     >
                                         {{
                                             formatHubungan(
                                                 member.hubungan_keluarga,
                                             )
+                                        }}{{
+                                            (member.hubungan_keluarga ===
+                                                'kepala_keluarga' ||
+                                                member.hubungan_keluarga ===
+                                                    'istri') &&
+                                            member.status_kependudukan !==
+                                                'aktif'
+                                                ? ' (Non-Aktif)'
+                                                : ''
                                         }}
                                     </span>
                                 </td>
@@ -571,12 +585,12 @@ onUnmounted(() => {
                                     <p class="font-medium text-slate-800">
                                         {{ member.pendidikan || '-' }}
                                     </p>
-                                    <span
+                                    <p
                                         v-if="member.kelas_sekolah"
-                                        class="mt-1 inline-flex items-center rounded bg-indigo-50 px-1.5 py-0.5 text-[10px] font-medium text-indigo-700"
+                                        class="mt-0.5 text-[11px] font-medium text-indigo-700"
                                     >
                                         Kelas {{ member.kelas_sekolah }}
-                                    </span>
+                                    </p>
                                 </td>
 
                                 <td class="px-3 py-2.5 min-w-[120px]">
@@ -591,7 +605,11 @@ onUnmounted(() => {
                                     <p class="text-slate-600">
                                         BPJS:
                                         <span
-                                            class="font-medium text-slate-800"
+                                            :class="
+                                                getBpjsTextClass(
+                                                    member.jenis_bpjs,
+                                                )
+                                            "
                                         >
                                             {{ member.jenis_bpjs || '-' }}
                                         </span>
@@ -606,7 +624,7 @@ onUnmounted(() => {
                                                 member.peserta_kip_pip !==
                                                 'Tidak'
                                             "
-                                            class="ml-0.5 inline-flex items-center rounded bg-blue-50 px-1.5 py-0.5 text-[10px] font-medium text-blue-700"
+                                            class="ml-0.5 font-medium text-blue-700"
                                         >
                                             {{ member.peserta_kip_pip }}
                                         </span>
@@ -621,9 +639,20 @@ onUnmounted(() => {
 
                                 <td class="px-3 py-2.5 min-w-[125px]">
                                     <div class="space-y-0.5">
-                                        <StatusBadge
-                                            :status="member.status_kependudukan"
-                                        />
+                                        <span
+                                            :class="[
+                                                'whitespace-nowrap text-xs',
+                                                getStatusKependudukanTextClass(
+                                                    member.status_kependudukan,
+                                                ),
+                                            ]"
+                                        >
+                                            {{
+                                                formatStatusKependudukan(
+                                                    member.status_kependudukan,
+                                                )
+                                            }}
+                                        </span>
                                         <p
                                             v-if="
                                                 member.tanggal_mutasi &&

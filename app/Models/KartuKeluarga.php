@@ -54,7 +54,8 @@ class KartuKeluarga extends Model
     public function kepalaKeluarga(): HasOne
     {
         return $this->hasOne(Penduduk::class, 'kartu_keluarga_id')
-            ->where('hubungan_keluarga', 'kepala_keluarga');
+            ->where('hubungan_keluarga', 'kepala_keluarga')
+            ->orderByRaw("CASE WHEN status_kependudukan = 'aktif' THEN 0 ELSE 1 END ASC");
     }
 
     /**

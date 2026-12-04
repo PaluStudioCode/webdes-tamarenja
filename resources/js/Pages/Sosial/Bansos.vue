@@ -19,10 +19,12 @@ import StatCard from '@/Components/StatCard.vue';
 import UnifiedFilterBar from '@/Components/UnifiedFilterBar.vue';
 import DataTable from '@/Components/DataTable.vue';
 import BaseButton from '@/Components/BaseButton.vue';
+import PilihLogoKopModal from '@/Components/PilihLogoKopModal.vue';
 import { useConfirm } from '@/Composables/useConfirm';
 import { useFileDownload } from '@/Composables/useFileDownload';
 import { usePageLoading } from '@/Composables/usePageLoading';
 import { usePermissions } from '@/Composables/usePermissions';
+import { appendLogoKopQuery } from '@/Utils/kopSurat';
 import {
     DEFAULT_OPSI_JENIS_BANTUAN,
     OPSI_KATEGORI_BANTUAN,
@@ -216,8 +218,15 @@ const exportExcelUrl = computed(
     () => `/panel/sosial/bansos/export-excel?${buildFilterQueryParams()}`,
 );
 
+const showPilihLogoModal = ref(false);
+
 function handleCetakDaftarHadir() {
-    downloadFile(cetakPdfUrl.value, {
+    showPilihLogoModal.value = true;
+}
+
+function confirmCetakDaftarHadir(logoKop) {
+    showPilihLogoModal.value = false;
+    downloadFile(appendLogoKopQuery(cetakPdfUrl.value, logoKop), {
         key: 'cetak-bansos-f4',
         fallbackFilename: `Daftar_Hadir_Bansos_TA_${props.tahun_anggaran}.pdf`,
     });
@@ -579,6 +588,13 @@ async function handleDeleteBansos(item) {
             :show="showImportModal"
             :tahun-anggaran="tahun_anggaran"
             @close="showImportModal = false"
+        />
+
+        <PilihLogoKopModal
+            :show="showPilihLogoModal"
+            :subtitle="`Daftar Hadir & Tanda Terima Penyaluran Bansos TA ${tahun_anggaran}`"
+            @close="showPilihLogoModal = false"
+            @confirm="confirmCetakDaftarHadir"
         />
     </AppLayout>
 </template>

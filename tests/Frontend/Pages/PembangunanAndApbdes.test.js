@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi, beforeEach } from 'vitest';
-import { mount } from '@vue/test-utils';
+import { flushPromises, mount } from '@vue/test-utils';
 import { nextTick } from 'vue';
 import { router, usePage } from '@inertiajs/vue3';
+import axios from 'axios';
 import LeafletMapPicker from '@/Components/LeafletMapPicker.vue';
 import ApbdesIndex from '@/Pages/Apbdes/Index.vue';
 import PembangunanIndex from '@/Pages/Pembangunan/Index.vue';
@@ -368,6 +369,25 @@ describe('Sub-Fase 6.3: Komponen Peta, Baliho APBDes, Pembangunan & APBDes Pages
         await wrapper.find('[data-testid="btn-reset-apbdes"]').trigger('click');
         expect(wrapper.find('[data-testid="badge-unsaved-changes"]').exists()).toBe(false);
         expect(wrapper.find('[data-testid="error-pos-bidang_1_pemerintahan"]').exists()).toBe(false);
+
+        // 5. Klik Cetak Realisasi F4 pada APBDes -> membuka modal pilih logo kop sebelum mengunduh PDF
+        const axiosApbdesSpy = vi.spyOn(axios, 'get').mockResolvedValueOnce({
+            data: new Blob(['%PDF-1.4'], { type: 'application/pdf' }),
+            headers: {
+                'content-type': 'application/pdf',
+                'content-disposition': 'attachment; filename="Laporan_Realisasi_APBDes_2026_Murni.pdf"',
+            },
+        });
+        await wrapper.get('[data-testid="btn-cetak-pdf-apbdes"]').trigger('click');
+        const apbdesLogoModal = wrapper.get('[data-testid="modal-pilih-logo-kop"]');
+        await apbdesLogoModal.get('[data-testid="opsi-logo-kop-kabupaten"]').trigger('click');
+        await apbdesLogoModal.get('[data-testid="btn-confirm-cetak-logo-kop"]').trigger('click');
+        await flushPromises();
+        expect(axiosApbdesSpy).toHaveBeenCalledWith(
+            '/panel/apbdes/11/cetak-pdf?logo_kop=kabupaten',
+            expect.objectContaining({ responseType: 'blob' }),
+        );
+        axiosApbdesSpy.mockRestore();
     });
 
     it('Apbdes/Index menampilkan empty-state periode jelas saat tahun terpilih belum punya dokumen APBDes (cegah auto-create Rp 0)', async () => {
@@ -508,6 +528,25 @@ describe('Sub-Fase 6.3: Komponen Peta, Baliho APBDes, Pembangunan & APBDes Pages
         expect(wrapperKades.find('[data-testid="btn-tambah-proyek"]').exists()).toBe(false);
         expect(wrapperKades.find('[data-testid="btn-edit-proyek-501"]').exists()).toBe(false);
         expect(wrapperKades.find('[data-testid="btn-delete-proyek-501"]').exists()).toBe(false);
+
+        // Klik Cetak Rekap F4 pada Pembangunan -> membuka modal pilih logo kop sebelum unduh PDF
+        const axiosGetSpy = vi.spyOn(axios, 'get').mockResolvedValueOnce({
+            data: new Blob(['%PDF-1.4'], { type: 'application/pdf' }),
+            headers: {
+                'content-type': 'application/pdf',
+                'content-disposition': 'attachment; filename="Rekapitulasi_Proyek_Pembangunan_TA_2026.pdf"',
+            },
+        });
+        await wrapperKades.get('[data-testid="btn-cetak-rekap-proyek"]').trigger('click');
+        const proyekLogoModal = wrapperKades.get('[data-testid="modal-pilih-logo-kop"]');
+        await proyekLogoModal.get('[data-testid="opsi-logo-kop-garuda"]').trigger('click');
+        await proyekLogoModal.get('[data-testid="btn-confirm-cetak-logo-kop"]').trigger('click');
+        await flushPromises();
+        expect(axiosGetSpy).toHaveBeenCalledWith(
+            '/panel/pembangunan/cetak-pdf?tahun=2026&logo_kop=garuda',
+            expect.objectContaining({ responseType: 'blob' }),
+        );
+        axiosGetSpy.mockRestore();
     });
 
     it('ProyekModal merender form modal tambah proyek, mendukung input identitas, dan memicu penutupan saat dibatalkan', async () => {
@@ -519,6 +558,15 @@ describe('Sub-Fase 6.3: Komponen Peta, Baliho APBDes, Pembangunan & APBDes Pages
             },
         };
 
+        const opsiSumberDanaLengkap = [
+            { value: 'dds', label: 'Dana Desa (DDS)' },
+            { value: 'add', label: 'Alokasi Dana Desa (ADD)' },
+            { value: 'pades', label: 'Pendapatan Asli Desa (PADes)' },
+            { value: 'bhprd', label: 'Bagi Hasil Pajak & Retribusi Daerah (BHPRD)' },
+            { value: 'bantuan_keuangan', label: 'Bantuan Keuangan Provinsi/Kabupaten' },
+            { value: 'pendapatan_lain', label: 'Pendapatan Lain-lain yang Sah (DLL / Hibah / CSR)' },
+        ];
+
         const wrapper = mount(ProyekModal, {
             props: {
                 show: true,
@@ -526,12 +574,12 @@ describe('Sub-Fase 6.3: Komponen Peta, Baliho APBDes, Pembangunan & APBDes Pages
                 proyek: null,
                 tahunAnggaran: 2026,
                 daftarDusun: ['Dusun I', 'Dusun II'],
-                opsiSumberDana: [{ value: 'dds', label: 'Dana Desa (DDS)' }],
+                opsiSumberDana: opsiSumberDanaLengkap,
                 koordinatDefault: { latitude: -0.5835, longitude: 119.7932 },
             },
         });
 
-        // 1. Memastikan judul dan field modal tampil (termasuk dropdown Tahun Anggaran dari master periode)
+        // 1. Memastikan judul dan field modal tampil (termasuk dropdown Tahun Anggaran & 6 opsi Sumber Dana termasuk BHPRD)
         expect(wrapper.text()).toContain('Tambah Proyek Pembangunan Fisik');
         expect(wrapper.find('[data-testid="input-nama-kegiatan-modal"]').exists()).toBe(true);
         const selectTahunProyek = wrapper.find('[data-testid="input-tahun-anggaran-modal"]');
@@ -540,10 +588,40 @@ describe('Sub-Fase 6.3: Komponen Peta, Baliho APBDes, Pembangunan & APBDes Pages
         expect(selectTahunProyek.text()).toContain('TA 2026 (1 Jan – 31 Des 2026) • Aktif');
         expect(selectTahunProyek.text()).toContain('TA 2025 (1 Jan – 31 Des 2025)');
         expect(wrapper.find('[data-testid="link-kelola-tahun-proyek"]').exists()).toBe(false);
-        expect(wrapper.find('[data-testid="select-sumber-dana-modal"]').exists()).toBe(true);
+        const selectSumberDana = wrapper.find('[data-testid="select-sumber-dana-modal"]');
+        expect(selectSumberDana.exists()).toBe(true);
+        expect(selectSumberDana.findAll('option')).toHaveLength(6);
+        expect(selectSumberDana.text()).toContain('Bagi Hasil Pajak & Retribusi Daerah (BHPRD)');
+        expect(selectSumberDana.text()).toContain('Bantuan Keuangan Provinsi/Kabupaten');
+        expect(selectSumberDana.text()).toContain('Pendapatan Lain-lain yang Sah (DLL / Hibah / CSR)');
+        await selectSumberDana.setValue('bhprd');
+        expect(selectSumberDana.element.value).toBe('bhprd');
         expect(wrapper.find('[data-testid="btn-submit-proyek-modal"]').exists()).toBe(true);
 
-        // 2. Tombol batal memancarkan emit 'close'
+        // 2. Mode Edit otomatis memilih sumber_dana proyek (misal pendapatan_lain)
+        const editWrapper = mount(ProyekModal, {
+            props: {
+                show: true,
+                isEdit: true,
+                proyek: {
+                    id: 77,
+                    tahun_anggaran: 2026,
+                    nama_kegiatan: 'Drainase Lingkungan',
+                    lokasi_dusun: 'Dusun I',
+                    sumber_dana: 'pendapatan_lain',
+                    pagu_anggaran: 50000000,
+                    realisasi_anggaran: 10000000,
+                    progres_fisik: 0,
+                },
+                tahunAnggaran: 2026,
+                daftarDusun: ['Dusun I', 'Dusun II'],
+                opsiSumberDana: opsiSumberDanaLengkap,
+                koordinatDefault: { latitude: -0.5835, longitude: 119.7932 },
+            },
+        });
+        expect(editWrapper.find('[data-testid="select-sumber-dana-modal"]').element.value).toBe('pendapatan_lain');
+
+        // 3. Tombol batal memancarkan emit 'close'
         await wrapper.find('[data-testid="btn-cancel-proyek-modal"]').trigger('click');
         expect(wrapper.emitted('close')).toBeTruthy();
     });

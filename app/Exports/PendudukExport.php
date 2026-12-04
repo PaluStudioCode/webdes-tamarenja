@@ -6,7 +6,7 @@ use App\Enums\StatusKependudukan;
 use App\Enums\StatusKesejahteraan;
 use App\Models\KartuKeluarga;
 use App\Models\Penduduk;
-use Illuminate\Database\Eloquent\Builder;
+use App\Services\KependudukanService;
 use Illuminate\Support\Collection;
 use Maatwebsite\Excel\Concerns\FromCollection;
 use Maatwebsite\Excel\Concerns\ShouldAutoSize;
@@ -82,50 +82,53 @@ class PendudukExport extends StringValueBinder implements FromCollection, Should
 
     public function collection(): Collection
     {
-        $search = trim((string) ($this->filters['search'] ?? ''));
-        $dusun = trim((string) ($this->filters['dusun'] ?? ''));
-        $statusKependudukan = trim((string) ($this->filters['status_kependudukan'] ?? ''));
-        $statusKesejahteraan = trim((string) ($this->filters['status_kesejahteraan'] ?? ''));
+        $service = app(KependudukanService::class);
+        $normalized = $service->normalizeIndividuFilters($this->filters);
+        $normalizedKk = $service->normalizeKkFilters($this->filters);
 
-        return Penduduk::query()
-            ->with('kartuKeluarga')
-            ->when($search !== '', function (Builder $q) use ($search) {
-                $q->where(function (Builder $sub) use ($search) {
-                    $sub->where('nik', 'like', "%{$search}%")
-                        ->orWhere('nama_lengkap', 'like', "%{$search}%")
-                        ->orWhereHas('kartuKeluarga', fn (Builder $kkQ) => $kkQ->where('nomor_kk', 'like', "%{$search}%"));
-                });
-            })
-            ->when($dusun !== '', function (Builder $q) use ($dusun) {
-                $q->whereHas('kartuKeluarga', fn (Builder $kkQ) => $kkQ->where('dusun', $dusun));
-            })
-            ->when($statusKependudukan !== '', function (Builder $q) use ($statusKependudukan) {
-                $q->where('status_kependudukan', $statusKependudukan);
-            })
-            ->when($statusKesejahteraan !== '', function (Builder $q) use ($statusKesejahteraan) {
-                $q->whereHas('kartuKeluarga', fn (Builder $kkQ) => $kkQ->where('status_kesejahteraan', $statusKesejahteraan));
-            })
-            ->orderBy(
-                KartuKeluarga::select('nomor_kk')
-                    ->whereColumn('kartu_keluarga.id', 'penduduk.kartu_keluarga_id')
-                    ->limit(1)
-            )
-            ->orderByRaw("
-                CASE hubungan_keluarga
-                    WHEN 'kepala_keluarga' THEN 1
-                    WHEN 'istri' THEN 2
-                    WHEN 'anak' THEN 3
-                    WHEN 'cucu' THEN 4
-                    WHEN 'orang_tua' THEN 5
-                    WHEN 'kakek' THEN 6
-                    WHEN 'nenek' THEN 7
-                    WHEN 'famili_lain' THEN 8
-                    ELSE 9
-                END ASC
-            ")
-            ->orderBy('tanggal_lahir')
-            ->orderBy('nama_lengkap')
-            ->get();
+        $query = Penduduk::query()->with('kartuKeluarga');
+        $service->applyIndividuFilters($query, $normalized, false);
+
+        $hasKkSpecificFilter = $normalizedKk['status_kepemilikan_rumah'] !== ''
+            || $normalizedKk['kondisi_rumah'] !== ''
+            || $normalizedKk['kamar_mandi'] !== ''
+            || $normalizedKk['kepemilikan_usaha'] !== '';
+
+        if ($hasKkSpecificFilter) {
+            $kkOnlyFilters = [
+                'status_kepemilikan_rumah' => $normalizedKk['status_kepemilikan_rumah'],
+                'kondisi_rumah' => $normalizedKk['kondisi_rumah'],
+                'kamar_mandi' => $normalizedKk['kamar_mandi'],
+                'kepemilikan_usaha' => $normalizedKk['kepemilikan_usaha'],
+            ];
+            $query->whereHas('kartuKeluarga', fn ($kkQ) => $service->applyKkFilters($kkQ, $kkOnlyFilters, false));
+        }
+
+        if ($normalized['sort'] === '') {
+            $query
+                ->orderBy(
+                    KartuKeluarga::select('nomor_kk')
+                        ->whereColumn('kartu_keluarga.id', 'penduduk.kartu_keluarga_id')
+                        ->limit(1)
+                )
+                ->orderByRaw("
+                    CASE hubungan_keluarga
+                        WHEN 'kepala_keluarga' THEN 1
+                        WHEN 'istri' THEN 2
+                        WHEN 'anak' THEN 3
+                        WHEN 'cucu' THEN 4
+                        WHEN 'orang_tua' THEN 5
+                        WHEN 'kakek' THEN 6
+                        WHEN 'nenek' THEN 7
+                        WHEN 'famili_lain' THEN 8
+                        ELSE 9
+                    END ASC
+                ")
+                ->orderBy('tanggal_lahir')
+                ->orderBy('nama_lengkap');
+        }
+
+        return $query->get();
     }
 
     /**

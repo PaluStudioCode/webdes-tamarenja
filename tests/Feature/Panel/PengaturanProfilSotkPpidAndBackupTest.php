@@ -216,26 +216,37 @@ class PengaturanProfilSotkPpidAndBackupTest extends TestCase
         $this->assertStringStartsWith('data:image/png;base64,', $logoGarudaBase64);
         $this->assertNotSame($logoKabupatenBase64, $logoGarudaBase64);
 
-        $htmlAgenda = view('pdf.agenda-surat-masuk', [
+        $htmlAgendaKab = view('pdf.agenda-surat-masuk', [
+            ...PdfService::resolveSingleKopLogoData($profil, 'kabupaten'),
             'tahun' => 2026,
             'periodeTahun' => '1 Januari 2026 s/d 31 Desember 2026',
             'suratMasukList' => collect(),
             'profilDesa' => $profil,
-            'logoBase64' => $logoGarudaBase64,
-            'logoKabupatenBase64' => $logoKabupatenBase64,
         ])->render();
 
-        $posLeft = strpos($htmlAgenda, 'alt="Logo Kabupaten"');
-        $posText = strpos($htmlAgenda, 'class="kop-text"');
-        $posRight = strpos($htmlAgenda, 'alt="Logo Garuda"');
+        $posKabLeft = strpos($htmlAgendaKab, 'alt="Logo Kabupaten"');
+        $posKabText = strpos($htmlAgendaKab, 'class="kop-text"');
+        $this->assertNotFalse($posKabLeft);
+        $this->assertNotFalse($posKabText);
+        $this->assertLessThan($posKabText, $posKabLeft);
+        $this->assertStringContainsString($logoKabupatenBase64, $htmlAgendaKab);
+        $this->assertStringNotContainsString('alt="Logo Garuda"', $htmlAgendaKab);
 
-        $this->assertNotFalse($posLeft);
-        $this->assertNotFalse($posText);
-        $this->assertNotFalse($posRight);
-        $this->assertLessThan($posText, $posLeft);
-        $this->assertLessThan($posRight, $posText);
-        $this->assertStringContainsString($logoKabupatenBase64, $htmlAgenda);
-        $this->assertStringContainsString($logoGarudaBase64, $htmlAgenda);
+        $htmlAgendaGaruda = view('pdf.agenda-surat-masuk', [
+            ...PdfService::resolveSingleKopLogoData($profil, 'garuda'),
+            'tahun' => 2026,
+            'periodeTahun' => '1 Januari 2026 s/d 31 Desember 2026',
+            'suratMasukList' => collect(),
+            'profilDesa' => $profil,
+        ])->render();
+
+        $posGarudaLeft = strpos($htmlAgendaGaruda, 'alt="Logo Garuda"');
+        $posGarudaText = strpos($htmlAgendaGaruda, 'class="kop-text"');
+        $this->assertNotFalse($posGarudaLeft);
+        $this->assertNotFalse($posGarudaText);
+        $this->assertLessThan($posGarudaText, $posGarudaLeft);
+        $this->assertStringContainsString($logoGarudaBase64, $htmlAgendaGaruda);
+        $this->assertStringNotContainsString('alt="Logo Kabupaten"', $htmlAgendaGaruda);
     }
 
     public function test_operator_can_crud_perangkat_desa_sotk_with_photo_cleanup(): void

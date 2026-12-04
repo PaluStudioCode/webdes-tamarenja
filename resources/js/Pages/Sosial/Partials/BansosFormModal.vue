@@ -1,13 +1,11 @@
 <script setup>
 import { computed, reactive, ref, watch } from 'vue';
 import { Link, router, usePage } from '@inertiajs/vue3';
-import axios from 'axios';
 import { X } from 'lucide-vue-next';
 import BaseButton from '@/Components/BaseButton.vue';
 import BaseModal from '@/Components/BaseModal.vue';
 import BaseCallout from '@/Components/BaseCallout.vue';
 import NikSearchAutocomplete from '@/Components/NikSearchAutocomplete.vue';
-import SkeletonBlock from '@/Components/Skeleton/SkeletonBlock.vue';
 import StatusBadge from '@/Components/StatusBadge.vue';
 import { usePermissions } from '@/Composables/usePermissions';
 import {
@@ -57,14 +55,13 @@ const canManagePengaturan = computed(() => can('manage_settings'));
 
 const isEditing = computed(() => Boolean(props.editingItem));
 const isSubmitting = ref(false);
-const isLoadingKkHistory = ref(false);
 const initialResidentForForm = ref(null);
-const kkHistoryInfo = ref(null);
 const formErrors = ref({});
 const selectedResidents = ref([]);
 const pickerResidentId = ref(null);
 const autocompleteResetKey = ref(0);
 const residentSelectionError = ref('');
+let residentEntrySeq = 0;
 
 const selectedTahapOption = ref('Tahap I');
 const customTahapInput = ref('');
@@ -132,23 +129,6 @@ const modalOpsiJenisByKategori = computed(() => {
     );
 });
 
-async function loadKkHistory(pendudukId) {
-    if (!pendudukId) {
-        kkHistoryInfo.value = null;
-        isLoadingKkHistory.value = false;
-        return;
-    }
-    isLoadingKkHistory.value = true;
-    try {
-        const res = await axios.get(`/panel/sosial/bansos/cek-kk/${pendudukId}`);
-        kkHistoryInfo.value = res.data;
-    } catch {
-        kkHistoryInfo.value = null;
-    } finally {
-        isLoadingKkHistory.value = false;
-    }
-}
-
 function selectModalKategori(kategoriVal) {
     form.kategori_bantuan = kategoriVal;
     const programsInKategori = (props.opsiJenisBantuan || []).filter(
@@ -183,44 +163,11 @@ function handleJenisBantuanChange() {
     }
 }
 
-// Pengecekan Bantuan Ganda dalam 1 KK (Aturan: DILARANG hanya untuk kategori per_kk)
-const duplicateBansosInKk = computed(() => {
-    if (form.kategori_bantuan !== 'per_kk') {
-        return null;
-    }
-    if (
-        !kkHistoryInfo.value ||
-        !Array.isArray(kkHistoryInfo.value.riwayat_bansos)
-    ) {
-        return null;
-    }
-
-    const currentYear = Number(form.tahun_anggaran);
-    const currentJenis = form.jenis_bantuan;
-    const currentPendudukId = Number(form.penduduk_id);
-
-    return (
-        kkHistoryInfo.value.riwayat_bansos.find((item) => {
-            if (Number(item.penduduk_id) === currentPendudukId) {
-                return false;
-            }
-            if (Number(item.tahun_anggaran) !== currentYear) {
-                return false;
-            }
-            if (item.jenis_bantuan !== currentJenis) {
-                return false;
-            }
-            return item.is_penduduk_aktif !== false;
-        }) || null
-    );
-});
-
 const batchConflictMessage = computed(() => {
     if (isEditing.value || selectedResidents.value.length === 0) {
         return '';
     }
 
-    const seenKk = new Map();
     for (const res of selectedResidents.value) {
         if (
             res.status_kesejahteraan &&
@@ -228,60 +175,17 @@ const batchConflictMessage = computed(() => {
         ) {
             return `Warga atas nama ${res.nama_lengkap} (NIK: ${res.nik}) bukan kategori Desil 1–5 sehingga tidak memenuhi syarat.`;
         }
-
-        const existingSameNik = (props.penerimaBansos || []).find(
-            (item) =>
-                (Number(item.penduduk_id) === Number(res.id) ||
-                    (item.nik &&
-                        res.nik &&
-                        String(item.nik) === String(res.nik))) &&
-                item.jenis_bantuan === form.jenis_bantuan &&
-                Number(item.tahun_anggaran) === Number(form.tahun_anggaran) &&
-                item.tahap_penyaluran === activeFinalTahap.value,
-        );
-        if (existingSameNik) {
-            return `Warga atas nama ${res.nama_lengkap} (NIK: ${res.nik}) sudah terdaftar menerima program ini pada ${activeFinalTahap.value} TA ${form.tahun_anggaran}. Hapus warga tersebut dari daftar atau ubah tahap penyaluran.`;
-        }
-
-        const resNoKk = res.nomor_kk || res.kartu_keluarga?.nomor_kk || '';
-        if (form.kategori_bantuan === 'per_kk' && resNoKk) {
-            if (seenKk.has(resNoKk)) {
-                return `Terdapat lebih dari 1 anggota dalam No. KK ${resNoKk} (${seenKk.get(resNoKk)} dan ${res.nama_lengkap}) untuk kategori Bantuan Sosial Per KK.`;
-            }
-            seenKk.set(resNoKk, res.nama_lengkap);
-
-            const sameKkExisting = (props.penerimaBansos || []).find(
-                (item) =>
-                    item.nomor_kk &&
-                    String(item.nomor_kk) === String(resNoKk) &&
-                    item.jenis_bantuan === form.jenis_bantuan &&
-                    Number(item.tahun_anggaran) === Number(form.tahun_anggaran),
-            );
-            if (sameKkExisting) {
-                return `Bantuan ganda 1 KK dilarang: anggota keluarga dari ${res.nama_lengkap} (${sameKkExisting.nama_lengkap} - No. KK ${resNoKk}) sudah menerima bantuan ini pada TA ${form.tahun_anggaran}.`;
-            }
-        }
     }
 
     return '';
 });
 
-const isBlockedByDuplicate = computed(() => {
-    return (
-        Boolean(duplicateBansosInKk.value) ||
-        Boolean(batchConflictMessage.value)
-    );
-});
+const isBlockedByConflict = computed(() => Boolean(batchConflictMessage.value));
 
 function handleSelectResident(resident) {
     if (isEditing.value) {
         form.penduduk_id = resident?.id || null;
         formErrors.value = {};
-        if (resident?.id) {
-            loadKkHistory(resident.id);
-        } else {
-            kkHistoryInfo.value = null;
-        }
         return;
     }
 
@@ -295,7 +199,7 @@ function handleSelectResident(resident) {
     formErrors.value = {};
     residentSelectionError.value = '';
 
-    // 1. Validasi wajib Desil 1 - 5
+    // Validasi wajib Desil 1 - 5
     if (
         resident.status_kesejahteraan &&
         !PRIORITAS_DESIL_VALUES.includes(resident.status_kesejahteraan)
@@ -304,81 +208,25 @@ function handleSelectResident(resident) {
         return;
     }
 
-    // 2. Validasi tidak boleh duplikat di daftar pilihan saat ini
-    if (
-        selectedResidents.value.some(
-            (r) =>
-                Number(r.id) === Number(resident.id) ||
-                (r.nik && resident.nik && String(r.nik) === String(resident.nik)),
-        )
-    ) {
-        residentSelectionError.value = `Warga atas nama ${resident.nama_lengkap} (NIK: ${resident.nik}) sudah ada di dalam daftar penerima yang dipilih.`;
-        return;
-    }
-
-    // 3. Validasi tidak boleh NIK yang sudah menerima bantuan sejenis pada tahap & tahun anggaran yang sama
-    const existingSameNik = (props.penerimaBansos || []).find(
-        (item) =>
-            (Number(item.penduduk_id) === Number(resident.id) ||
-                (item.nik &&
-                    resident.nik &&
-                    String(item.nik) === String(resident.nik))) &&
-            item.jenis_bantuan === form.jenis_bantuan &&
-            Number(item.tahun_anggaran) === Number(form.tahun_anggaran) &&
-            item.tahap_penyaluran === activeFinalTahap.value,
-    );
-    if (existingSameNik) {
-        residentSelectionError.value = `Warga atas nama ${resident.nama_lengkap} (NIK: ${resident.nik}) sudah terdaftar menerima bantuan ${existingSameNik.jenis_bantuan_label || form.jenis_bantuan} pada ${activeFinalTahap.value} TA ${form.tahun_anggaran}.`;
-        return;
-    }
-
-    // 4. Validasi 1 KK maksimal 1 penerima untuk kategori Bantuan Sosial Per KK
-    const residentNoKk =
-        resident.nomor_kk || resident.kartu_keluarga?.nomor_kk || '';
-    if (form.kategori_bantuan === 'per_kk' && residentNoKk) {
-        const sameKkInBatch = selectedResidents.value.find((r) => {
-            const rKk = r.nomor_kk || r.kartu_keluarga?.nomor_kk || '';
-            return rKk && String(rKk) === String(residentNoKk);
-        });
-        if (sameKkInBatch) {
-            residentSelectionError.value = `Tidak dapat menambahkan ${resident.nama_lengkap} karena anggota keluarga satu KK (${sameKkInBatch.nama_lengkap} - No. KK ${residentNoKk}) sudah dipilih dalam daftar ini.`;
-            return;
-        }
-
-        const sameKkExisting = (props.penerimaBansos || []).find(
-            (item) =>
-                item.nomor_kk &&
-                String(item.nomor_kk) === String(residentNoKk) &&
-                item.jenis_bantuan === form.jenis_bantuan &&
-                Number(item.tahun_anggaran) === Number(form.tahun_anggaran),
-        );
-        if (sameKkExisting) {
-            residentSelectionError.value = `Bantuan ganda dalam 1 KK dilarang: anggota keluarga satu KK (${sameKkExisting.nama_lengkap} - No. KK ${residentNoKk}) sudah menerima bantuan ini pada TA ${form.tahun_anggaran}.`;
-            return;
-        }
-    }
-
-    selectedResidents.value.push(resident);
+    selectedResidents.value.push({
+        ...resident,
+        _entryKey: ++residentEntrySeq,
+    });
     form.penduduk_id = selectedResidents.value[0]?.id || null;
-    loadKkHistory(resident.id);
 }
 
-function removeSelectedResident(residentId) {
+function removeSelectedResident(entryKey) {
     selectedResidents.value = selectedResidents.value.filter(
-        (r) => Number(r.id) !== Number(residentId),
+        (r) => r._entryKey !== entryKey,
     );
     form.penduduk_id = selectedResidents.value[0]?.id || null;
     residentSelectionError.value = '';
-    if (selectedResidents.value.length === 0) {
-        kkHistoryInfo.value = null;
-    }
 }
 
 function initializeForm() {
     formErrors.value = {};
     residentSelectionError.value = '';
     selectedResidents.value = [];
-    kkHistoryInfo.value = null;
 
     if (props.editingItem) {
         const item = props.editingItem;
@@ -410,7 +258,6 @@ function initializeForm() {
             dusun: item.dusun,
             status_kesejahteraan: item.status_kesejahteraan,
         };
-        loadKkHistory(item.penduduk_id);
     } else {
         pickerResidentId.value = null;
         autocompleteResetKey.value += 1;
@@ -443,7 +290,7 @@ watch(
 );
 
 function submitBansosForm() {
-    if (isSubmitting.value || isBlockedByDuplicate.value) {
+    if (isSubmitting.value || isBlockedByConflict.value) {
         return;
     }
 
@@ -559,7 +406,7 @@ defineExpose({
                     }"
                     label="Cari & Tambah Warga Penerima (Khusus Desil 1–5)"
                     placeholder="Ketik NIK atau nama warga Desil 1–5 untuk ditambahkan ke daftar..."
-                    helper-text="Anda dapat memilih banyak warga sekaligus. Hanya warga Desil 1–5 yang belum menerima bantuan ini yang dapat ditambahkan."
+                    helper-text="Anda dapat memilih banyak warga sekaligus (khusus warga Desil 1–5)."
                     :error="formErrors.penduduk_id || formErrors.penduduk_ids"
                     @select="handleSelectResident"
                 />
@@ -602,7 +449,6 @@ defineExpose({
                             @click="
                                 selectedResidents = [];
                                 form.penduduk_id = null;
-                                kkHistoryInfo = null;
                             "
                         >
                             Kosongkan Semua
@@ -612,7 +458,7 @@ defineExpose({
                     <div class="max-h-48 space-y-2 overflow-y-auto pr-1">
                         <div
                             v-for="(res, idx) in selectedResidents"
-                            :key="res.id"
+                            :key="res._entryKey"
                             :data-testid="`selected-resident-item-${res.id}`"
                             class="flex items-center justify-between gap-3 rounded-md border border-slate-200 bg-white px-3 py-2 shadow-2xs"
                         >
@@ -656,7 +502,7 @@ defineExpose({
                                 type="button"
                                 :data-testid="`btn-remove-selected-resident-${res.id}`"
                                 class="inline-flex h-7 items-center gap-1 rounded-md border border-red-200 bg-white px-2 text-xs font-medium text-red-600 transition-colors hover:bg-red-50"
-                                @click="removeSelectedResident(res.id)"
+                                @click="removeSelectedResident(res._entryKey)"
                             >
                                 <X class="h-3.5 w-3.5" />
                                 <span>Hapus</span>
@@ -666,42 +512,14 @@ defineExpose({
                 </div>
             </div>
 
-            <!-- Skeleton Cek Riwayat Bantuan 1 KK -->
-            <div
-                v-if="isLoadingKkHistory"
-                data-testid="bansos-kk-history-skeleton"
-                role="status"
-                aria-busy="true"
-                class="space-y-2 rounded-lg border border-slate-200 bg-slate-50 p-3.5"
-            >
-                <span class="sr-only">Memeriksa riwayat bansos 1 KK...</span>
-                <SkeletonBlock class="h-4 w-56" />
-                <SkeletonBlock class="h-3.5 w-72 max-w-full" />
-            </div>
-
-            <!-- Peringatan Konflik / Bantuan Ganda dalam 1 KK -->
+            <!-- Peringatan Konflik Data Penerima (Desil 1–5) -->
             <BaseCallout
-                v-else-if="batchConflictMessage"
+                v-if="batchConflictMessage"
                 data-testid="batch-conflict-callout"
                 variant="danger"
                 title="Terdapat Konflik Data Penerima"
             >
                 {{ batchConflictMessage }}
-            </BaseCallout>
-
-            <BaseCallout
-                v-else-if="duplicateBansosInKk"
-                variant="danger"
-                title="DILARANG: Bantuan Ganda dalam 1 Kartu Keluarga"
-            >
-                Anggota keluarga dalam 1 KK atas nama
-                <strong>{{ duplicateBansosInKk?.nama_penerima }}</strong>
-                ({{ duplicateBansosInKk?.hubungan_keluarga || 'Anggota KK' }})
-                sudah terdaftar sebagai penerima aktif
-                <strong>{{ duplicateBansosInKk?.jenis_bantuan_label }}</strong>
-                pada Tahun Anggaran {{ form.tahun_anggaran }}. Sesuai kebijakan
-                desa, bantuan ganda sejenis dalam 1 KK dilarang keras. Tombol
-                simpan dinonaktifkan.
             </BaseCallout>
 
             <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -887,7 +705,7 @@ defineExpose({
                     variant="primary"
                     type="submit"
                     :loading="isSubmitting"
-                    :disabled="isBlockedByDuplicate || isSubmitting"
+                    :disabled="isBlockedByConflict || isSubmitting"
                     data-testid="btn-submit-bansos"
                 >
                     {{

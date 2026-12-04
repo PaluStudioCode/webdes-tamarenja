@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Panel;
 
 use App\Enums\JenisSurat;
+use App\Enums\OpsiLogoKop;
 use App\Enums\StatusSuratKeluar;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Persuratan\StoreSuratKeluarLoketRequest;
@@ -185,6 +186,7 @@ class SuratKeluarController extends Controller
         $validated = $request->validate([
             'kode_klasifikasi' => ['nullable', 'string', 'max:20'],
             'opsi_penandatangan' => ['nullable', Rule::in(['kepala_desa', 'sekdes_an'])],
+            'opsi_logo_kop' => ['nullable', Rule::enum(OpsiLogoKop::class)],
             'tanggal_surat' => ['nullable', 'date'],
             'keperluan' => ['nullable', 'string', 'max:255'],
             'data_khusus' => ['nullable', 'array'],
@@ -280,8 +282,9 @@ class SuratKeluarController extends Controller
 
     /**
      * Cetak / Unduh PDF F4 Portrait untuk 1 surat keluar resmi (lengkap dengan QR Code SVG Base64).
+     * Mendukung pilihan logo kop via query `?logo_kop=kabupaten|garuda` atau preferensi tersimpan surat.
      */
-    public function cetakPdf(SuratKeluar $suratKeluar): HttpResponse
+    public function cetakPdf(Request $request, SuratKeluar $suratKeluar): HttpResponse
     {
         $suratKeluar->loadMissing(['penduduk.kartuKeluarga']);
         $profilDesa = ProfilDesa::singleton();
@@ -295,16 +298,19 @@ class SuratKeluarController extends Controller
             $viewName = 'pdf.surat.keterangan_umum';
         }
 
-        $logoBase64 = $this->resolveLogoBase64($profilDesa);
+        $requestedLogo = OpsiLogoKop::tryFrom((string) $request->query('logo_kop', ''));
+        $opsiLogoKop = $requestedLogo ?? $suratKeluar->resolvedOpsiLogoKop();
+        $kopLogoData = PdfService::resolveSingleKopLogoData($profilDesa, $opsiLogoKop);
+
         $qrSvgDataUri = $this->suratKeluarService->generateQrSvgDataUri($suratKeluar->qr_token);
 
         $safeNomor = preg_replace('/[^A-Za-z0-9_-]/', '_', (string) ($suratKeluar->nomor_surat ?: $suratKeluar->id));
         $filename = sprintf('Surat_%s_%s.pdf', strtoupper($jenisVal), $safeNomor);
 
         $pdf = PdfService::createF4Pdf($viewName, [
+            ...$kopLogoData,
             'surat' => $suratKeluar,
             'profilDesa' => $profilDesa,
-            'logoBase64' => $logoBase64,
             'qrSvgDataUri' => $qrSvgDataUri,
         ], 'portrait');
 
@@ -328,16 +334,16 @@ class SuratKeluarController extends Controller
             ->orderBy('nomor_urut')
             ->get();
 
-        $logoBase64 = $this->resolveLogoBase64($profilDesa);
+        $kopLogoData = PdfService::resolveSingleKopLogoData($profilDesa, $request->query('logo_kop'));
         $periodeTahun = app(TahunAnggaranService::class)->resolvePeriodeLengkap($tahun);
         $filename = sprintf('Buku_Agenda_Surat_Keluar_TA_%d.pdf', $tahun);
 
         $pdf = PdfService::createF4Pdf('pdf.agenda-surat-keluar', [
+            ...$kopLogoData,
             'tahun' => $tahun,
             'periodeTahun' => $periodeTahun,
             'suratList' => $suratList,
             'profilDesa' => $profilDesa,
-            'logoBase64' => $logoBase64,
         ], 'landscape');
 
         return $pdf->download($filename);
@@ -392,6 +398,7 @@ class SuratKeluarController extends Controller
             'no_wa_pemohon' => $s->no_wa_pemohon,
             'wa_pickup_url' => $waUrl,
             'opsi_penandatangan' => $s->opsi_penandatangan,
+            'opsi_logo_kop' => $s->resolvedOpsiLogoKop()->value,
             'nama_penandatangan' => $s->nama_penandatangan,
             'jabatan_penandatangan' => $s->jabatan_penandatangan,
             'nip_penandatangan' => $s->nip_penandatangan,

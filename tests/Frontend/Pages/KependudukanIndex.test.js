@@ -12,13 +12,15 @@ import {
 
 function createSampleProps() {
     return {
-        tab: 'penduduk',
+        tab: 'kk',
         filters: {
             search: '',
             dusun: '',
             status_kependudukan: '',
             status_kesejahteraan: '',
-            tab: 'penduduk',
+            jenis_kelamin: '',
+            hubungan_keluarga: '',
+            tab: 'kk',
         },
         ringkasan: {
             total_penduduk_aktif: 2,
@@ -593,7 +595,7 @@ describe('Kependudukan/Index.vue Unified Interface', () => {
         ).toBe(false);
     });
 
-    it('keeps main KK table filter focused on KK-level filters only (Dusun & DTSEN) without individual member search badges', async () => {
+    it('keeps main KK table filter focused on KK-level filters (Dusun, DTSEN, Hunian, Usaha, Sort) with conditional colored-text columns and no individual member search badges', async () => {
         const page = usePage();
         page.props.auth.user = {
             id: 4,
@@ -602,26 +604,137 @@ describe('Kependudukan/Index.vue Unified Interface', () => {
         };
 
         const props = createSampleProps();
+        props.kartu_keluarga.data[0].status_kepemilikan_rumah = 'Milik Sendiri';
+        props.kartu_keluarga.data[0].kondisi_rumah = 'Baik';
+        props.kartu_keluarga.data[0].kamar_mandi = 'Ada';
+        props.kartu_keluarga.data[0].kepemilikan_usaha = 'Kios Sembako';
+
         const wrapper = mount(KependudukanIndex, { props });
 
-        // Tabel utama KK hanya memiliki filter Dusun dan Kategori DTSEN (tanpa filter Status Warga individu)
+        // Seluruh filter Tab KK menyatu di UnifiedFilterBar (tanpa filter Status Warga individu)
+        const filterBar = wrapper.get('[data-testid="unified-filter-bar"]');
         expect(
-            wrapper.find('[data-testid="filter-select-dusun"]').exists(),
+            filterBar.find('[data-testid="filter-select-dusun"]').exists(),
         ).toBe(true);
-        const dtsenFilterSelect = wrapper.get(
+        const dtsenFilterSelect = filterBar.get(
             '[data-testid="filter-select-status_kesejahteraan"]',
         );
         expect(dtsenFilterSelect.text()).toContain('Desil 1');
-        expect(dtsenFilterSelect.text()).toContain('Desil 2');
-        expect(dtsenFilterSelect.text()).toContain('Desil 3');
-        expect(dtsenFilterSelect.text()).toContain('Desil 4');
-        expect(dtsenFilterSelect.text()).toContain('Desil 5');
         expect(dtsenFilterSelect.text()).toContain('Desil 6-10');
         expect(
-            wrapper
+            filterBar
+                .find('[data-testid="filter-select-status_kepemilikan_rumah"]')
+                .exists(),
+        ).toBe(true);
+        expect(
+            filterBar
+                .find('[data-testid="filter-select-kondisi_rumah"]')
+                .exists(),
+        ).toBe(true);
+        expect(
+            filterBar.find('[data-testid="filter-select-kamar_mandi"]').exists(),
+        ).toBe(true);
+        expect(
+            filterBar
+                .find('[data-testid="filter-select-kepemilikan_usaha"]')
+                .exists(),
+        ).toBe(true);
+        expect(
+            filterBar.find('[data-testid="filter-select-sort_kk"]').exists(),
+        ).toBe(true);
+        expect(
+            filterBar
                 .find('[data-testid="filter-select-status_kependudukan"]')
                 .exists(),
         ).toBe(false);
+
+        // Default Tab KK: 5 kolom dasar (kolom hunian & usaha belum tampil, dan 0 StatusBadge di tabel)
+        const kkTable = wrapper.get('[data-testid="table-kk-terpadu"]');
+        const defaultHeaders = kkTable
+            .findAll('thead th')
+            .map((th) => th.text());
+        expect(defaultHeaders).not.toContain('Kepemilikan Rumah');
+        expect(defaultHeaders).not.toContain('Kondisi Rumah');
+        expect(defaultHeaders).not.toContain('Kamar Mandi');
+        expect(defaultHeaders).not.toContain('Kepemilikan Usaha');
+        expect(kkTable.findAll('[data-testid="status-badge"]')).toHaveLength(0);
+
+        // Aktifkan filter hunian, usaha, & urutkan anggota terbanyak -> kolom kondisional muncul & router.get membawa parameter lengkap
+        await filterBar
+            .get('[data-testid="filter-select-status_kepemilikan_rumah"]')
+            .setValue('milik_sendiri');
+        await filterBar
+            .get('[data-testid="filter-select-kondisi_rumah"]')
+            .setValue('baik');
+        await filterBar
+            .get('[data-testid="filter-select-kamar_mandi"]')
+            .setValue('ada');
+        await filterBar
+            .get('[data-testid="filter-select-kepemilikan_usaha"]')
+            .setValue('punya');
+        await filterBar
+            .get('[data-testid="filter-select-sort_kk"]')
+            .setValue('anggota_terbanyak');
+        await nextTick();
+
+        const activeHeaders = kkTable
+            .findAll('thead th')
+            .map((th) => th.text());
+        expect(activeHeaders).toContain('Kepemilikan Rumah');
+        expect(activeHeaders).toContain('Kondisi Rumah');
+        expect(activeHeaders).toContain('Kamar Mandi');
+        expect(activeHeaders).toContain('Kepemilikan Usaha');
+        expect(kkTable.text()).toContain('Milik Sendiri');
+        expect(kkTable.text()).toContain('Baik');
+        expect(kkTable.text()).toContain('Kios Sembako');
+        expect(kkTable.findAll('[data-testid="status-badge"]')).toHaveLength(0);
+
+        expect(router.get).toHaveBeenLastCalledWith(
+            '/panel/kependudukan',
+            {
+                status_kepemilikan_rumah: 'milik_sendiri',
+                kondisi_rumah: 'baik',
+                kamar_mandi: 'ada',
+                kepemilikan_usaha: 'punya',
+                sort_kk: 'anggota_terbanyak',
+            },
+            { preserveState: true, preserveScroll: true, replace: true },
+        );
+
+        const exportBtn = wrapper.get('[data-testid="btn-export-excel"]');
+        expect(exportBtn.text()).toContain('Export Laporan KK');
+        const exportUrl = exportBtn.attributes('data-download-url');
+        expect(exportUrl).toContain('format=kk_hierarki');
+        expect(exportUrl).toContain('status_kepemilikan_rumah=milik_sendiri');
+        expect(exportUrl).toContain('kondisi_rumah=baik');
+        expect(exportUrl).toContain('kamar_mandi=ada');
+        expect(exportUrl).toContain('kepemilikan_usaha=punya');
+        expect(exportUrl).toContain('sort_kk=anggota_terbanyak');
+
+        // Aksi Export Data Mentah telah dihapus (hanya 1 tombol Export langsung tanpa dropdown menu)
+        expect(
+            wrapper.find('[data-testid="btn-export-excel-menu"]').exists(),
+        ).toBe(false);
+        expect(
+            wrapper.find('[data-testid="btn-export-excel-raw"]').exists(),
+        ).toBe(false);
+
+        // Reset Filter -> seluruh kolom kondisional kembali tersembunyi
+        await wrapper.get('[data-testid="filter-reset-btn"]').trigger('click');
+        await nextTick();
+        const resetHeaders = kkTable.findAll('thead th').map((th) => th.text());
+        expect(resetHeaders).not.toContain('Kepemilikan Rumah');
+        expect(resetHeaders).not.toContain('Kondisi Rumah');
+        expect(resetHeaders).not.toContain('Kamar Mandi');
+        expect(resetHeaders).not.toContain('Kepemilikan Usaha');
+
+        // Buka Ubah KK -> nilai lama kondisi_rumah 'Baik' tetap terpilih aman lewat fallback option
+        await wrapper.get('[data-testid="row-action-detail-0"]').trigger('click');
+        await wrapper.get('[data-testid="modal-detail-kk-btn-edit"]').trigger('click');
+        await nextTick();
+        expect(
+            wrapper.get('[data-testid="select-kk-kondisi-rumah"]').element.value,
+        ).toBe('Baik');
 
         // Tidak ada badge pencocokan individu di tabel utama KK
         expect(
@@ -631,7 +744,7 @@ describe('Kependudukan/Index.vue Unified Interface', () => {
         ).toBe(false);
     });
 
-    it('opens Cari Individu modal, supports filter options & realtime search, and highlights the individual row in Modal Detail KK when Lihat KK is clicked', async () => {
+    it('switches between KK and Individu tabs without modal, exposes Individu filters, and highlights the individual row in Modal Detail KK when Lihat KK is clicked', async () => {
         const page = usePage();
         page.props.auth.user = {
             id: 4,
@@ -643,74 +756,229 @@ describe('Kependudukan/Index.vue Unified Interface', () => {
             props: createSampleProps(),
         });
 
+        // 1. Tombol modal Cari Individu sudah digantikan oleh 2 Tab Kontekstual (KK & Individu)
         expect(
             wrapper.find('[data-testid="btn-open-search-individu"]').exists(),
-        ).toBe(true);
-
-        await wrapper
-            .find('[data-testid="btn-open-search-individu"]')
-            .trigger('click');
-
+        ).toBe(false);
         expect(
-            wrapper.find('[data-testid="modal-search-individu"]').exists(),
+            wrapper.find('[data-testid="contextual-tab-kk"]').exists(),
         ).toBe(true);
-        // Heading modal singkat ('Cari Individu') dan tanpa deskripsi subtitle
-        expect(wrapper.get('[role="dialog"] header h2').text()).toBe(
-            'Cari Individu',
+        expect(
+            wrapper.find('[data-testid="contextual-tab-individu"]').exists(),
+        ).toBe(true);
+        expect(wrapper.find('[data-testid="table-kk-terpadu"]').exists()).toBe(
+            true,
         );
         expect(
-            wrapper.find('[data-testid="base-modal-subtitle"]').exists(),
-        ).toBe(false);
-        expect(
-            wrapper.find('[data-testid="search-individu-filters"]').exists(),
-        ).toBe(true);
-
-        // 1. Uji filter option tanpa mengetik kata kunci (misal: Status Warga = Pindah Keluar -> hanya Hasanuddin id 101)
-        await wrapper
-            .get('[data-testid="search-individu-filter-status"]')
-            .setValue('pindah_keluar');
-
-        expect(
-            wrapper.find('[data-testid="search-individu-results"]').exists(),
-        ).toBe(true);
-        expect(
-            wrapper.find('[data-testid="search-individu-item-101"]').exists(),
-        ).toBe(true);
-        expect(
-            wrapper.find('[data-testid="search-individu-item-102"]').exists(),
+            wrapper.find('[data-testid="table-individu-terpadu"]').exists(),
         ).toBe(false);
 
-        // Reset filter pada modal pencarian individu
-        await wrapper
-            .get('[data-testid="search-individu-reset-btn"]')
-            .trigger('click');
-        expect(
-            wrapper.find('[data-testid="search-individu-results"]').exists(),
-        ).toBe(false);
+        // 2. Klik Tab Individu -> berpindah ke tabel Individu & memanggil router.get dengan tab='individu'
+        await wrapper.get('[data-testid="contextual-tab-individu"]').trigger('click');
+        await nextTick();
 
-        // 2. Uji kombinasi filter Jenis Kelamin = P + pencarian nama 'Siti'
+        expect(router.get).toHaveBeenCalledWith(
+            '/panel/kependudukan',
+            { tab: 'individu' },
+            { preserveState: true, preserveScroll: true, replace: true },
+        );
+        expect(wrapper.find('[data-testid="table-kk-terpadu"]').exists()).toBe(
+            false,
+        );
+        expect(
+            wrapper.find('[data-testid="table-individu-terpadu"]').exists(),
+        ).toBe(true);
+
+        // Seluruh filter Tab Individu menyatu dalam 1 grup UnifiedFilterBar (tanpa panel terpisah, tanpa Filter Lainnya, tanpa Abjad/preset)
+        const filterBar = wrapper.get('[data-testid="unified-filter-bar"]');
+        expect(
+            filterBar
+                .find('[data-testid="filter-select-status_kependudukan"]')
+                .exists(),
+        ).toBe(true);
+        expect(
+            filterBar.find('[data-testid="filter-select-sort"]').exists(),
+        ).toBe(true);
+        expect(
+            wrapper.find('[data-testid="btn-toggle-individu-filters"]').exists(),
+        ).toBe(false);
+        expect(
+            wrapper.find('[data-testid="individu-advanced-filters"]').exists(),
+        ).toBe(false);
+        expect(
+            wrapper.find('[data-testid="filter-abjad-strip"]').exists(),
+        ).toBe(false);
+        expect(
+            wrapper.find('[data-testid="preset-usia-balita"]').exists(),
+        ).toBe(false);
+        expect(
+            filterBar.find('[data-testid="filter-usia-section"]').exists(),
+        ).toBe(true);
+        expect(
+            filterBar.find('[data-testid="filter-select-jenis_kelamin"]').exists(),
+        ).toBe(true);
+        expect(
+            filterBar
+                .find('[data-testid="filter-select-hubungan_keluarga"]')
+                .exists(),
+        ).toBe(true);
+        expect(
+            filterBar
+                .find('[data-testid="filter-select-status_perkawinan"]')
+                .exists(),
+        ).toBe(true);
+        expect(
+            filterBar.find('[data-testid="filter-select-jenis_bpjs"]').exists(),
+        ).toBe(true);
+        expect(
+            filterBar
+                .find('[data-testid="filter-select-peserta_kip_pip"]')
+                .exists(),
+        ).toBe(true);
+
+        // Kolom tabel Individu: Status Perkawinan & Status BPJS selalu tampil; Status KIP/PIP tersembunyi saat filter KIP/PIP tidak aktif
+        const individuTable = wrapper.get('[data-testid="table-individu-terpadu"]');
+        const initialHeaders = individuTable
+            .findAll('thead th')
+            .map((th) => th.text());
+        expect(initialHeaders).toContain('Status Perkawinan');
+        expect(initialHeaders).toContain('Status BPJS');
+        expect(initialHeaders).not.toContain('Status KIP/PIP');
+        expect(individuTable.text()).toContain('Kawin');
+        expect(individuTable.text()).toContain('Belum Terdata');
+        // Seluruh kolom tabel menggunakan teks berwarna tanpa komponen StatusBadge
+        expect(individuTable.findAll('[data-testid="status-badge"]')).toHaveLength(0);
+
+        // Isi Range Umur (17..60), Jenis Kelamin = P, Status Perkawinan = cerai_mati, BPJS = pemerintah, KIP/PIP = pip, & Sort = usia_tertua
+        await wrapper.get('[data-testid="input-filter-usia-min"]').setValue('17');
+        await wrapper.get('[data-testid="input-filter-usia-max"]').setValue('60');
+        await wrapper.get('[data-testid="btn-apply-usia"]').trigger('click');
         await wrapper
-            .get('[data-testid="search-individu-filter-jk"]')
+            .get('[data-testid="filter-select-jenis_kelamin"]')
             .setValue('P');
-        const searchInput = wrapper.get('[data-testid="input-search-individu"]');
-        await searchInput.setValue('Siti Aminah');
-
-        expect(
-            wrapper.find('[data-testid="search-individu-results"]').exists(),
-        ).toBe(true);
-        expect(
-            wrapper.find('[data-testid="search-individu-item-102"]').exists(),
-        ).toBe(true);
-
-        // Klik tombol Lihat KK pada hasil pencarian individu
         await wrapper
-            .find('[data-testid="btn-lihat-kk-individu-102"]')
-            .trigger('click');
+            .get('[data-testid="filter-select-status_perkawinan"]')
+            .setValue('cerai_mati');
+        await wrapper
+            .get('[data-testid="filter-select-jenis_bpjs"]')
+            .setValue('pemerintah');
+        await wrapper
+            .get('[data-testid="filter-select-peserta_kip_pip"]')
+            .setValue('pip');
+        await wrapper
+            .get('[data-testid="filter-select-sort"]')
+            .setValue('usia_tertua');
+        await nextTick();
 
-        // Modal pencarian individu tertutup dan Modal Detail KK langsung terbuka dengan highlight pada individu tersebut
+        expect(router.get).toHaveBeenLastCalledWith(
+            '/panel/kependudukan',
+            {
+                tab: 'individu',
+                usia_min: '17',
+                usia_max: '60',
+                jenis_kelamin: 'P',
+                status_perkawinan: 'cerai_mati',
+                jenis_bpjs: 'pemerintah',
+                peserta_kip_pip: 'pip',
+                sort: 'usia_tertua',
+            },
+            { preserveState: true, preserveScroll: true, replace: true },
+        );
+
+        // Saat filter KIP/PIP aktif -> kolom Status KIP/PIP otomatis muncul pada tabel Individu
+        const activeKipHeaders = wrapper
+            .get('[data-testid="table-individu-terpadu"]')
+            .findAll('thead th')
+            .map((th) => th.text());
+        expect(activeKipHeaders).toContain('Status KIP/PIP');
+
+        // Export Excel pada Tab Individu berubah label jadi Export Daftar Individu (format=individu) & ikut membawa seluruh filter aktif (tanpa opsi Data Mentah)
+        const exportBtn = wrapper.get('[data-testid="btn-export-excel"]');
+        expect(exportBtn.text()).toContain('Export Daftar Individu');
+        const exportUrl = exportBtn.attributes('data-download-url');
+        expect(exportUrl).toContain('format=individu');
+        expect(exportUrl).toContain('usia_min=17');
+        expect(exportUrl).toContain('usia_max=60');
+        expect(exportUrl).toContain('status_perkawinan=cerai_mati');
+        expect(exportUrl).toContain('jenis_bpjs=pemerintah');
+        expect(exportUrl).toContain('peserta_kip_pip=pip');
+        expect(exportUrl).toContain('sort=usia_tertua');
         expect(
-            wrapper.find('[data-testid="modal-search-individu"]').exists(),
+            wrapper.find('[data-testid="btn-export-excel-menu"]').exists(),
         ).toBe(false);
+
+        // Klik Reset Filter -> membersihkan seluruh filter, tombol Reset hilang, dan kolom Status KIP/PIP kembali tersembunyi
+        await wrapper.get('[data-testid="filter-reset-btn"]').trigger('click');
+        await nextTick();
+        expect(
+            wrapper.find('[data-testid="filter-reset-btn"]').exists(),
+        ).toBe(false);
+        expect(
+            wrapper
+                .get('[data-testid="table-individu-terpadu"]')
+                .findAll('thead th')
+                .map((th) => th.text()),
+        ).not.toContain('Status KIP/PIP');
+        expect(router.get).toHaveBeenLastCalledWith(
+            '/panel/kependudukan',
+            { tab: 'individu' },
+            { preserveState: true, preserveScroll: true, replace: true },
+        );
+
+        // 2B. Kolom aksi Tab Individu menggunakan 1 tombol titik tiga (tanpa tombol inline berjejer)
+        expect(wrapper.find('[data-testid="row-more-btn-0"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="row-action-lihat-kk-0"]').exists()).toBe(false);
+        expect(wrapper.find('[data-testid="row-action-ubah-0"]').exists()).toBe(false);
+        expect(wrapper.find('[data-testid="row-action-mutasi-0"]').exists()).toBe(false);
+        expect(wrapper.find('[data-testid="row-action-hapus-0"]').exists()).toBe(false);
+
+        await wrapper.get('[data-testid="row-more-btn-0"]').trigger('click');
+        await nextTick();
+        expect(wrapper.find('[data-testid="row-more-menu-0"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="row-action-lihat-kk-0"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="row-action-ubah-0"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="row-action-mutasi-0"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="row-action-hapus-0"]').exists()).toBe(true);
+
+        // Klik Ubah dari menu titik tiga -> membuka form ubah biodata penduduk
+        await wrapper.get('[data-testid="row-action-ubah-0"]').trigger('click');
+        await nextTick();
+        expect(wrapper.find('[data-testid="form-penduduk"]').exists()).toBe(true);
+        await wrapper
+            .get('[data-testid="form-penduduk"]')
+            .element.closest('[role="dialog"]')
+            ?.querySelector('button[aria-label="Tutup modal"]')
+            ?.click();
+        await nextTick();
+
+        // Untuk Kepala Desa (Read-Only): menu titik tiga hanya memuat Lihat KK tanpa Ubah/Mutasi/Hapus
+        page.props.auth.user = {
+            id: 2,
+            name: 'Kepala Desa',
+            role: 'kepala_desa',
+        };
+        await nextTick();
+        await wrapper.get('[data-testid="row-more-btn-0"]').trigger('click');
+        await nextTick();
+        expect(wrapper.find('[data-testid="row-action-lihat-kk-0"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="row-action-ubah-0"]').exists()).toBe(false);
+        expect(wrapper.find('[data-testid="row-action-mutasi-0"]').exists()).toBe(false);
+        expect(wrapper.find('[data-testid="row-action-hapus-0"]').exists()).toBe(false);
+
+        // Kembalikan ke operator untuk uji klik Nomor KK
+        page.props.auth.user = {
+            id: 4,
+            name: 'Operator Pelayanan & Sosial',
+            role: 'operator_pelayanan',
+        };
+        await nextTick();
+
+        // 3. Klik Nomor KK / Lihat KK pada baris individu (Siti Aminah id 102) -> membuka Modal Detail KK dengan highlight
+        await wrapper
+            .get('[data-testid="btn-lihat-kk-individu-102"]')
+            .trigger('click');
+        await nextTick();
+
         expect(
             wrapper.find('[data-testid="modal-detail-kk"]').exists(),
         ).toBe(true);
@@ -766,47 +1034,75 @@ describe('Kependudukan/Index.vue Unified Interface', () => {
             wrapper.find('[data-testid="select-peserta-kip-pip"]').exists(),
         ).toBe(true);
         expect(
-            wrapper.find('[data-testid="input-kelas-sekolah"]').exists(),
+            wrapper.find('[data-testid="select-kelas-sekolah"]').exists(),
         ).toBe(true);
         expect(
-            wrapper.find('[data-testid="input-pendidikan"]').exists(),
+            wrapper.find('[data-testid="select-pendidikan"]').exists(),
         ).toBe(true);
 
-        // Saat Kelas Sekolah diisi (misal: '2 SMP'), input Pendidikan Terakhir otomatis disembunyikan & tercatat otomatis
+        // Saat Kelas Sekolah dipilih (misal: '2 SMP'), dropdown Pendidikan Terakhir TETAP tampil & otomatis terisi saran
         await wrapper
-            .get('[data-testid="input-kelas-sekolah"]')
+            .get('[data-testid="select-kelas-sekolah"]')
             .setValue('2 SMP');
         expect(
-            wrapper.find('[data-testid="input-pendidikan"]').exists(),
-        ).toBe(false);
+            wrapper.find('[data-testid="select-pendidikan"]').exists(),
+        ).toBe(true);
+        expect(
+            wrapper.get('[data-testid="select-pendidikan"]').element.value,
+        ).toBe('Tamat SD/Sederajat');
         expect(
             wrapper
                 .get('[data-testid="note-auto-pendidikan-penduduk"]')
                 .text(),
         ).toContain('Tamat SD/Sederajat');
 
-        // Jika hubungan diubah menjadi 'cucu' (dan masih 'belum_kawin'), field KIP/PIP & Kelas Sekolah tetap tampil
+        // Saat Kelas Sekolah dipilih 'Kuliah', pendidikan terakhir otomatis disarankan SLTA/Sederajat dan tetap bisa diubah manual
+        await wrapper
+            .get('[data-testid="select-kelas-sekolah"]')
+            .setValue('Kuliah');
+        expect(
+            wrapper.get('[data-testid="select-pendidikan"]').element.value,
+        ).toBe('SLTA/Sederajat');
+
+        // Ubah manual ke Diploma IV/Strata I (misal mahasiswa S2) -> tidak tertimpa balik saat hubungan berubah ke 'cucu' atau saat submit
+        await wrapper
+            .get('[data-testid="select-pendidikan"]')
+            .setValue('Diploma IV/Strata I');
+        expect(
+            wrapper.get('[data-testid="select-pendidikan"]').element.value,
+        ).toBe('Diploma IV/Strata I');
+
+        // Jika hubungan diubah menjadi 'cucu' (dan masih 'belum_kawin'), field KIP/PIP & Kelas Sekolah tetap tampil dan pilihan manual Pendidikan Terakhir tetap terjaga
         await wrapper.get('[data-testid="select-hubungan"]').setValue('cucu');
         expect(
             wrapper.find('[data-testid="select-peserta-kip-pip"]').exists(),
         ).toBe(true);
         expect(
-            wrapper.find('[data-testid="input-kelas-sekolah"]').exists(),
+            wrapper.find('[data-testid="select-kelas-sekolah"]').exists(),
         ).toBe(true);
+        expect(
+            wrapper.get('[data-testid="select-pendidikan"]').element.value,
+        ).toBe('Diploma IV/Strata I');
 
-        // Jika hubungan diubah menjadi 'kakek' (atau 'nenek'/'orang_tua'/'istri'), field KIP/PIP & Kelas Sekolah otomatis disembunyikan dan Pendidikan Terakhir tampil kembali
+        // Submit form dengan pilihan manual Diploma IV/Strata I (kelas Kuliah) -> tidak ditimpa paksa ke SLTA/Sederajat
+        await wrapper.get('[data-testid="form-penduduk"]').trigger('submit');
+        expect(
+            wrapper.get('[data-testid="select-pendidikan"]').element.value,
+        ).toBe('Diploma IV/Strata I');
+
+        // Jika hubungan diubah menjadi 'kakek' (atau 'nenek'/'orang_tua'/'istri'), field KIP/PIP & Kelas Sekolah otomatis disembunyikan dan Pendidikan Terakhir tetap tampil
         await wrapper.get('[data-testid="select-hubungan"]').setValue('kakek');
         expect(
             wrapper.find('[data-testid="select-peserta-kip-pip"]').exists(),
         ).toBe(false);
         expect(
-            wrapper.find('[data-testid="input-kelas-sekolah"]').exists(),
+            wrapper.find('[data-testid="select-kelas-sekolah"]').exists(),
         ).toBe(false);
         expect(
-            wrapper.find('[data-testid="input-pendidikan"]').exists(),
+            wrapper.find('[data-testid="select-pendidikan"]').exists(),
         ).toBe(true);
 
-        // Uji juga pada Modal Tambah KK (saat hubungan anggota diubah menjadi Anak/Cucu, status_perkawinan otomatis menjadi belum_kawin sehingga input KIP/PIP & Kelas Sekolah langsung tampil)
+        // Uji juga pada Modal Tambah KK (saat hubungan anggota diubah menjadi Anak/Cucu, status_perkawinan otomatis menjadi belum_kawin sehingga dropdown KIP/PIP & Kelas Sekolah langsung tampil, sementara Pendidikan Terakhir tetap tampil & auto-terisi)
         await wrapper
             .find('[data-testid="btn-open-create-kk"]')
             .trigger('click');
@@ -814,7 +1110,7 @@ describe('Kependudukan/Index.vue Unified Interface', () => {
             wrapper.find('[data-testid="select-kk-member-kip-0"]').exists(),
         ).toBe(false);
         expect(
-            wrapper.find('[data-testid="input-kk-member-kelas-0"]').exists(),
+            wrapper.find('[data-testid="select-kk-member-kelas-0"]').exists(),
         ).toBe(false);
 
         await wrapper
@@ -824,8 +1120,27 @@ describe('Kependudukan/Index.vue Unified Interface', () => {
             wrapper.find('[data-testid="select-kk-member-kip-0"]').exists(),
         ).toBe(true);
         expect(
-            wrapper.find('[data-testid="input-kk-member-kelas-0"]').exists(),
+            wrapper.find('[data-testid="select-kk-member-kelas-0"]').exists(),
         ).toBe(true);
+        await wrapper
+            .get('[data-testid="select-kk-member-kelas-0"]')
+            .setValue('Kuliah');
+        expect(
+            wrapper
+                .find('[data-testid="select-kk-member-pendidikan-0"]')
+                .exists(),
+        ).toBe(true);
+        expect(
+            wrapper.get('[data-testid="select-kk-member-pendidikan-0"]')
+                .element.value,
+        ).toBe('SLTA/Sederajat');
+        await wrapper
+            .get('[data-testid="select-kk-member-pendidikan-0"]')
+            .setValue('Diploma IV/Strata I');
+        expect(
+            wrapper.get('[data-testid="select-kk-member-pendidikan-0"]')
+                .element.value,
+        ).toBe('Diploma IV/Strata I');
     });
 
     it('renders expanded 6xl Detail KK modal with subtitle, domisili, explicit asset labels, 10 structured member columns, and auto-calculated age', async () => {
@@ -963,34 +1278,13 @@ describe('Kependudukan/Index.vue Unified Interface', () => {
         expect(row3Text).toContain('Pelajar');
     });
 
-    it('submits main KK search immediately on Enter, prevents stale out-of-order responses in Cari Individu, shows total count, and fetches remote KK via /panel/kependudukan/kartu-keluarga/{id}', async () => {
+    it('submits main KK search immediately on Enter and fetches remote KK via /panel/kependudukan/kartu-keluarga/{id} when viewing KK from Individu tab', async () => {
         const page = usePage();
         page.props.auth.user = {
             id: 4,
             name: 'Operator Pelayanan & Sosial',
             role: 'operator_pelayanan',
         };
-
-        const wrapper = mount(KependudukanIndex, {
-            props: createSampleProps(),
-        });
-
-        // 1. Ketik kata kunci pada kotak pencarian utama lalu tekan Enter -> langsung memanggil router.get tanpa menunggu debounce
-        const mainSearchInput = wrapper.get('[data-testid="filter-search-input"]');
-        await mainSearchInput.setValue('  Siti Aminah  ');
-        await mainSearchInput.trigger('keydown.enter');
-
-        expect(router.get).toHaveBeenCalledWith(
-            '/panel/kependudukan',
-            { search: 'Siti Aminah' },
-            { preserveState: true, preserveScroll: true, replace: true },
-        );
-
-        // 2. Uji Modal Cari Individu dengan mock respons server (termasuk meta.total & fallback endpoint Lihat KK yang benar)
-        let resolveFirst;
-        const firstPromise = new Promise((resolve) => {
-            resolveFirst = resolve;
-        });
 
         const remotePerson = {
             id: 999,
@@ -1007,18 +1301,24 @@ describe('Kependudukan/Index.vue Unified Interface', () => {
             rw: '001',
         };
 
+        const props = createSampleProps();
+        props.penduduk.data.push(remotePerson);
+
+        const wrapper = mount(KependudukanIndex, { props });
+
+        // 1. Ketik kata kunci pada kotak pencarian utama lalu tekan Enter -> langsung memanggil router.get tanpa menunggu debounce
+        const mainSearchInput = wrapper.get('[data-testid="filter-search-input"]');
+        await mainSearchInput.setValue('  Siti Aminah  ');
+        await mainSearchInput.trigger('keydown.enter');
+
+        expect(router.get).toHaveBeenCalledWith(
+            '/panel/kependudukan',
+            { search: 'Siti Aminah' },
+            { preserveState: true, preserveScroll: true, replace: true },
+        );
+
+        // 2. Pindah ke Tab Individu & klik Lihat KK pada warga yang KK-nya tidak ada di halaman 1 tabel KK -> wajib memanggil /panel/kependudukan/kartu-keluarga/77
         const axiosSpy = vi.spyOn(axios, 'get').mockImplementation((url) => {
-            if (url === '/panel/kependudukan/cari-nik') {
-                if (axiosSpy.mock.calls.length === 1) {
-                    return firstPromise;
-                }
-                return Promise.resolve({
-                    data: {
-                        data: [remotePerson],
-                        meta: { total: 42, limit: 50 },
-                    },
-                });
-            }
             if (url === '/panel/kependudukan/kartu-keluarga/77') {
                 return Promise.resolve({
                     data: {
@@ -1037,34 +1337,9 @@ describe('Kependudukan/Index.vue Unified Interface', () => {
             return Promise.reject(new Error(`Unexpected URL: ${url}`));
         });
 
-        await wrapper.get('[data-testid="btn-open-search-individu"]').trigger('click');
+        await wrapper.get('[data-testid="contextual-tab-individu"]').trigger('click');
+        await nextTick();
 
-        // Request 1 (lambat) saat memilih filter Dusun I
-        await wrapper.get('[data-testid="search-individu-filter-dusun"]').setValue('Dusun I');
-        // Request 2 (cepat) segera menyusul saat mengubah ke Dusun III
-        await wrapper.get('[data-testid="search-individu-filter-dusun"]').setValue('Dusun III');
-        await flushPromises();
-
-        // Selesaikan Request 1 yang usang belakangan -> TIDAK boleh menimpa hasil Request 2!
-        resolveFirst({
-            data: {
-                data: [
-                    {
-                        id: 888,
-                        nik: '7203081205900888',
-                        nama_lengkap: 'Hasil Usang Dusun I',
-                    },
-                ],
-                meta: { total: 1, limit: 50 },
-            },
-        });
-        await flushPromises();
-
-        expect(wrapper.find('[data-testid="search-individu-item-999"]').exists()).toBe(true);
-        expect(wrapper.find('[data-testid="search-individu-item-888"]').exists()).toBe(false);
-        expect(wrapper.get('[data-testid="search-individu-count"]').text()).toContain('42');
-
-        // Klik Lihat KK pada warga yang tidak ada di halaman 1 tabel utama -> wajib memanggil endpoint /panel/kependudukan/kartu-keluarga/77
         await wrapper.get('[data-testid="btn-lihat-kk-individu-999"]').trigger('click');
         await flushPromises();
 
@@ -1073,7 +1348,7 @@ describe('Kependudukan/Index.vue Unified Interface', () => {
         expect(wrapper.text()).toContain('7203080101260077');
     });
 
-    it('menampilkan in-place skeleton di DataTable KK, modal Cari Individu, dan modal Detail KK saat memuat data', async () => {
+    it('menampilkan in-place skeleton di DataTable KK, DataTable Individu, dan modal Detail KK saat memuat data', async () => {
         const page = usePage();
         page.props.auth.user = {
             id: 4,
@@ -1081,23 +1356,6 @@ describe('Kependudukan/Index.vue Unified Interface', () => {
             role: 'operator_pelayanan',
         };
 
-        const wrapper = mount(KependudukanIndex, {
-            props: createSampleProps(),
-        });
-
-        // 1. Skeleton in-place pada DataTable KK saat in-page filter/search sedang memuat
-        setInPageLoading(true);
-        await nextTick();
-        expect(wrapper.find('[data-testid="data-table-skeleton"]').exists()).toBe(true);
-        expect(wrapper.find('[data-testid="filter-search-input"]').exists()).toBe(true);
-
-        setInPageLoading(false);
-        await nextTick();
-        expect(wrapper.find('[data-testid="data-table-skeleton"]').exists()).toBe(false);
-
-        // 2. Skeleton 4 kartu pada modal Cari Individu saat request cari-nik pending & skeleton KkDetailModal saat Lihat KK pending
-        let resolveSearch;
-        let resolveKkDetail;
         const remotePerson = {
             id: 999,
             kartu_keluarga_id: 77,
@@ -1113,12 +1371,29 @@ describe('Kependudukan/Index.vue Unified Interface', () => {
             rw: '001',
         };
 
+        const props = createSampleProps();
+        props.penduduk.data.push(remotePerson);
+
+        const wrapper = mount(KependudukanIndex, { props });
+
+        // 1. Skeleton in-place pada DataTable KK saat in-page filter/search sedang memuat
+        setInPageLoading(true);
+        await nextTick();
+        expect(wrapper.find('[data-testid="data-table-skeleton"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="filter-search-input"]').exists()).toBe(true);
+
+        // 2. Pindah ke Tab Individu -> DataTable Individu juga menampilkan skeleton saat loading
+        await wrapper.get('[data-testid="contextual-tab-individu"]').trigger('click');
+        await nextTick();
+        expect(wrapper.find('[data-testid="data-table-skeleton"]').exists()).toBe(true);
+
+        setInPageLoading(false);
+        await nextTick();
+        expect(wrapper.find('[data-testid="data-table-skeleton"]').exists()).toBe(false);
+
+        // 3. Klik Lihat KK pada warga remote -> KkDetailModal langsung terbuka dengan skeleton sambil menunggu Axios
+        let resolveKkDetail;
         vi.spyOn(axios, 'get').mockImplementation((url) => {
-            if (url === '/panel/kependudukan/cari-nik') {
-                return new Promise((resolve) => {
-                    resolveSearch = resolve;
-                });
-            }
             if (url === '/panel/kependudukan/kartu-keluarga/77') {
                 return new Promise((resolve) => {
                     resolveKkDetail = resolve;
@@ -1127,20 +1402,6 @@ describe('Kependudukan/Index.vue Unified Interface', () => {
             return Promise.reject(new Error(`Unexpected URL: ${url}`));
         });
 
-        await wrapper.get('[data-testid="btn-open-search-individu"]').trigger('click');
-        await wrapper.get('[data-testid="search-individu-filter-dusun"]').setValue('Dusun III');
-        await nextTick();
-
-        expect(wrapper.find('[data-testid="search-individu-skeleton"]').exists()).toBe(true);
-
-        resolveSearch({
-            data: { data: [remotePerson], meta: { total: 1, limit: 50 } },
-        });
-        await flushPromises();
-        expect(wrapper.find('[data-testid="search-individu-skeleton"]').exists()).toBe(false);
-        expect(wrapper.find('[data-testid="search-individu-item-999"]').exists()).toBe(true);
-
-        // Klik Lihat KK -> KkDetailModal langsung terbuka dengan skeleton sambil menunggu Axios
         await wrapper.get('[data-testid="btn-lihat-kk-individu-999"]').trigger('click');
         await nextTick();
         expect(wrapper.find('[data-testid="kk-detail-skeleton"]').exists()).toBe(true);
@@ -1161,5 +1422,298 @@ describe('Kependudukan/Index.vue Unified Interface', () => {
         await flushPromises();
         expect(wrapper.find('[data-testid="kk-detail-skeleton"]').exists()).toBe(false);
         expect(wrapper.find('[data-testid="modal-detail-kk"]').exists()).toBe(true);
+    });
+
+    it('memvalidasi maksimal 1 Kepala Keluarga aktif & 1 Istri aktif pada KkFormModal, PendudukFormModal, dan MutasiPendudukModal serta membedakan badge non-aktif di KkDetailModal', async () => {
+        const page = usePage();
+        page.props.auth.user = {
+            id: 4,
+            name: 'Operator Pelayanan & Sosial',
+            role: 'operator_pelayanan',
+        };
+
+        const props = createSampleProps();
+        // Skenario KK #10: Hasanuddin (mantan Kepala Keluarga, pindah_keluar), Siti Aminah (Kepala Keluarga aktif baru), Nurul (Istri aktif), Budi (Anak aktif)
+        props.kartu_keluarga.data[0].perlu_update_kepala_keluarga = false;
+        props.kartu_keluarga.data[0].kepala_keluarga = {
+            id: 102,
+            nik: '7203085508880002',
+            nama_lengkap: 'Siti Aminah',
+            status_kependudukan: 'aktif',
+        };
+        props.kartu_keluarga.data[0].anggota = [
+            {
+                id: 102,
+                kartu_keluarga_id: 10,
+                nik: '7203085508880002',
+                nama_lengkap: 'Siti Aminah',
+                tempat_lahir: 'Palu',
+                tanggal_lahir: '1988-08-15',
+                jenis_kelamin: 'P',
+                agama: 'Islam',
+                status_perkawinan: 'kawin',
+                hubungan_keluarga: 'kepala_keluarga',
+                status_kependudukan: 'aktif',
+                has_terbit_surat_kematian: false,
+            },
+            {
+                id: 103,
+                kartu_keluarga_id: 10,
+                nik: '7203085508900003',
+                nama_lengkap: 'Nurul Huda',
+                tempat_lahir: 'Palu',
+                tanggal_lahir: '1990-08-15',
+                jenis_kelamin: 'P',
+                agama: 'Islam',
+                status_perkawinan: 'kawin',
+                hubungan_keluarga: 'istri',
+                status_kependudukan: 'aktif',
+                has_terbit_surat_kematian: false,
+            },
+            {
+                id: 104,
+                kartu_keluarga_id: 10,
+                nik: '7203081001050004',
+                nama_lengkap: 'Budi Anak',
+                tempat_lahir: 'Palu',
+                tanggal_lahir: '2005-01-10',
+                jenis_kelamin: 'L',
+                agama: 'Islam',
+                status_perkawinan: 'belum_kawin',
+                hubungan_keluarga: 'anak',
+                status_kependudukan: 'aktif',
+                has_terbit_surat_kematian: false,
+            },
+            {
+                id: 101,
+                kartu_keluarga_id: 10,
+                nik: '7203081205850001',
+                nama_lengkap: 'Hasanuddin',
+                tempat_lahir: 'Donggala',
+                tanggal_lahir: '1985-05-12',
+                jenis_kelamin: 'L',
+                agama: 'Islam',
+                status_perkawinan: 'kawin',
+                hubungan_keluarga: 'kepala_keluarga',
+                status_kependudukan: 'pindah_keluar',
+                has_terbit_surat_kematian: false,
+            },
+        ];
+
+        const wrapper = mount(KependudukanIndex, { props });
+
+        // 1. Uji KkFormModal: pilih 2 Kepala Keluarga atau 2 Istri -> tampil error inline & tombol submit disabled
+        await wrapper.get('[data-testid="btn-open-create-kk"]').trigger('click');
+        await wrapper.get('[data-testid="btn-add-kk-member-row"]').trigger('click');
+        await wrapper
+            .get('[data-testid="select-kk-member-hubungan-1"]')
+            .setValue('kepala_keluarga');
+        await nextTick();
+
+        expect(
+            wrapper.find('[data-testid="error-kk-member-hubungan-1"]').text(),
+        ).toContain('lebih dari 1 Kepala Keluarga aktif');
+        expect(
+            wrapper.get('[data-testid="submit-kk-btn"]').attributes('disabled'),
+        ).toBeDefined();
+
+        // Ubah baris 1 jadi istri, tambah baris 2 dan set istri juga -> tampil error duplikat Istri
+        await wrapper
+            .get('[data-testid="select-kk-member-hubungan-1"]')
+            .setValue('istri');
+        await wrapper.get('[data-testid="btn-add-kk-member-row"]').trigger('click');
+        await wrapper
+            .get('[data-testid="select-kk-member-hubungan-2"]')
+            .setValue('istri');
+        await nextTick();
+
+        expect(
+            wrapper.find('[data-testid="error-kk-member-hubungan-2"]').text(),
+        ).toContain('lebih dari 1 Istri aktif');
+        expect(
+            wrapper.get('[data-testid="submit-kk-btn"]').attributes('disabled'),
+        ).toBeDefined();
+
+        // Tutup modal KK
+        await wrapper.get('[data-testid="form-kk"]').element
+            .closest('[role="dialog"]')
+            ?.querySelector('button[aria-label="Tutup modal"]')
+            ?.click();
+        await nextTick();
+
+        // 2. Buka Detail KK -> cek pembeda badge Kepala Keluarga Aktif vs Non-Aktif
+        await wrapper.get('[data-testid="btn-detail-kk-10"]').trigger('click');
+        await nextTick();
+
+        expect(
+            wrapper.get('[data-testid="member-hubungan-badge-102"]').text(),
+        ).toBe('Kepala Keluarga');
+        expect(
+            wrapper.get('[data-testid="member-hubungan-badge-101"]').text(),
+        ).toBe('Kepala Keluarga (Non-Aktif)');
+
+        // 3. Klik Ubah pada Budi Anak -> ubah ke kepala_keluarga & istri -> error inline & submit disabled
+        await wrapper.get('[data-testid="member-action-edit-104"]').trigger('click');
+        await nextTick();
+
+        await wrapper
+            .get('[data-testid="select-hubungan"]')
+            .setValue('kepala_keluarga');
+        await nextTick();
+        expect(
+            wrapper.find('[data-testid="error-hubungan-keluarga"]').text(),
+        ).toContain('Siti Aminah');
+        expect(
+            wrapper.get('[data-testid="submit-penduduk-btn"]').attributes('disabled'),
+        ).toBeDefined();
+
+        await wrapper.get('[data-testid="select-hubungan"]').setValue('istri');
+        await nextTick();
+        expect(
+            wrapper.find('[data-testid="error-hubungan-keluarga"]').text(),
+        ).toContain('Nurul Huda');
+        expect(
+            wrapper.get('[data-testid="submit-penduduk-btn"]').attributes('disabled'),
+        ).toBeDefined();
+
+        // Kembalikan ke anak -> error hilang & submit aktif
+        await wrapper.get('[data-testid="select-hubungan"]').setValue('anak');
+        await nextTick();
+        expect(wrapper.find('[data-testid="error-hubungan-keluarga"]').exists()).toBe(false);
+        expect(
+            wrapper.get('[data-testid="submit-penduduk-btn"]').attributes('disabled'),
+        ).toBeUndefined();
+
+        // 4. Klik Mutasi pada Hasanuddin (mantan kepala_keluarga, pindah_keluar) -> default status baru 'aktif' -> diblokir oleh callout konflik Kepala Keluarga aktif!
+        await wrapper.get('[data-testid="member-action-mutasi-101"]').trigger('click');
+        await nextTick();
+
+        expect(
+            wrapper.find('[data-testid="mutasi-blocked-duplicate-role"]').exists(),
+        ).toBe(true);
+        expect(
+            wrapper.find('[data-testid="mutasi-blocked-duplicate-role"]').text(),
+        ).toContain('Siti Aminah');
+        expect(
+            wrapper.get('[data-testid="submit-mutasi-btn"]').attributes('disabled'),
+        ).toBeDefined();
+    });
+
+    it('menyediakan dropdown standar untuk Agama, Pendidikan, Kelas Sekolah, BPJS, KIP/PIP serta SelectWithOther (Lainnya) untuk Pekerjaan & Suku pada PendudukFormModal dan KkFormModal', async () => {
+        const page = usePage();
+        page.props.auth.user = {
+            id: 4,
+            name: 'Operator Pelayanan & Sosial',
+            role: 'operator_pelayanan',
+        };
+
+        const props = createSampleProps();
+        // Set data kustom di luar daftar standar pada warga #101 untuk uji auto-mode Lainnya saat Edit
+        props.kartu_keluarga.data[0].anggota[0].pekerjaan = 'Guru Mengaji';
+        props.kartu_keluarga.data[0].anggota[0].suku = 'Masamba';
+        // Tambahkan anggota anak masih sekolah untuk memastikan mode Edit tetap menampilkan dropdown Pendidikan Terakhir
+        props.kartu_keluarga.data[0].anggota.push({
+            id: 109,
+            kartu_keluarga_id: 10,
+            nik: '7203081506140109',
+            nama_lengkap: 'Siswa Aktif',
+            tempat_lahir: 'Donggala',
+            tanggal_lahir: '2014-06-15',
+            jenis_kelamin: 'L',
+            agama: 'Islam',
+            suku: 'Kaili',
+            kewarganegaraan: 'WNI',
+            pendidikan: 'Belum Tamat SD/Sederajat',
+            kelas_sekolah: '5 SD',
+            peserta_kip_pip: 'PIP',
+            pekerjaan: 'Pelajar/Mahasiswa',
+            status_perkawinan: 'belum_kawin',
+            hubungan_keluarga: 'anak',
+            jenis_bpjs: 'Pemerintah',
+            status_kependudukan: 'aktif',
+        });
+
+        const wrapper = mount(KependudukanIndex, { props });
+
+        // 1. Buka Detail KK lalu klik Ubah pada warga #101 (punya pekerjaan & suku kustom)
+        await wrapper.get('[data-testid="row-action-detail-0"]').trigger('click');
+        await wrapper.get('[data-testid="member-action-edit-101"]').trigger('click');
+        await nextTick();
+
+        // Agama, Pendidikan, BPJS adalah dropdown standar yang lengkap
+        expect(wrapper.get('[data-testid="select-agama"]').text()).toContain('Konghucu');
+        expect(wrapper.get('[data-testid="select-agama"]').text()).toContain('Kepercayaan Terhadap Tuhan YME');
+        expect(wrapper.get('[data-testid="select-pendidikan"]').text()).toContain('Diploma IV/Strata I');
+        expect(wrapper.get('[data-testid="select-jenis-bpjs"]').text()).toContain('Ketenagakerjaan');
+
+        // Pekerjaan & Suku kustom otomatis membuka mode Lainnya dengan nilai tersimpan tetap utuh
+        expect(wrapper.get('[data-testid="select-pekerjaan"]').element.value).toBe('__lainnya__');
+        expect(wrapper.get('[data-testid="input-pekerjaan-lainnya"]').element.value).toBe('Guru Mengaji');
+        expect(wrapper.get('[data-testid="select-suku"]').element.value).toBe('__lainnya__');
+        expect(wrapper.get('[data-testid="input-suku-lainnya"]').element.value).toBe('Masamba');
+
+        // Pilih opsi baku -> input teks manual otomatis tersembunyi
+        await wrapper.get('[data-testid="select-pekerjaan"]').setValue('Petani/Pekebun');
+        await nextTick();
+        expect(wrapper.find('[data-testid="input-pekerjaan-lainnya"]').exists()).toBe(false);
+
+        // Pilih Lainnya -> input teks manual muncul kembali dan bisa diisi bebas
+        await wrapper.get('[data-testid="select-pekerjaan"]').setValue('__lainnya__');
+        await nextTick();
+        const customJobInput = wrapper.get('[data-testid="input-pekerjaan-lainnya"]');
+        expect(customJobInput.element.value).toBe('');
+        await customJobInput.setValue('Pengrajin Rotan');
+        expect(customJobInput.element.value).toBe('Pengrajin Rotan');
+
+        // 2. Uji Edit pada anak masih sekolah (#109): Pendidikan Terakhir tetap tampil dengan nilai tersimpan bersamaan dengan Kelas Sekolah
+        await wrapper
+            .get('[data-testid="form-penduduk"]')
+            .element.closest('[role="dialog"]')
+            ?.querySelector('[data-testid="base-modal-close"]')
+            ?.click();
+        await nextTick();
+
+        await wrapper.get('[data-testid="member-action-edit-109"]').trigger('click');
+        await nextTick();
+        expect(wrapper.find('[data-testid="select-pendidikan"]').exists()).toBe(true);
+        expect(wrapper.get('[data-testid="select-pendidikan"]').element.value).toBe('Belum Tamat SD/Sederajat');
+        expect(wrapper.get('[data-testid="select-kelas-sekolah"]').element.value).toBe('5 SD');
+
+        // 3. Uji Tambah Anggota (default Anak belum kawin): cek KIP Kuliah & grup Kelas Sekolah
+        await wrapper
+            .get('[data-testid="form-penduduk"]')
+            .element.closest('[role="dialog"]')
+            ?.querySelector('[data-testid="base-modal-close"]')
+            ?.click();
+        await nextTick();
+
+        await wrapper.get('[data-testid="modal-detail-kk-btn-add-member"]').trigger('click');
+        await nextTick();
+
+        expect(wrapper.get('[data-testid="select-peserta-kip-pip"]').text()).toContain('KIP Kuliah');
+        expect(wrapper.get('[data-testid="select-kelas-sekolah"]').text()).toContain('1 SMA/SMK');
+        expect(wrapper.get('[data-testid="select-kelas-sekolah"]').text()).toContain('Kuliah');
+
+        // 3. Uji keseragaman pada KkFormModal (Tambah KK Baru)
+        await wrapper.get('[data-testid="btn-open-create-kk"]').trigger('click');
+        await nextTick();
+
+        expect(wrapper.get('[data-testid="select-kk-member-agama-0"]').text()).toContain('Hindu');
+        expect(wrapper.get('[data-testid="select-kk-member-pendidikan-0"]').text()).toContain('SLTA/Sederajat');
+        expect(wrapper.get('[data-testid="select-kk-member-bpjs-0"]').text()).toContain('Ketenagakerjaan');
+        expect(wrapper.find('[data-testid="input-kk-member-pekerjaan-lainnya-0"]').exists()).toBe(false);
+
+        await wrapper.get('[data-testid="select-kk-member-pekerjaan-0"]').setValue('__lainnya__');
+        await nextTick();
+        expect(wrapper.find('[data-testid="input-kk-member-pekerjaan-lainnya-0"]').exists()).toBe(true);
+
+        await wrapper.get('[data-testid="select-kk-member-suku-0"]').setValue('__lainnya__');
+        await nextTick();
+        expect(wrapper.find('[data-testid="input-kk-member-suku-lainnya-0"]').exists()).toBe(true);
+
+        await wrapper.get('[data-testid="select-kk-member-hubungan-0"]').setValue('anak');
+        await nextTick();
+        expect(wrapper.get('[data-testid="select-kk-member-kip-0"]').text()).toContain('KIP Kuliah');
+        expect(wrapper.get('[data-testid="select-kk-member-kelas-0"]').text()).toContain('Kuliah');
     });
 });

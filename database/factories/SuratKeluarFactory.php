@@ -3,6 +3,7 @@
 namespace Database\Factories;
 
 use App\Enums\JenisSurat;
+use App\Enums\OpsiLogoKop;
 use App\Enums\StatusSuratKeluar;
 use App\Models\Penduduk;
 use App\Models\SuratKeluar;
@@ -42,6 +43,7 @@ class SuratKeluarFactory extends Factory
             ],
             'no_wa_pemohon' => '6281234567890',
             'opsi_penandatangan' => 'kepala_desa',
+            'opsi_logo_kop' => OpsiLogoKop::Kabupaten->value,
             'nama_penandatangan' => 'Ahmad Yani',
             'jabatan_penandatangan' => 'Kepala Desa Tamarenja',
             'nip_penandatangan' => null,

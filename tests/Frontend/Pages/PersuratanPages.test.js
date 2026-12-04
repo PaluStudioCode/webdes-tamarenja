@@ -142,6 +142,23 @@ describe('Sub-Fase 7.3: Antarmuka Grup Persuratan (/panel/persuratan/*), Cek Ban
         expect(wrapper.find('[data-testid="fields-template-keterangan_umum"]').exists()).toBe(true);
         expect(wrapper.find('[data-testid="input-umum-judul-keterangan"]').exists()).toBe(true);
         expect(wrapper.find('[data-testid="textarea-umum-isi-keterangan"]').exists()).toBe(true);
+
+        // 11. Pilihan Logo Kop Surat (Kabupaten default -> bisa diganti ke Garuda dan terkirim saat submit)
+        expect(wrapper.get('[data-testid="opsi-logo-kop-kabupaten"]').attributes('aria-checked')).toBe('true');
+        expect(wrapper.get('[data-testid="opsi-logo-kop-garuda"]').attributes('aria-checked')).toBe('false');
+        await wrapper.get('[data-testid="opsi-logo-kop-garuda"]').trigger('click');
+        expect(wrapper.get('[data-testid="opsi-logo-kop-garuda"]').attributes('aria-checked')).toBe('true');
+
+        const postSpy = vi.spyOn(router, 'post').mockImplementation(() => {});
+        await wrapper.get('[data-testid="input-keperluan-surat"]').setValue('Administrasi Umum');
+        await wrapper.get('[data-testid="form-buat-surat-loket"]').trigger('submit');
+        expect(postSpy).toHaveBeenCalledWith(
+            '/panel/persuratan/surat-keluar',
+            expect.objectContaining({
+                opsi_logo_kop: 'garuda',
+            }),
+            expect.any(Object),
+        );
     });
 
     it('Persuratan/SuratKeluar memicu unduhan PDF pasca-terbit tanpa membuka tab baru, menampilkan loading di tombol cetak, dan konfirmasi pembatalan via useConfirm()', async () => {
@@ -220,6 +237,26 @@ describe('Sub-Fase 7.3: Antarmuka Grup Persuratan (/panel/persuratan/*), Cek Ban
         await flushPromises();
         expect(btnCetakBaris.find('[data-testid="button-spinner"]').exists()).toBe(false);
         openSpy.mockRestore();
+
+        // 1b. Klik tombol Cetak di tabel -> membuka modal pilih logo kop surat (Kabupaten / Garuda) sebelum mengunduh PDF
+        expect(wrapper.find('[data-testid="modal-pilih-logo-kop"]').exists()).toBe(false);
+        axios.get.mockResolvedValueOnce({
+            data: new Blob(['%PDF-1.4'], { type: 'application/pdf' }),
+            headers: {
+                'content-type': 'application/pdf',
+                'content-disposition': 'attachment; filename="Surat_SKU_88.pdf"',
+            },
+        });
+        await btnCetakBaris.trigger('click');
+        const logoModal = wrapper.get('[data-testid="modal-pilih-logo-kop"]');
+        await logoModal.get('[data-testid="opsi-logo-kop-garuda"]').trigger('click');
+        await logoModal.get('[data-testid="btn-confirm-cetak-logo-kop"]').trigger('click');
+        await flushPromises();
+        expect(axios.get).toHaveBeenCalledWith(
+            '/panel/persuratan/surat-keluar/88/pdf?logo_kop=garuda',
+            expect.objectContaining({ responseType: 'blob' }),
+        );
+        expect(wrapper.find('[data-testid="modal-pilih-logo-kop"]').exists()).toBe(false);
 
         // 2. Tombol Buat Surat di Loket membuka BuatSuratLoketModal
         expect(wrapper.findComponent(BuatSuratLoketModal).props('show')).toBe(false);
@@ -367,17 +404,20 @@ describe('Sub-Fase 7.3: Antarmuka Grup Persuratan (/panel/persuratan/*), Cek Ban
             });
 
         await wrapper.find('[data-testid="btn-verifikasi-antrean-102"]').trigger('click');
+        await wrapper.get('[data-testid="opsi-logo-kop-garuda"]').trigger('click');
         const btnConfirmVerifikasi = wrapper.get('[data-testid="btn-confirm-verifikasi"]');
         await btnConfirmVerifikasi.trigger('click');
 
         expect(postSpy).toHaveBeenCalledWith(
             '/panel/persuratan/antrean/102/verifikasi',
-            expect.any(Object),
+            expect.objectContaining({
+                opsi_logo_kop: 'garuda',
+            }),
             expect.any(Object),
         );
         expect(openSpy).not.toHaveBeenCalled();
         expect(axios.get).toHaveBeenCalledWith(
-            '/panel/persuratan/surat-keluar/102/pdf',
+            '/panel/persuratan/surat-keluar/102/pdf?logo_kop=garuda',
             expect.objectContaining({ responseType: 'blob' }),
         );
         expect(btnConfirmVerifikasi.find('[data-testid="button-spinner"]').exists()).toBe(true);
@@ -469,6 +509,24 @@ describe('Sub-Fase 7.3: Antarmuka Grup Persuratan (/panel/persuratan/*), Cek Ban
         expect(wrapperKadesMasuk.find('[data-testid="btn-tambah-surat-masuk"]').exists()).toBe(false);
         expect(wrapperKadesMasuk.find('[data-testid="btn-edit-surat-masuk-301"]').exists()).toBe(false);
         expect(wrapperKadesMasuk.find('[data-testid="btn-delete-surat-masuk-301"]').exists()).toBe(false);
+
+        // Klik Cetak Agenda F4 pada Surat Masuk -> membuka modal pilih logo kop sebelum mengunduh PDF
+        axios.get.mockResolvedValueOnce({
+            data: new Blob(['%PDF-1.4'], { type: 'application/pdf' }),
+            headers: {
+                'content-type': 'application/pdf',
+                'content-disposition': 'attachment; filename="Buku_Agenda_Surat_Masuk_TA_2026.pdf"',
+            },
+        });
+        await wrapperKadesMasuk.get('[data-testid="btn-cetak-agenda-masuk"]').trigger('click');
+        const masukLogoModal = wrapperKadesMasuk.get('[data-testid="modal-pilih-logo-kop"]');
+        await masukLogoModal.get('[data-testid="opsi-logo-kop-garuda"]').trigger('click');
+        await masukLogoModal.get('[data-testid="btn-confirm-cetak-logo-kop"]').trigger('click');
+        await flushPromises();
+        expect(axios.get).toHaveBeenCalledWith(
+            '/panel/persuratan/surat-masuk/cetak-agenda?tahun=2026&logo_kop=garuda',
+            expect.objectContaining({ responseType: 'blob' }),
+        );
 
         const wrapperKadesAntrean = mount(PersuratanAntrean, {
             props: {

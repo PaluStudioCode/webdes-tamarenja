@@ -5,7 +5,6 @@ namespace App\Http\Requests\Sosial;
 use App\Enums\JenisBansos;
 use App\Enums\StatusKependudukan;
 use App\Models\Penduduk;
-use App\Models\PenerimaBansos;
 use App\Services\BansosService;
 use App\Services\TahunAnggaranService;
 use Illuminate\Foundation\Http\FormRequest;
@@ -98,30 +97,7 @@ class SavePenerimaBansosRequest extends FormRequest
 
                 /** @var list<int> $pendudukIds */
                 $pendudukIds = array_map('intval', (array) $this->input('penduduk_ids', []));
-
-                if (count($pendudukIds) !== count(array_unique($pendudukIds))) {
-                    $validator->errors()->add(
-                        'penduduk_id',
-                        'Terdapat NIK warga yang dipilih ganda dalam daftar input yang sama.'
-                    );
-
-                    return;
-                }
-
-                $tahunAnggaran = (int) $this->input('tahun_anggaran');
-                $tahapPenyaluran = trim((string) $this->input('tahap_penyaluran'));
-                $isPerKk = $enumJenis ? $enumJenis->isPerKk() : true;
                 $prioritasDesils = BansosService::prioritasDesilValues();
-
-                $currentId = null;
-                $routeBansos = $this->route('bansos');
-                if ($routeBansos instanceof PenerimaBansos) {
-                    $currentId = $routeBansos->id;
-                } elseif ($routeBansos) {
-                    $currentId = (int) $routeBansos;
-                }
-
-                $seenKkInBatch = [];
 
                 foreach ($pendudukIds as $pendudukId) {
                     /** @var Penduduk|null $penduduk */
@@ -156,70 +132,6 @@ class SavePenerimaBansosRequest extends FormRequest
                         );
 
                         return;
-                    }
-
-                    // Validasi NIK tidak boleh sudah menerima bantuan yang sama pada tahun & tahap ini
-                    $existingSameNikQuery = PenerimaBansos::query()
-                        ->where('penduduk_id', $penduduk->id)
-                        ->where('jenis_bantuan', $jenisBantuan)
-                        ->where('tahun_anggaran', $tahunAnggaran)
-                        ->where('tahap_penyaluran', $tahapPenyaluran);
-
-                    if ($currentId) {
-                        $existingSameNikQuery->where('id', '!=', $currentId);
-                    }
-
-                    if ($existingSameNikQuery->exists()) {
-                        $labelProgram = $enumJenis ? $enumJenis->label() : $jenisBantuan;
-                        $validator->errors()->add(
-                            'penduduk_id',
-                            "NIK {$penduduk->nik} ({$penduduk->nama_lengkap}) sudah terdaftar sebagai penerima {$labelProgram} pada {$tahapPenyaluran} TA {$tahunAnggaran}."
-                        );
-
-                        return;
-                    }
-
-                    // Cek larangan bantuan ganda dalam 1 KK khusus kategori Bantuan Sosial Per KK
-                    if ($isPerKk && $penduduk->kartu_keluarga_id) {
-                        if (isset($seenKkInBatch[$penduduk->kartu_keluarga_id])) {
-                            $namaSebelumnya = $seenKkInBatch[$penduduk->kartu_keluarga_id];
-                            $validator->errors()->add(
-                                'penduduk_id',
-                                "Bantuan ganda dalam 1 KK dilarang: {$penduduk->nama_lengkap} berada dalam 1 KK yang sama dengan {$namaSebelumnya} pada daftar input ini."
-                            );
-
-                            return;
-                        }
-                        $seenKkInBatch[$penduduk->kartu_keluarga_id] = $penduduk->nama_lengkap;
-
-                        $duplicateQuery = PenerimaBansos::query()
-                            ->whereHas('penduduk', function ($q) use ($penduduk) {
-                                $q->where('kartu_keluarga_id', $penduduk->kartu_keluarga_id)
-                                    ->where('id', '!=', $penduduk->id)
-                                    ->where('status_kependudukan', StatusKependudukan::Aktif->value);
-                            })
-                            ->where('jenis_bantuan', $jenisBantuan)
-                            ->where('tahun_anggaran', $tahunAnggaran);
-
-                        if ($currentId) {
-                            $duplicateQuery->where('id', '!=', $currentId);
-                        }
-
-                        $duplicate = $duplicateQuery->with('penduduk')->first();
-
-                        if ($duplicate) {
-                            $namaAnggota = $duplicate->penduduk?->nama_lengkap ?? 'Anggota keluarga lain';
-                            $labelProgram = $duplicate->jenis_bantuan instanceof JenisBansos
-                                ? $duplicate->jenis_bantuan->label()
-                                : (string) $duplicate->jenis_bantuan;
-
-                            $validator->errors()->add(
-                                'penduduk_id',
-                                "Bantuan ganda dalam 1 KK dilarang: Anggota keluarga lain atas nama {$namaAnggota} sudah terdaftar aktif menerima {$labelProgram} pada tahun anggaran {$tahunAnggaran}."
-                            );
-
-                            return;
-                        }
                     }
                 }
             },

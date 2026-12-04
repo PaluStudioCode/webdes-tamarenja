@@ -28,6 +28,7 @@ return new class extends Migration
             $table->json('data_khusus');
             $table->string('no_wa_pemohon', 20)->nullable();
             $table->string('opsi_penandatangan', 30)->nullable();
+            $table->string('opsi_logo_kop', 20)->default('kabupaten');
             $table->string('nama_penandatangan', 150)->nullable();
             $table->string('jabatan_penandatangan', 150)->nullable();
             $table->string('nip_penandatangan', 50)->nullable();

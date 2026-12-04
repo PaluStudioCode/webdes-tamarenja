@@ -410,16 +410,16 @@ class PenerimaBansosController extends Controller
             }
         }
 
-        $logoBase64 = $this->resolveLogoBase64($profilDesa);
+        $kopLogoData = PdfService::resolveSingleKopLogoData($profilDesa, $request->query('logo_kop'));
         $periodeTahun = app(TahunAnggaranService::class)->resolvePeriodeLengkap($tahun);
         $filename = sprintf('Daftar_Hadir_Penyaluran_Bansos_TA_%d.pdf', $tahun);
 
         $pdf = PdfService::createF4Pdf('pdf.bansos-daftar-hadir', [
+            ...$kopLogoData,
             'tahun' => $tahun,
             'periodeTahun' => $periodeTahun,
             'bansosList' => $bansosList,
             'profilDesa' => $profilDesa,
-            'logoBase64' => $logoBase64,
             'filterLabelKategori' => $filterLabelKategori,
             'filterLabelJenis' => $filterLabelJenis,
             'filterTahap' => $resolvedTahap,

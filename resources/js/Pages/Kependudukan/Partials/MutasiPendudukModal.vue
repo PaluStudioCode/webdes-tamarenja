@@ -15,7 +15,16 @@ const props = defineProps({
         type: Object,
         default: null,
     },
+    kkMembers: {
+        type: Array,
+        default: () => [],
+    },
 });
+
+const UNIQUE_ACTIVE_ROLES = {
+    kepala_keluarga: 'Kepala Keluarga',
+    istri: 'Istri',
+};
 
 const emit = defineEmits(['close']);
 
@@ -64,8 +73,45 @@ const isMutasiBlockedBySuratKematian = computed(
         mutasiForm.status_kependudukan !== 'meninggal_dunia',
 );
 
+const reactivationRoleConflict = computed(() => {
+    if (
+        !props.target ||
+        mutasiForm.status_kependudukan !== 'aktif' ||
+        props.target.status_kependudukan === 'aktif'
+    ) {
+        return null;
+    }
+
+    const role = props.target.hubungan_keluarga;
+    if (!UNIQUE_ACTIVE_ROLES[role]) {
+        return null;
+    }
+
+    const holder = (props.kkMembers || []).find(
+        (m) =>
+            m.hubungan_keluarga === role &&
+            m.status_kependudukan === 'aktif' &&
+            Number(m.id) !== Number(props.target.id),
+    );
+
+    if (!holder) {
+        return null;
+    }
+
+    return {
+        roleLabel: UNIQUE_ACTIVE_ROLES[role],
+        holder,
+    };
+});
+
+const isMutasiBlocked = computed(
+    () =>
+        isMutasiBlockedBySuratKematian.value ||
+        Boolean(reactivationRoleConflict.value),
+);
+
 async function submitMutasiForm() {
-    if (!props.target || isMutasiBlockedBySuratKematian.value) {
+    if (!props.target || isMutasiBlocked.value) {
         return;
     }
 
@@ -144,6 +190,26 @@ async function submitMutasiForm() {
                     Terbit di Buku Agenda Surat Keluar. Batalkan surat kematian
                     terlebih dahulu apabila perubahan status ini merupakan
                     kekeliruan input.
+                </p>
+            </BaseCallout>
+
+            <BaseCallout
+                v-else-if="reactivationRoleConflict"
+                variant="danger"
+                data-testid="mutasi-blocked-duplicate-role"
+                :title="`Konflik ${reactivationRoleConflict.roleLabel} Aktif dalam 1 KK`"
+            >
+                <p>
+                    Tidak dapat mengaktifkan kembali
+                    <strong>{{ target?.nama_lengkap }}</strong> sebagai
+                    <strong>{{ reactivationRoleConflict.roleLabel }}</strong>
+                    karena pada KK ini sudah terdapat
+                    {{ reactivationRoleConflict.roleLabel }} aktif atas nama
+                    <strong>{{
+                        reactivationRoleConflict.holder.nama_lengkap
+                    }}</strong>
+                    (NIK: {{ reactivationRoleConflict.holder.nik }}). Ubah
+                    hubungan keluarga salah satunya terlebih dahulu.
                 </p>
             </BaseCallout>
 
@@ -237,7 +303,7 @@ async function submitMutasiForm() {
                 type="submit"
                 form="form-mutasi"
                 variant="primary"
-                :disabled="isMutasiBlockedBySuratKematian"
+                :disabled="isMutasiBlocked"
                 :loading="mutasiForm.processing"
                 data-testid="submit-mutasi-btn"
             >

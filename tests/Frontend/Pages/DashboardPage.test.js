@@ -202,13 +202,17 @@ describe('Dashboard (/panel/dashboard)', () => {
         );
         expect(wrapper.find('[data-testid="pdf-shortcut-bansos"]').exists()).toBe(false);
 
-        // Klik pintasan APBDes -> tampilkan spinner loading di tombol, panggil axios blob, dan tidak membuka tab baru
+        // Klik pintasan APBDes -> membuka modal pilih logo kop -> pilih Garuda & klik Cetak PDF -> tampilkan spinner loading di tombol, panggil axios blob dengan logo_kop=garuda, tanpa tab baru
         await btnApbdes.trigger('click');
+        const logoModal = wrapper.get('[data-testid="modal-pilih-logo-kop"]');
+        await logoModal.get('[data-testid="opsi-logo-kop-garuda"]').trigger('click');
+        await logoModal.get('[data-testid="btn-confirm-cetak-logo-kop"]').trigger('click');
+
         expect(btnApbdes.attributes('disabled')).toBeDefined();
         expect(btnApbdes.find('[data-testid="button-spinner"]').exists()).toBe(true);
         expect(btnApbdes.text()).toContain('Menyiapkan PDF F4...');
         expect(axios.get).toHaveBeenCalledWith(
-            '/panel/apbdes/cetak-pdf?tahun=2026&jenis_dokumen=perubahan',
+            '/panel/apbdes/cetak-pdf?tahun=2026&jenis_dokumen=perubahan&logo_kop=garuda',
             expect.objectContaining({ responseType: 'blob' }),
         );
         expect(openSpy).not.toHaveBeenCalled();

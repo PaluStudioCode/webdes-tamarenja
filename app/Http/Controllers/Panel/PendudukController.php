@@ -6,6 +6,8 @@ use App\Enums\JenisSurat;
 use App\Enums\StatusKependudukan;
 use App\Enums\StatusKesejahteraan;
 use App\Enums\StatusSuratKeluar;
+use App\Exports\IndividuDaftarExport;
+use App\Exports\KartuKeluargaHierarkiExport;
 use App\Exports\PendudukExport;
 use App\Exports\PendudukTemplateExport;
 use App\Http\Controllers\Controller;
@@ -40,39 +42,43 @@ class PendudukController extends Controller
      */
     public function index(Request $request): Response
     {
-        $search = trim((string) $request->input('search', ''));
-        $dusun = trim((string) $request->input('dusun', ''));
-        $statusKependudukan = trim((string) $request->input('status_kependudukan', ''));
-        $statusKesejahteraan = trim((string) $request->input('status_kesejahteraan', ''));
-        $activeTab = in_array($request->input('tab'), ['penduduk', 'kk'], true)
-            ? (string) $request->input('tab')
-            : 'penduduk';
+        $normalizedFilters = $this->kependudukanService->normalizeIndividuFilters($request->all());
+        $normalizedKkFilters = $this->kependudukanService->normalizeKkFilters($request->all());
+        $rawTab = (string) $request->input('tab', 'kk');
+        $activeTab = in_array($rawTab, ['individu', 'penduduk'], true)
+            ? 'individu'
+            : 'kk';
 
-        // 1. Query Daftar Penduduk
+        // 1. Query Daftar Penduduk (Tab Individu)
         $pendudukQuery = Penduduk::query()
             ->with([
-                'kartuKeluarga.penduduk',
+                'kartuKeluarga.penduduk' => fn ($memberQ) => $memberQ
+                    ->with([
+                        'suratKeluar' => fn ($sq) => $sq
+                            ->where('jenis_surat', JenisSurat::Kematian)
+                            ->where('status', StatusSuratKeluar::Terbit),
+                    ])
+                    ->orderByRaw("
+                        CASE hubungan_keluarga
+                            WHEN 'kepala_keluarga' THEN 1
+                            WHEN 'istri' THEN 2
+                            WHEN 'anak' THEN 3
+                            WHEN 'cucu' THEN 4
+                            WHEN 'orang_tua' THEN 5
+                            WHEN 'kakek' THEN 6
+                            WHEN 'nenek' THEN 7
+                            WHEN 'famili_lain' THEN 8
+                            ELSE 9
+                        END ASC,
+                        CASE WHEN status_kependudukan = 'aktif' THEN 0 ELSE 1 END ASC
+                    ")
+                    ->orderBy('tanggal_lahir'),
                 'suratKeluar' => fn ($q) => $q
                     ->where('jenis_surat', JenisSurat::Kematian)
                     ->where('status', StatusSuratKeluar::Terbit),
-            ])
-            ->when($search !== '', function (Builder $q) use ($search) {
-                $q->where(function (Builder $sub) use ($search) {
-                    $sub->where('nik', 'like', "%{$search}%")
-                        ->orWhere('nama_lengkap', 'like', "%{$search}%")
-                        ->orWhereHas('kartuKeluarga', fn (Builder $kkQ) => $kkQ->where('nomor_kk', 'like', "%{$search}%"));
-                });
-            })
-            ->when($dusun !== '', function (Builder $q) use ($dusun) {
-                $q->whereHas('kartuKeluarga', fn (Builder $kkQ) => $kkQ->where('dusun', $dusun));
-            })
-            ->when($statusKependudukan !== '', function (Builder $q) use ($statusKependudukan) {
-                $q->where('status_kependudukan', $statusKependudukan);
-            })
-            ->when($statusKesejahteraan !== '', function (Builder $q) use ($statusKesejahteraan) {
-                $q->whereHas('kartuKeluarga', fn (Builder $kkQ) => $kkQ->where('status_kesejahteraan', $statusKesejahteraan));
-            })
-            ->orderBy('nama_lengkap');
+            ]);
+
+        $this->kependudukanService->applyIndividuFilters($pendudukQuery, $normalizedFilters, true);
 
         $pendudukPaginator = $pendudukQuery
             ->paginate(15, ['*'], 'penduduk_page')
@@ -97,24 +103,12 @@ class PendudukController extends Controller
                         WHEN 'nenek' THEN 7
                         WHEN 'famili_lain' THEN 8
                         ELSE 9
-                    END ASC
+                    END ASC,
+                    CASE WHEN status_kependudukan = 'aktif' THEN 0 ELSE 1 END ASC
                 ")->orderBy('tanggal_lahir'),
-            ])
-            ->when($search !== '', function (Builder $q) use ($search) {
-                $q->where(function (Builder $sub) use ($search) {
-                    $sub->where('nomor_kk', 'like', "%{$search}%")
-                        ->orWhere('alamat', 'like', "%{$search}%")
-                        ->orWhere('dusun', 'like', "%{$search}%")
-                        ->orWhereHas('penduduk', fn (Builder $memberQ) => $memberQ
-                            ->where('nama_lengkap', 'like', "%{$search}%")
-                            ->orWhere('nik', 'like', "%{$search}%"));
-                });
-            })
-            ->when($dusun !== '', fn (Builder $q) => $q->where('dusun', $dusun))
-            ->when($statusKesejahteraan !== '', function (Builder $q) use ($statusKesejahteraan) {
-                $q->where('status_kesejahteraan', $statusKesejahteraan);
-            })
-            ->orderBy('nomor_kk');
+            ]);
+
+        $this->kependudukanService->applyKkFilters($kkQuery, $normalizedKkFilters, true);
 
         $kkPaginator = $kkQuery
             ->paginate(15, ['*'], 'kk_page')
@@ -160,10 +154,12 @@ class PendudukController extends Controller
         return Inertia::render('Kependudukan/Index', [
             'tab' => $activeTab,
             'filters' => [
-                'search' => $search,
-                'dusun' => $dusun,
-                'status_kependudukan' => $statusKependudukan,
-                'status_kesejahteraan' => $statusKesejahteraan,
+                ...$normalizedFilters,
+                'status_kepemilikan_rumah' => $normalizedKkFilters['status_kepemilikan_rumah'],
+                'kondisi_rumah' => $normalizedKkFilters['kondisi_rumah'],
+                'kamar_mandi' => $normalizedKkFilters['kamar_mandi'],
+                'kepemilikan_usaha' => $normalizedKkFilters['kepemilikan_usaha'],
+                'sort_kk' => $normalizedKkFilters['sort_kk'],
                 'tab' => $activeTab,
             ],
             'penduduk' => $pendudukPaginator,
@@ -190,7 +186,8 @@ class PendudukController extends Controller
                     WHEN 'nenek' THEN 7
                     WHEN 'famili_lain' THEN 8
                     ELSE 9
-                END ASC
+                END ASC,
+                CASE WHEN status_kependudukan = 'aktif' THEN 0 ELSE 1 END ASC
             ")->orderBy('tanggal_lahir'),
             'penerimaBansos' => fn ($q) => $q->orderByDesc('tahun_anggaran')->orderByDesc('id'),
             'suratKeluar' => fn ($q) => $q
@@ -257,7 +254,8 @@ class PendudukController extends Controller
                             WHEN 'nenek' THEN 7
                             WHEN 'famili_lain' THEN 8
                             ELSE 9
-                        END ASC
+                        END ASC,
+                        CASE WHEN status_kependudukan = 'aktif' THEN 0 ELSE 1 END ASC
                     ")
                     ->orderBy('tanggal_lahir'),
             ])
@@ -478,20 +476,45 @@ class PendudukController extends Controller
     }
 
     /**
-     * Export data penduduk ke Excel sesuai filter Dusun, Status Kependudukan, & Kesejahteraan DTSEN.
+     * Export data kependudukan ke Excel sesuai mode format:
+     * - `kk_hierarki`: 1 Sheet laporan hierarki per KK + daftar anggota (siap cetak)
+     * - `individu`: 1 Sheet daftar penduduk individu ramping (siap cetak + AutoFilter)
+     * - `raw` / default: 1 Sheet 34 kolom baku siap import ulang (round-trip)
      */
     public function exportExcel(Request $request): BinaryFileResponse
     {
-        $filters = [
-            'search' => $request->input('search', ''),
-            'dusun' => $request->input('dusun', ''),
-            'status_kependudukan' => $request->input('status_kependudukan', ''),
-            'status_kesejahteraan' => $request->input('status_kesejahteraan', ''),
-        ];
+        $format = strtolower(trim((string) $request->input('format', 'raw')));
+        $individuFilters = $this->kependudukanService->normalizeIndividuFilters($request->all());
+        $kkFilters = $this->kependudukanService->normalizeKkFilters($request->all());
+
+        if ($format === 'kk_hierarki') {
+            return Excel::download(
+                new KartuKeluargaHierarkiExport($kkFilters),
+                'Laporan_KK_dan_Anggota_Tamarenja.xlsx'
+            );
+        }
+
+        if ($format === 'individu') {
+            return Excel::download(
+                new IndividuDaftarExport($individuFilters),
+                'Daftar_Penduduk_Individu_Tamarenja.xlsx'
+            );
+        }
+
+        $rawFilename = $request->filled('format')
+            ? 'Data_Penduduk_Siap_Import_Tamarenja.xlsx'
+            : 'Data_Penduduk_Tamarenja.xlsx';
 
         return Excel::download(
-            new PendudukExport($filters),
-            'Data_Penduduk_Tamarenja.xlsx'
+            new PendudukExport([
+                ...$individuFilters,
+                'status_kepemilikan_rumah' => $kkFilters['status_kepemilikan_rumah'],
+                'kondisi_rumah' => $kkFilters['kondisi_rumah'],
+                'kamar_mandi' => $kkFilters['kamar_mandi'],
+                'kepemilikan_usaha' => $kkFilters['kepemilikan_usaha'],
+                'sort_kk' => $kkFilters['sort_kk'],
+            ]),
+            $rawFilename
         );
     }
 
@@ -645,7 +668,7 @@ class PendudukController extends Controller
     protected function transformKartuKeluargaRow(KartuKeluarga $kk): array
     {
         $members = $kk->relationLoaded('penduduk') ? $kk->penduduk : $kk->penduduk()->get();
-        $kepala = $members->firstWhere('hubungan_keluarga', 'kepala_keluarga');
+        $kepala = $this->kependudukanService->resolvePrimaryKepalaKeluarga($members);
         $warning = $this->kependudukanService->getKepalaKeluargaWarning($kk);
         $kkKesejahteraan = $kk->status_kesejahteraan instanceof StatusKesejahteraan
             ? $kk->status_kesejahteraan->value

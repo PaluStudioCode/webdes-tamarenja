@@ -4,6 +4,7 @@ namespace App\Http\Requests\Kependudukan;
 
 use App\Enums\StatusKesejahteraan;
 use App\Models\KartuKeluarga;
+use App\Support\KartuKeluargaOptions;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -33,6 +34,26 @@ class UpdateKartuKeluargaRequest extends FormRequest
             $this->merge([
                 'status_kesejahteraan' => $existingVal !== '' ? $existingVal : StatusKesejahteraan::NonPrioritas->value,
             ]);
+        }
+
+        $housingMerge = [];
+        if ($this->has('status_kepemilikan_rumah')) {
+            $housingMerge['status_kepemilikan_rumah'] = KartuKeluargaOptions::normalizeStatusKepemilikanRumah(
+                $this->input('status_kepemilikan_rumah')
+            );
+        }
+        if ($this->has('kondisi_rumah')) {
+            $housingMerge['kondisi_rumah'] = KartuKeluargaOptions::normalizeKondisiRumah(
+                $this->input('kondisi_rumah')
+            );
+        }
+        if ($this->has('kamar_mandi')) {
+            $housingMerge['kamar_mandi'] = KartuKeluargaOptions::normalizeKamarMandi(
+                $this->input('kamar_mandi')
+            );
+        }
+        if ($housingMerge !== []) {
+            $this->merge($housingMerge);
         }
     }
 

@@ -16,10 +16,12 @@ import StatusBadge from '@/Components/StatusBadge.vue';
 import BaseButton from '@/Components/BaseButton.vue';
 import BaseModal from '@/Components/BaseModal.vue';
 import BuatSuratLoketModal from '@/Components/BuatSuratLoketModal.vue';
+import PilihLogoKopModal from '@/Components/PilihLogoKopModal.vue';
 import { useConfirm } from '@/Composables/useConfirm';
 import { useFileDownload } from '@/Composables/useFileDownload';
 import { usePageLoading } from '@/Composables/usePageLoading';
 import { usePermissions } from '@/Composables/usePermissions';
+import { appendLogoKopQuery } from '@/Utils/kopSurat';
 
 const props = defineProps({
     tahun_surat: {
@@ -176,17 +178,22 @@ watch(
 // Pemicu otomatis unduhan PDF pasca-terbit dari loket tanpa membuka tab baru
 const lastAutoDownloadedUrl = ref('');
 
+// Modal Pilih Logo Kop Surat Sebelum Cetak (berlaku untuk Cetak Surat baris & Cetak Agenda F4)
+const showPilihLogoModal = ref(false);
+const pendingPrintRequest = ref(null);
+
 function handleCetakAgenda() {
-    downloadFile(
-        `/panel/persuratan/surat-keluar/cetak-agenda?tahun=${props.tahun_surat}`,
-        {
-            key: 'cetak-agenda',
-            fallbackFilename: `Buku_Agenda_Surat_Keluar_TA_${props.tahun_surat}.pdf`,
-        },
-    );
+    pendingPrintRequest.value = {
+        url: `/panel/persuratan/surat-keluar/cetak-agenda?tahun=${props.tahun_surat}`,
+        key: 'cetak-agenda',
+        fallbackFilename: `Buku_Agenda_Surat_Keluar_TA_${props.tahun_surat}.pdf`,
+        subtitle: `Buku Agenda Surat Keluar TA ${props.tahun_surat}`,
+        defaultLogo: 'kabupaten',
+    };
+    showPilihLogoModal.value = true;
 }
 
-function handleCetakSurat(row) {
+function openPilihLogoModal(row) {
     if (!row?.id) {
         return;
     }
@@ -195,9 +202,26 @@ function handleCetakSurat(row) {
         /[^A-Za-z0-9_-]/g,
         '_',
     );
-    downloadFile(`/panel/persuratan/surat-keluar/${row.id}/pdf`, {
+    pendingPrintRequest.value = {
+        url: `/panel/persuratan/surat-keluar/${row.id}/pdf`,
         key: `cetak-${row.id}`,
         fallbackFilename: `Surat_${safeNomor}.pdf`,
+        subtitle: `${row.nomor_surat} • ${row.nama_pemohon}`,
+        defaultLogo: row.opsi_logo_kop === 'garuda' ? 'garuda' : 'kabupaten',
+    };
+    showPilihLogoModal.value = true;
+}
+
+function confirmCetakWithLogo(logoKop) {
+    const req = pendingPrintRequest.value;
+    if (!req?.url) {
+        return;
+    }
+
+    showPilihLogoModal.value = false;
+    downloadFile(appendLogoKopQuery(req.url, logoKop), {
+        key: req.key,
+        fallbackFilename: req.fallbackFilename,
     });
 }
 
@@ -433,7 +457,7 @@ async function submitBatalkan() {
                             :data-testid="`btn-cetak-ulang-${row.id}`"
                             :data-download-url="`/panel/persuratan/surat-keluar/${row.id}/pdf`"
                             class="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 shadow-xs transition-colors hover:bg-slate-50 hover:text-slate-900 disabled:cursor-wait disabled:opacity-60"
-                            @click="handleCetakSurat(row)"
+                            @click="openPilihLogoModal(row)"
                         >
                             <Loader2
                                 v-if="isDownloading(`cetak-${row.id}`)"
@@ -465,6 +489,15 @@ async function submitBatalkan() {
                 </template>
             </DataTable>
         </div>
+
+        <!-- Modal Pilih Logo Kop Surat Sebelum Cetak -->
+        <PilihLogoKopModal
+            :show="showPilihLogoModal"
+            :subtitle="pendingPrintRequest?.subtitle || ''"
+            :default-logo="pendingPrintRequest?.defaultLogo || 'kabupaten'"
+            @close="showPilihLogoModal = false"
+            @confirm="confirmCetakWithLogo"
+        />
 
         <!-- Modal Pembatalan Surat Terbit -->
         <BaseModal

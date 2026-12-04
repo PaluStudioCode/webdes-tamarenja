@@ -7,6 +7,8 @@ use App\Models\KartuKeluarga;
 use App\Models\Penduduk;
 use App\Models\ProfilDesa;
 use App\Models\User;
+use App\Support\KartuKeluargaOptions;
+use App\Support\PendudukOptions;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
@@ -70,10 +72,10 @@ class PendudukTamarenjaSeeder extends Seeder
                 'rw' => $kk['rw'] ?? '001',
                 'alamat' => $kk['alamat'] ?? null,
                 'status_kesejahteraan' => $kk['status_kesejahteraan'],
-                'status_kepemilikan_rumah' => $kk['status_kepemilikan_rumah'],
-                'kondisi_rumah' => $kk['kondisi_rumah'],
+                'status_kepemilikan_rumah' => KartuKeluargaOptions::normalizeStatusKepemilikanRumah($kk['status_kepemilikan_rumah']),
+                'kondisi_rumah' => KartuKeluargaOptions::normalizeKondisiRumah($kk['kondisi_rumah']),
                 'jenis_listrik' => $kk['jenis_listrik'],
-                'kamar_mandi' => $kk['kamar_mandi'],
+                'kamar_mandi' => KartuKeluargaOptions::normalizeKamarMandi($kk['kamar_mandi']),
                 'penghasilan_bulanan' => $kk['penghasilan_bulanan'],
                 'kepemilikan_usaha' => $kk['kepemilikan_usaha'],
                 'kepemilikan_hewan_ternak' => $kk['kepemilikan_hewan_ternak'],
@@ -131,6 +133,13 @@ class PendudukTamarenjaSeeder extends Seeder
                 }
 
                 $isAktif = $p['status_kependudukan'] === StatusKependudukan::Aktif->value;
+                $rawKelas = $p['kelas_sekolah'] !== null ? trim((string) $p['kelas_sekolah']) : '';
+                $rawKip = $p['peserta_kip_pip'] !== null ? trim((string) $p['peserta_kip_pip']) : '';
+                if ($rawKelas === '' && in_array(strtolower($rawKip), ['tk', '1 sd'], true)) {
+                    $rawKelas = $rawKip;
+                    $rawKip = '';
+                }
+                $normalizedKelas = PendudukOptions::normalizeKelasSekolah($rawKelas);
 
                 $pendudukPayloads[] = [
                     'kartu_keluarga_id' => $kkId,
@@ -139,16 +148,20 @@ class PendudukTamarenjaSeeder extends Seeder
                     'tempat_lahir' => $p['tempat_lahir'],
                     'tanggal_lahir' => $p['tanggal_lahir'],
                     'jenis_kelamin' => $p['jenis_kelamin'],
-                    'agama' => $p['agama'],
-                    'suku' => $p['suku'],
+                    'agama' => PendudukOptions::normalizeAgama($p['agama']) ?? 'Islam',
+                    'suku' => PendudukOptions::normalizeSuku($p['suku']),
                     'kewarganegaraan' => $p['kewarganegaraan'] ?? 'WNI',
-                    'pendidikan' => $p['pendidikan'],
-                    'peserta_kip_pip' => $p['peserta_kip_pip'],
-                    'kelas_sekolah' => $p['kelas_sekolah'],
-                    'pekerjaan' => $p['pekerjaan'],
+                    'pendidikan' => PendudukOptions::normalizePendidikan(
+                        $p['pendidikan'],
+                        $normalizedKelas,
+                        $p['tanggal_lahir'] ?? null
+                    ),
+                    'peserta_kip_pip' => PendudukOptions::normalizePesertaKipPip($rawKip),
+                    'kelas_sekolah' => $normalizedKelas,
+                    'pekerjaan' => PendudukOptions::normalizePekerjaan($p['pekerjaan']),
                     'status_perkawinan' => $p['status_perkawinan'],
                     'hubungan_keluarga' => $p['hubungan_keluarga'],
-                    'jenis_bpjs' => $p['jenis_bpjs'],
+                    'jenis_bpjs' => PendudukOptions::normalizeJenisBpjs($p['jenis_bpjs']),
                     'status_kependudukan' => $p['status_kependudukan'],
                     'tanggal_mutasi' => $isAktif ? null : $today,
                     'catatan_mutasi' => $isAktif

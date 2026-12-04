@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Enums\OpsiLogoKop;
 use App\Models\ProfilDesa;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Barryvdh\DomPDF\PDF as DomPdfWrapper;
@@ -76,6 +77,30 @@ class PdfService
     }
 
     /**
+     * Resolusi paket data kop surat 1 logo (kiri) sesuai pilihan pengguna (`kabupaten` atau `garuda`).
+     *
+     * @return array{opsiLogoKop: string, logoKabupatenBase64: ?string, logoBase64: ?string}
+     */
+    public static function resolveSingleKopLogoData(
+        ?ProfilDesa $profilDesa = null,
+        string|OpsiLogoKop|null $opsiLogoKop = null
+    ): array {
+        $resolved = $opsiLogoKop instanceof OpsiLogoKop
+            ? $opsiLogoKop
+            : (OpsiLogoKop::tryFrom((string) $opsiLogoKop) ?? OpsiLogoKop::default());
+
+        return [
+            'opsiLogoKop' => $resolved->value,
+            'logoKabupatenBase64' => $resolved === OpsiLogoKop::Kabupaten
+                ? self::resolveLogoKabupatenBase64($profilDesa)
+                : null,
+            'logoBase64' => $resolved === OpsiLogoKop::Garuda
+                ? self::resolveLogoBase64($profilDesa)
+                : null,
+        ];
+    }
+
+    /**
      * @param  list<string>  $candidatePaths
      * @param  list<string>  $fallbackFiles
      */
@@ -112,11 +137,11 @@ class PdfService
         $profilDesa = $data['profilDesa'] ?? null;
         $profilModel = $profilDesa instanceof ProfilDesa ? $profilDesa : null;
 
-        if (empty($data['logoBase64'])) {
+        if (! array_key_exists('logoBase64', $data)) {
             $data['logoBase64'] = self::resolveLogoBase64($profilModel);
         }
 
-        if (empty($data['logoKabupatenBase64'])) {
+        if (! array_key_exists('logoKabupatenBase64', $data)) {
             $data['logoKabupatenBase64'] = self::resolveLogoKabupatenBase64($profilModel);
         }
 

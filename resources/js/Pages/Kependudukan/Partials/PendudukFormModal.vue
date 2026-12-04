@@ -1,12 +1,23 @@
 <script setup>
-import { watch } from 'vue';
+import { computed, watch } from 'vue';
 import { useForm } from '@inertiajs/vue3';
 import BaseModal from '@/Components/BaseModal.vue';
 import BaseButton from '@/Components/BaseButton.vue';
+import SelectWithOther from './SelectWithOther.vue';
 import {
+    AGAMA_OPTIONS,
+    BPJS_FORM_OPTIONS,
     HUBUNGAN_OPTIONS,
+    KELAS_SEKOLAH_GROUPS,
+    KELAS_SEKOLAH_OPTIONS,
+    KIP_PIP_FORM_OPTIONS,
+    PEKERJAAN_OPTIONS,
+    PENDIDIKAN_OPTIONS,
+    SUKU_OPTIONS,
     handleHubunganKeluargaChange,
+    handleKelasSekolahChange,
     hasActiveKelasSekolah,
+    hasOptionValue,
     isAnakBelumKawin,
     normalizeMemberEducationFields,
 } from './kependudukanConstants';
@@ -24,7 +35,16 @@ const props = defineProps({
         type: Object,
         default: null,
     },
+    kkMembers: {
+        type: Array,
+        default: () => [],
+    },
 });
+
+const UNIQUE_ACTIVE_ROLES = {
+    kepala_keluarga: 'Kepala Keluarga',
+    istri: 'Istri',
+};
 
 const emit = defineEmits(['close']);
 
@@ -88,6 +108,34 @@ function initializeForm() {
     }
 }
 
+const duplicateRoleConflict = computed(() => {
+    const role = pendudukForm.hubungan_keluarga;
+    const status = pendudukForm.status_kependudukan || 'aktif';
+    if (status !== 'aktif' || !UNIQUE_ACTIVE_ROLES[role]) {
+        return '';
+    }
+
+    const members =
+        props.kkMembers.length > 0
+            ? props.kkMembers
+            : props.targetKk?.anggota || [];
+    const currentId = props.editingPenduduk?.id ?? null;
+
+    const holder = members.find(
+        (m) =>
+            m.hubungan_keluarga === role &&
+            m.status_kependudukan === 'aktif' &&
+            (currentId === null || Number(m.id) !== Number(currentId)),
+    );
+
+    if (!holder) {
+        return '';
+    }
+
+    const label = UNIQUE_ACTIVE_ROLES[role];
+    return `Dalam 1 Kartu Keluarga tidak boleh terdapat lebih dari 1 ${label} aktif. Saat ini ${label} aktif pada KK ini adalah ${holder.nama_lengkap} (NIK: ${holder.nik}).`;
+});
+
 watch(
     () => props.show,
     (isOpen) => {
@@ -99,6 +147,9 @@ watch(
 );
 
 function submitPendudukForm() {
+    if (duplicateRoleConflict.value) {
+        return;
+    }
     normalizeMemberEducationFields(pendudukForm);
     if (props.editingPenduduk) {
         pendudukForm.put(
@@ -255,17 +306,45 @@ function submitPendudukForm() {
 
             <div class="space-y-1.5">
                 <label
-                    for="input-agama"
+                    for="select-agama"
                     class="block text-sm font-medium text-slate-700"
                 >
                     Agama <span class="text-red-600">*</span>
                 </label>
-                <input
-                    id="input-agama"
+                <select
+                    id="select-agama"
                     v-model="pendudukForm.agama"
-                    type="text"
-                    class="h-10 w-full rounded-md border border-slate-300 px-3 text-sm text-slate-900 focus:border-blue-700 focus:ring-blue-700"
-                />
+                    data-testid="select-agama"
+                    :class="[
+                        'h-10 w-full rounded-md border bg-white px-3 text-sm text-slate-900 focus:border-blue-700 focus:ring-blue-700',
+                        pendudukForm.errors.agama
+                            ? 'border-red-500'
+                            : 'border-slate-300',
+                    ]"
+                >
+                    <option
+                        v-if="
+                            pendudukForm.agama &&
+                            !hasOptionValue(AGAMA_OPTIONS, pendudukForm.agama)
+                        "
+                        :value="pendudukForm.agama"
+                    >
+                        {{ pendudukForm.agama }}
+                    </option>
+                    <option
+                        v-for="opt in AGAMA_OPTIONS"
+                        :key="opt"
+                        :value="opt"
+                    >
+                        {{ opt }}
+                    </option>
+                </select>
+                <p
+                    v-if="pendudukForm.errors.agama"
+                    class="text-xs font-medium text-red-600"
+                >
+                    {{ pendudukForm.errors.agama }}
+                </p>
             </div>
 
             <div class="space-y-1.5">
@@ -301,7 +380,13 @@ function submitPendudukForm() {
                     id="select-hubungan"
                     v-model="pendudukForm.hubungan_keluarga"
                     data-testid="select-hubungan"
-                    class="h-10 w-full rounded-md border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-blue-700 focus:ring-blue-700"
+                    :class="[
+                        'h-10 w-full rounded-md border bg-white px-3 text-sm text-slate-900 focus:border-blue-700 focus:ring-blue-700',
+                        pendudukForm.errors.hubungan_keluarga ||
+                        duplicateRoleConflict
+                            ? 'border-red-500'
+                            : 'border-slate-300',
+                    ]"
                     @change="handleHubunganKeluargaChange(pendudukForm)"
                 >
                     <option
@@ -312,59 +397,118 @@ function submitPendudukForm() {
                         {{ opt.label }}
                     </option>
                 </select>
+                <p
+                    v-if="
+                        pendudukForm.errors.hubungan_keluarga ||
+                        duplicateRoleConflict
+                    "
+                    data-testid="error-hubungan-keluarga"
+                    class="text-xs font-medium text-red-600"
+                >
+                    {{
+                        pendudukForm.errors.hubungan_keluarga ||
+                        duplicateRoleConflict
+                    }}
+                </p>
             </div>
 
-            <div
-                v-if="!hasActiveKelasSekolah(pendudukForm)"
-                class="space-y-1.5"
-            >
+            <div class="space-y-1.5">
                 <label
-                    for="input-pendidikan"
+                    for="select-pendidikan"
                     class="block text-sm font-medium text-slate-700"
                 >
                     Pendidikan Terakhir
                 </label>
-                <input
-                    id="input-pendidikan"
+                <select
+                    id="select-pendidikan"
                     v-model="pendudukForm.pendidikan"
-                    type="text"
-                    data-testid="input-pendidikan"
-                    placeholder="Contoh: SLTA/Sederajat"
-                    class="h-10 w-full rounded-md border border-slate-300 px-3 text-sm text-slate-900 focus:border-blue-700 focus:ring-blue-700"
-                />
+                    data-testid="select-pendidikan"
+                    :class="[
+                        'h-10 w-full rounded-md border bg-white px-3 text-sm text-slate-900 focus:border-blue-700 focus:ring-blue-700',
+                        pendudukForm.errors.pendidikan
+                            ? 'border-red-500'
+                            : 'border-slate-300',
+                    ]"
+                >
+                    <option value="">-- Pilih Pendidikan Terakhir --</option>
+                    <option
+                        v-if="
+                            pendudukForm.pendidikan &&
+                            !hasOptionValue(
+                                PENDIDIKAN_OPTIONS,
+                                pendudukForm.pendidikan,
+                            )
+                        "
+                        :value="pendudukForm.pendidikan"
+                    >
+                        {{ pendudukForm.pendidikan }}
+                    </option>
+                    <option
+                        v-for="opt in PENDIDIKAN_OPTIONS"
+                        :key="opt"
+                        :value="opt"
+                    >
+                        {{ opt }}
+                    </option>
+                </select>
+                <p
+                    v-if="pendudukForm.errors.pendidikan"
+                    class="text-xs font-medium text-red-600"
+                >
+                    {{ pendudukForm.errors.pendidikan }}
+                </p>
             </div>
 
             <div class="space-y-1.5">
                 <label
-                    for="input-pekerjaan"
+                    for="select-pekerjaan"
                     class="block text-sm font-medium text-slate-700"
                 >
                     Pekerjaan
                 </label>
-                <input
-                    id="input-pekerjaan"
+                <SelectWithOther
+                    id="select-pekerjaan"
                     v-model="pendudukForm.pekerjaan"
-                    type="text"
-                    placeholder="Contoh: Petani/Pekebun"
-                    class="h-10 w-full rounded-md border border-slate-300 px-3 text-sm text-slate-900 focus:border-blue-700 focus:ring-blue-700"
+                    :options="PEKERJAAN_OPTIONS"
+                    placeholder="-- Pilih Pekerjaan --"
+                    other-placeholder="Ketik nama pekerjaan..."
+                    select-test-id="select-pekerjaan"
+                    custom-input-test-id="input-pekerjaan-lainnya"
+                    :error="pendudukForm.errors.pekerjaan"
+                    :maxlength="100"
                 />
+                <p
+                    v-if="pendudukForm.errors.pekerjaan"
+                    class="text-xs font-medium text-red-600"
+                >
+                    {{ pendudukForm.errors.pekerjaan }}
+                </p>
             </div>
 
             <div class="space-y-1.5">
                 <label
-                    for="input-suku"
+                    for="select-suku"
                     class="block text-sm font-medium text-slate-700"
                 >
                     Suku Bangsa
                 </label>
-                <input
-                    id="input-suku"
+                <SelectWithOther
+                    id="select-suku"
                     v-model="pendudukForm.suku"
-                    type="text"
-                    data-testid="input-suku"
-                    placeholder="Contoh: Kaili / Bugis"
-                    class="h-10 w-full rounded-md border border-slate-300 px-3 text-sm text-slate-900 focus:border-blue-700 focus:ring-blue-700"
+                    :options="SUKU_OPTIONS"
+                    placeholder="-- Pilih Suku Bangsa --"
+                    other-placeholder="Ketik nama suku bangsa..."
+                    select-test-id="select-suku"
+                    custom-input-test-id="input-suku-lainnya"
+                    :error="pendudukForm.errors.suku"
+                    :maxlength="50"
                 />
+                <p
+                    v-if="pendudukForm.errors.suku"
+                    class="text-xs font-medium text-red-600"
+                >
+                    {{ pendudukForm.errors.suku }}
+                </p>
             </div>
 
             <div class="space-y-1.5">
@@ -396,13 +540,40 @@ function submitPendudukForm() {
                     id="select-jenis-bpjs"
                     v-model="pendudukForm.jenis_bpjs"
                     data-testid="select-jenis-bpjs"
-                    class="h-10 w-full rounded-md border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-blue-700 focus:ring-blue-700"
+                    :class="[
+                        'h-10 w-full rounded-md border bg-white px-3 text-sm text-slate-900 focus:border-blue-700 focus:ring-blue-700',
+                        pendudukForm.errors.jenis_bpjs
+                            ? 'border-red-500'
+                            : 'border-slate-300',
+                    ]"
                 >
                     <option value="">-- Pilih Jenis BPJS --</option>
-                    <option value="Pemerintah">Pemerintah (PBI)</option>
-                    <option value="Mandiri">Mandiri</option>
-                    <option value="Tidak Ada">Tidak Ada</option>
+                    <option
+                        v-if="
+                            pendudukForm.jenis_bpjs &&
+                            !hasOptionValue(
+                                BPJS_FORM_OPTIONS,
+                                pendudukForm.jenis_bpjs,
+                            )
+                        "
+                        :value="pendudukForm.jenis_bpjs"
+                    >
+                        {{ pendudukForm.jenis_bpjs }}
+                    </option>
+                    <option
+                        v-for="opt in BPJS_FORM_OPTIONS"
+                        :key="opt.value"
+                        :value="opt.value"
+                    >
+                        {{ opt.label }}
+                    </option>
                 </select>
+                <p
+                    v-if="pendudukForm.errors.jenis_bpjs"
+                    class="text-xs font-medium text-red-600"
+                >
+                    {{ pendudukForm.errors.jenis_bpjs }}
+                </p>
             </div>
 
             <template v-if="isAnakBelumKawin(pendudukForm)">
@@ -417,43 +588,110 @@ function submitPendudukForm() {
                         id="select-peserta-kip-pip"
                         v-model="pendudukForm.peserta_kip_pip"
                         data-testid="select-peserta-kip-pip"
-                        class="h-10 w-full rounded-md border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-blue-700 focus:ring-blue-700"
+                        :class="[
+                            'h-10 w-full rounded-md border bg-white px-3 text-sm text-slate-900 focus:border-blue-700 focus:ring-blue-700',
+                            pendudukForm.errors.peserta_kip_pip
+                                ? 'border-red-500'
+                                : 'border-slate-300',
+                        ]"
                     >
                         <option value="">-- Tidak / Belum --</option>
-                        <option value="Tidak">Tidak</option>
-                        <option value="PIP">PIP</option>
-                        <option value="KIP">KIP</option>
+                        <option
+                            v-if="
+                                pendudukForm.peserta_kip_pip &&
+                                !hasOptionValue(
+                                    KIP_PIP_FORM_OPTIONS,
+                                    pendudukForm.peserta_kip_pip,
+                                )
+                            "
+                            :value="pendudukForm.peserta_kip_pip"
+                        >
+                            {{ pendudukForm.peserta_kip_pip }}
+                        </option>
+                        <option
+                            v-for="opt in KIP_PIP_FORM_OPTIONS"
+                            :key="opt.value"
+                            :value="opt.value"
+                        >
+                            {{ opt.label }}
+                        </option>
                     </select>
+                    <p
+                        v-if="pendudukForm.errors.peserta_kip_pip"
+                        class="text-xs font-medium text-red-600"
+                    >
+                        {{ pendudukForm.errors.peserta_kip_pip }}
+                    </p>
                 </div>
 
                 <div class="space-y-1.5 sm:col-span-2">
                     <label
-                        for="input-kelas-sekolah"
+                        for="select-kelas-sekolah"
                         class="block text-sm font-medium text-slate-700"
                     >
                         Kelas Sekolah Saat Ini (Khusus Anak Sekolah)
                     </label>
-                    <input
-                        id="input-kelas-sekolah"
+                    <select
+                        id="select-kelas-sekolah"
                         v-model="pendudukForm.kelas_sekolah"
-                        type="text"
-                        data-testid="input-kelas-sekolah"
-                        placeholder="Contoh: PAUD / TK / 4 SD / 2 SMP / 1 SMA (Kosongkan jika sudah lulus)"
-                        class="h-10 w-full rounded-md border border-slate-300 px-3 text-sm text-slate-900 focus:border-blue-700 focus:ring-blue-700"
-                        @input="normalizeMemberEducationFields(pendudukForm)"
-                    />
+                        data-testid="select-kelas-sekolah"
+                        :class="[
+                            'h-10 w-full rounded-md border bg-white px-3 text-sm text-slate-900 focus:border-blue-700 focus:ring-blue-700',
+                            pendudukForm.errors.kelas_sekolah
+                                ? 'border-red-500'
+                                : 'border-slate-300',
+                        ]"
+                        @change="handleKelasSekolahChange(pendudukForm)"
+                    >
+                        <option value="">
+                            -- Tidak Sedang Sekolah / Sudah Lulus --
+                        </option>
+                        <option
+                            v-if="
+                                pendudukForm.kelas_sekolah &&
+                                !hasOptionValue(
+                                    KELAS_SEKOLAH_OPTIONS,
+                                    pendudukForm.kelas_sekolah,
+                                )
+                            "
+                            :value="pendudukForm.kelas_sekolah"
+                        >
+                            {{ pendudukForm.kelas_sekolah }}
+                        </option>
+                        <optgroup
+                            v-for="group in KELAS_SEKOLAH_GROUPS"
+                            :key="group.label"
+                            :label="group.label"
+                        >
+                            <option
+                                v-for="opt in group.options"
+                                :key="opt"
+                                :value="opt"
+                            >
+                                {{ opt }}
+                            </option>
+                        </optgroup>
+                    </select>
+                    <p
+                        v-if="pendudukForm.errors.kelas_sekolah"
+                        class="text-xs font-medium text-red-600"
+                    >
+                        {{ pendudukForm.errors.kelas_sekolah }}
+                    </p>
                     <p
                         v-if="hasActiveKelasSekolah(pendudukForm)"
                         data-testid="note-auto-pendidikan-penduduk"
                         class="text-xs text-slate-500"
                     >
-                        Pendidikan terakhir otomatis tercatat:
+                        Pendidikan terakhir saat ini:
                         <span class="font-medium text-slate-700">
                             {{
                                 pendudukForm.pendidikan ||
-                                'Sesuai jenjang kelas'
+                                'Belum dipilih'
                             }}
                         </span>
+                        (disarankan otomatis saat kelas dipilih dan tetap dapat
+                        diubah manual).
                     </p>
                 </div>
             </template>
@@ -467,6 +705,7 @@ function submitPendudukForm() {
                 type="submit"
                 form="form-penduduk"
                 variant="primary"
+                :disabled="Boolean(duplicateRoleConflict) || pendudukForm.processing"
                 :loading="pendudukForm.processing"
                 data-testid="submit-penduduk-btn"
             >

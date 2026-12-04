@@ -8,6 +8,9 @@ use App\Enums\StatusKesejahteraan;
 use App\Enums\StatusSuratKeluar;
 use App\Models\KartuKeluarga;
 use App\Models\Penduduk;
+use App\Services\KependudukanService;
+use App\Support\KartuKeluargaOptions;
+use App\Support\PendudukOptions;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -52,6 +55,14 @@ class PendudukImport implements ToCollection, WithHeadingRow
      * @var array<string, string>
      */
     protected array $seenKkWelfare = [];
+
+    /**
+     * Peta pemegang peran aktif tunggal (kepala_keluarga / istri) per nomor_kk:
+     * [nomor_kk => ['kepala_keluarga' => [nik => nama], 'istri' => [nik => nama]]]
+     *
+     * @var array<string, array<string, array<string, string>>>
+     */
+    protected array $activeRoleHoldersByKk = [];
 
     public function __construct(
         protected bool $dryRun = false
@@ -178,6 +189,7 @@ class PendudukImport implements ToCollection, WithHeadingRow
 
             // Cek apakah warga sudah ada di DB dan apakah terkena proteksi Surat Kematian Terbit
             $existingPenduduk = Penduduk::withTrashed()
+                ->with('kartuKeluarga')
                 ->where('nik', $cleaned['nik'])
                 ->first();
 
@@ -227,6 +239,39 @@ class PendudukImport implements ToCollection, WithHeadingRow
                 ->where('nomor_kk', $cleaned['nomor_kk'])
                 ->first();
 
+            // Validasi maksimal 1 Kepala Keluarga aktif & 1 Istri aktif dalam 1 KK
+            $roleConflictMsg = $this->findActiveRoleConflictForRow(
+                $cleaned['nomor_kk'],
+                $cleaned['nik'],
+                $cleaned['hubungan_keluarga'],
+                $cleaned['status_kependudukan'],
+                $existingKk
+            );
+
+            if ($roleConflictMsg !== null) {
+                $this->failedRows[] = [
+                    'baris' => $rowNumber,
+                    'nik' => $cleaned['nik'],
+                    'nama_lengkap' => $cleaned['nama_lengkap'],
+                    'errors' => [$roleConflictMsg],
+                    'pesan' => $roleConflictMsg,
+                ];
+                $this->previewRows[] = [
+                    'baris' => $rowNumber,
+                    'nomor_kk' => $cleaned['nomor_kk'],
+                    'dusun' => $cleaned['dusun'],
+                    'nik' => $cleaned['nik'],
+                    'nama_lengkap' => $cleaned['nama_lengkap'],
+                    'hubungan_keluarga' => $cleaned['hubungan_keluarga'],
+                    'status_kesejahteraan' => $cleaned['status_kesejahteraan'],
+                    'status_kependudukan' => $cleaned['status_kependudukan'],
+                    'aksi' => 'gagal',
+                    'pesan' => $roleConflictMsg,
+                ];
+
+                continue;
+            }
+
             $existingKkWelfare = $this->seenKkWelfare[$cleaned['nomor_kk']]
                 ?? ($existingKk?->status_kesejahteraan instanceof StatusKesejahteraan
                     ? $existingKk->status_kesejahteraan->value
@@ -246,7 +291,19 @@ class PendudukImport implements ToCollection, WithHeadingRow
                 ? 'ditambahkan'
                 : ($existingPenduduk->trashed() ? 'dipulihkan' : 'diperbarui');
 
+            $previousNomorKk = $existingPenduduk?->kartuKeluarga?->nomor_kk;
+
             if ($this->dryRun) {
+                $this->recordProcessedRowRoleState(
+                    $cleaned['nomor_kk'],
+                    $cleaned['nik'],
+                    $cleaned['nama_lengkap'],
+                    $cleaned['hubungan_keluarga'],
+                    $cleaned['status_kependudukan'],
+                    $previousNomorKk,
+                    $existingPenduduk?->kartuKeluarga
+                );
+
                 if ($aksi === 'ditambahkan') {
                     $this->insertedCount++;
                 } elseif ($aksi === 'dipulihkan') {
@@ -273,7 +330,7 @@ class PendudukImport implements ToCollection, WithHeadingRow
             }
 
             try {
-                DB::transaction(function () use ($cleaned, $resolvedKkWelfare, $rowNumber, $aksi) {
+                DB::transaction(function () use ($cleaned, $resolvedKkWelfare, $rowNumber, $aksi, $previousNomorKk, $existingPenduduk) {
                     // 1. Upsert with trashed untuk Kartu Keluarga
                     $kk = KartuKeluarga::withTrashed()
                         ->where('nomor_kk', $cleaned['nomor_kk'])
@@ -372,6 +429,16 @@ class PendudukImport implements ToCollection, WithHeadingRow
                         $this->insertedCount++;
                     }
 
+                    $this->recordProcessedRowRoleState(
+                        $cleaned['nomor_kk'],
+                        $cleaned['nik'],
+                        $cleaned['nama_lengkap'],
+                        $cleaned['hubungan_keluarga'],
+                        $cleaned['status_kependudukan'],
+                        $previousNomorKk,
+                        $existingPenduduk?->kartuKeluarga
+                    );
+
                     $this->successCount++;
                     $this->previewRows[] = [
                         'baris' => $rowNumber,
@@ -411,6 +478,88 @@ class PendudukImport implements ToCollection, WithHeadingRow
         }
     }
 
+    protected function ensureKkActiveRolesLoaded(string $nomorKk, ?KartuKeluarga $existingKk): void
+    {
+        if (isset($this->activeRoleHoldersByKk[$nomorKk])) {
+            return;
+        }
+
+        $this->activeRoleHoldersByKk[$nomorKk] = [
+            'kepala_keluarga' => [],
+            'istri' => [],
+        ];
+
+        if ($existingKk === null) {
+            return;
+        }
+
+        $holders = Penduduk::query()
+            ->where('kartu_keluarga_id', $existingKk->id)
+            ->whereIn('hubungan_keluarga', array_keys(KependudukanService::UNIQUE_ACTIVE_HUBUNGAN))
+            ->where('status_kependudukan', StatusKependudukan::Aktif->value)
+            ->get(['nik', 'nama_lengkap', 'hubungan_keluarga']);
+
+        foreach ($holders as $holder) {
+            $role = (string) $holder->hubungan_keluarga;
+            $this->activeRoleHoldersByKk[$nomorKk][$role][(string) $holder->nik] = (string) $holder->nama_lengkap;
+        }
+    }
+
+    protected function findActiveRoleConflictForRow(
+        string $nomorKk,
+        string $nik,
+        string $hubunganKeluarga,
+        string $statusKependudukan,
+        ?KartuKeluarga $existingKk
+    ): ?string {
+        $this->ensureKkActiveRolesLoaded($nomorKk, $existingKk);
+
+        if (
+            $statusKependudukan !== StatusKependudukan::Aktif->value ||
+            ! array_key_exists($hubunganKeluarga, KependudukanService::UNIQUE_ACTIVE_HUBUNGAN)
+        ) {
+            return null;
+        }
+
+        $label = KependudukanService::UNIQUE_ACTIVE_HUBUNGAN[$hubunganKeluarga];
+        $holders = $this->activeRoleHoldersByKk[$nomorKk][$hubunganKeluarga] ?? [];
+
+        foreach ($holders as $holderNik => $holderNama) {
+            if ((string) $holderNik !== $nik) {
+                return "Dalam 1 Kartu Keluarga tidak boleh terdapat lebih dari 1 {$label} aktif (sudah diisi oleh {$holderNama} / NIK: {$holderNik}).";
+            }
+        }
+
+        return null;
+    }
+
+    protected function recordProcessedRowRoleState(
+        string $nomorKk,
+        string $nik,
+        string $namaLengkap,
+        string $hubunganKeluarga,
+        string $statusKependudukan,
+        ?string $previousNomorKk = null,
+        ?KartuKeluarga $previousKk = null
+    ): void {
+        if ($previousNomorKk !== null && $previousNomorKk !== '') {
+            $this->ensureKkActiveRolesLoaded($previousNomorKk, $previousKk);
+        }
+
+        foreach ($this->activeRoleHoldersByKk as $kkNo => $roleMap) {
+            foreach (array_keys(KependudukanService::UNIQUE_ACTIVE_HUBUNGAN) as $roleKey) {
+                unset($this->activeRoleHoldersByKk[$kkNo][$roleKey][$nik]);
+            }
+        }
+
+        if (
+            $statusKependudukan === StatusKependudukan::Aktif->value &&
+            array_key_exists($hubunganKeluarga, KependudukanService::UNIQUE_ACTIVE_HUBUNGAN)
+        ) {
+            $this->activeRoleHoldersByKk[$nomorKk][$hubunganKeluarga][$nik] = $namaLengkap;
+        }
+    }
+
     /**
      * @param  array<string, mixed>  $row
      */
@@ -445,24 +594,38 @@ class PendudukImport implements ToCollection, WithHeadingRow
         $tempatLahir = trim((string) ($row['tempat_lahir'] ?? ''));
         $tanggalLahir = $this->parseExcelDate($row['tanggal_lahir'] ?? $row['tgl_lahir'] ?? null);
         $jenisKelamin = $this->normalizeJenisKelamin($row['jenis_kelamin'] ?? $row['jk'] ?? '');
-        $agama = trim((string) ($row['agama'] ?? 'Islam'));
-        $suku = trim((string) ($row['suku'] ?? ''));
+        $agama = PendudukOptions::normalizeAgama((string) ($row['agama'] ?? 'Islam')) ?? 'Islam';
+        $suku = PendudukOptions::normalizeSuku((string) ($row['suku'] ?? '')) ?? '';
         $rawKewarganegaraan = strtoupper(trim((string) ($row['kewarganegaraan'] ?? 'WNI')));
         $kewarganegaraan = in_array($rawKewarganegaraan, ['WNI', 'WNA'], true) ? $rawKewarganegaraan : 'WNI';
-        $pendidikan = trim((string) ($row['pendidikan'] ?? ''));
-        $pesertaKipPip = trim((string) ($row['peserta_kip_pip'] ?? $row['peserta_kippip'] ?? ''));
-        $kelasSekolah = trim((string) ($row['kelas_sekolah'] ?? $row['anak_sekolah_paud_tk_sd_smp_sma'] ?? ''));
-        $pekerjaan = trim((string) ($row['pekerjaan'] ?? ''));
+        $rawPesertaKipPip = trim((string) ($row['peserta_kip_pip'] ?? $row['peserta_kippip'] ?? ''));
+        $rawKelasSekolah = trim((string) ($row['kelas_sekolah'] ?? $row['anak_sekolah_paud_tk_sd_smp_sma'] ?? ''));
+        if ($rawKelasSekolah === '' && in_array(strtolower($rawPesertaKipPip), ['tk', '1 sd'], true)) {
+            $rawKelasSekolah = $rawPesertaKipPip;
+            $rawPesertaKipPip = '';
+        }
+        $kelasSekolah = PendudukOptions::normalizeKelasSekolah($rawKelasSekolah) ?? '';
+        $pesertaKipPip = PendudukOptions::normalizePesertaKipPip($rawPesertaKipPip) ?? '';
+        $pendidikan = PendudukOptions::normalizePendidikan(
+            (string) ($row['pendidikan'] ?? ''),
+            $kelasSekolah !== '' ? $kelasSekolah : null,
+            $tanggalLahir !== '' ? $tanggalLahir : null
+        ) ?? '';
+        $pekerjaan = PendudukOptions::normalizePekerjaan((string) ($row['pekerjaan'] ?? '')) ?? '';
         $statusPerkawinan = $this->normalizeStatusPerkawinan($row['status_perkawinan'] ?? $row['status_kawin'] ?? 'belum_kawin');
         $hubunganKeluarga = $this->normalizeHubunganKeluarga($row['hubungan_keluarga'] ?? $row['shdk'] ?? 'lainnya');
         $statusKesejahteraan = $this->normalizeStatusKesejahteraan($rawKesejahteraanCell !== '' ? $rawKesejahteraanCell : 'non_prioritas');
-        $jenisBpjs = trim((string) ($row['jenis_bpjs'] ?? ''));
+        $jenisBpjs = PendudukOptions::normalizeJenisBpjs((string) ($row['jenis_bpjs'] ?? '')) ?? '';
         $statusKependudukan = $this->normalizeStatusKependudukan($row['status_kependudukan'] ?? $row['status_warga'] ?? $row['status'] ?? 'aktif');
 
-        $statusKepemilikanRumah = trim((string) ($row['status_kepemilikan_rumah'] ?? ''));
-        $kondisiRumah = trim((string) ($row['kondisi_rumah'] ?? $row['kondisi_rumah_permanen_semi_permanen_kayu'] ?? ''));
+        $statusKepemilikanRumah = KartuKeluargaOptions::normalizeStatusKepemilikanRumah(
+            (string) ($row['status_kepemilikan_rumah'] ?? '')
+        ) ?? '';
+        $kondisiRumah = KartuKeluargaOptions::normalizeKondisiRumah(
+            (string) ($row['kondisi_rumah'] ?? $row['kondisi_rumah_permanen_semi_permanen_kayu'] ?? '')
+        ) ?? '';
         $jenisListrik = trim((string) ($row['jenis_listrik'] ?? $row['jenis_listrik_yg_di_gunakan'] ?? ''));
-        $kamarMandi = trim((string) ($row['kamar_mandi'] ?? ''));
+        $kamarMandi = KartuKeluargaOptions::normalizeKamarMandi((string) ($row['kamar_mandi'] ?? '')) ?? '';
         $penghasilanBulanan = trim((string) ($row['penghasilan_bulanan'] ?? $row['penghasilan_rata2_bln'] ?? $row['penghasilan_rata2bln'] ?? ''));
         $kepemilikanUsaha = trim((string) ($row['kepemilikan_usaha'] ?? ''));
         $kepemilikanHewanTernak = trim((string) ($row['kepemilikan_hewan_ternak'] ?? ''));

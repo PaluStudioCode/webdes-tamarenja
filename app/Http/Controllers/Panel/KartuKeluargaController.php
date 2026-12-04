@@ -42,12 +42,13 @@ class KartuKeluargaController extends Controller
                     WHEN 'nenek' THEN 7
                     WHEN 'famili_lain' THEN 8
                     ELSE 9
-                END ASC
+                END ASC,
+                CASE WHEN status_kependudukan = 'aktif' THEN 0 ELSE 1 END ASC
             ")->orderBy('tanggal_lahir'),
         ]);
 
         $warning = $this->kependudukanService->getKepalaKeluargaWarning($kartuKeluarga);
-        $kepala = $kartuKeluarga->penduduk->firstWhere('hubungan_keluarga', 'kepala_keluarga');
+        $kepala = $this->kependudukanService->resolvePrimaryKepalaKeluarga($kartuKeluarga->penduduk);
         $kkKesejahteraan = $kartuKeluarga->status_kesejahteraan instanceof StatusKesejahteraan
             ? $kartuKeluarga->status_kesejahteraan->value
             : (string) ($kartuKeluarga->status_kesejahteraan ?: StatusKesejahteraan::NonPrioritas->value);

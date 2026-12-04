@@ -1,5 +1,5 @@
 <script setup>
-import { ref, watch } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { useForm } from '@inertiajs/vue3';
 import {
     ChevronDown,
@@ -11,14 +11,28 @@ import {
 import BaseModal from '@/Components/BaseModal.vue';
 import BaseButton from '@/Components/BaseButton.vue';
 import DusunCombobox from '@/Components/DusunCombobox.vue';
+import SelectWithOther from './SelectWithOther.vue';
 import {
+    AGAMA_OPTIONS,
+    BPJS_FORM_OPTIONS,
     DTSEN_OPTIONS,
     HUBUNGAN_OPTIONS,
+    KAMAR_MANDI_FORM_OPTIONS,
+    KELAS_SEKOLAH_GROUPS,
+    KELAS_SEKOLAH_OPTIONS,
+    KIP_PIP_FORM_OPTIONS,
+    KONDISI_RUMAH_FORM_OPTIONS,
+    PEKERJAAN_OPTIONS,
+    PENDIDIKAN_OPTIONS,
+    STATUS_RUMAH_FORM_OPTIONS,
+    SUKU_OPTIONS,
     createEmptyKkMember,
     formatHubungan,
     handleHubunganKeluargaChange,
+    handleKelasSekolahChange,
     hasActiveKelasSekolah,
     hasKkHousingOrAssets,
+    hasOptionValue,
     isAnakBelumKawin,
     normalizeMemberEducationFields,
 } from './kependudukanConstants';
@@ -125,10 +139,52 @@ watch(
     { immediate: true },
 );
 
+const UNIQUE_ACTIVE_ROLES = {
+    kepala_keluarga: 'Kepala Keluarga',
+    istri: 'Istri',
+};
+
+const duplicateRoleErrorsByIndex = computed(() => {
+    if (props.editingKk || !Array.isArray(kkForm.anggota)) {
+        return {};
+    }
+
+    const seen = {};
+    const errors = {};
+
+    kkForm.anggota.forEach((member, idx) => {
+        const role = member?.hubungan_keluarga || '';
+        if (!UNIQUE_ACTIVE_ROLES[role]) {
+            return;
+        }
+        if (seen[role] !== undefined) {
+            const label = UNIQUE_ACTIVE_ROLES[role];
+            errors[idx] =
+                `Dalam 1 Kartu Keluarga tidak boleh terdapat lebih dari 1 ${label} aktif (sudah ditetapkan pada Anggota #${seen[role] + 1}).`;
+        } else {
+            seen[role] = idx;
+        }
+    });
+
+    return errors;
+});
+
+const hasDuplicateRoleError = computed(
+    () => Object.keys(duplicateRoleErrorsByIndex.value).length > 0,
+);
+
 function addKkMemberRow() {
-    const count = kkForm.anggota.length;
-    const nextHubungan =
-        count === 0 ? 'kepala_keluarga' : count === 1 ? 'istri' : 'anak';
+    const hasKepala = kkForm.anggota.some(
+        (m) => m.hubungan_keluarga === 'kepala_keluarga',
+    );
+    const hasIstri = kkForm.anggota.some(
+        (m) => m.hubungan_keluarga === 'istri',
+    );
+    const nextHubungan = !hasKepala
+        ? 'kepala_keluarga'
+        : !hasIstri
+          ? 'istri'
+          : 'anak';
     kkForm.anggota.push(createEmptyKkMember(nextHubungan));
 }
 
@@ -139,6 +195,9 @@ function removeKkMemberRow(index) {
 }
 
 function submitKkForm() {
+    if (!props.editingKk && hasDuplicateRoleError.value) {
+        return;
+    }
     if (!props.editingKk && Array.isArray(kkForm.anggota)) {
         kkForm.anggota.forEach((m) => normalizeMemberEducationFields(m));
     }
@@ -360,9 +419,25 @@ function submitKkForm() {
                             class="h-9 w-full rounded-md border border-slate-300 bg-white px-2.5 text-xs text-slate-900 focus:border-blue-700 focus:ring-blue-700"
                         >
                             <option value="">-- Pilih Status Rumah --</option>
-                            <option value="Milik Sendiri">Milik Sendiri</option>
-                            <option value="Menumpang">Menumpang</option>
-                            <option value="Sewa/Kontrak">Sewa/Kontrak</option>
+                            <option
+                                v-if="
+                                    kkForm.status_kepemilikan_rumah &&
+                                    !hasOptionValue(
+                                        STATUS_RUMAH_FORM_OPTIONS,
+                                        kkForm.status_kepemilikan_rumah,
+                                    )
+                                "
+                                :value="kkForm.status_kepemilikan_rumah"
+                            >
+                                {{ kkForm.status_kepemilikan_rumah }}
+                            </option>
+                            <option
+                                v-for="opt in STATUS_RUMAH_FORM_OPTIONS"
+                                :key="opt"
+                                :value="opt"
+                            >
+                                {{ opt }}
+                            </option>
                         </select>
                     </div>
 
@@ -380,12 +455,25 @@ function submitKkForm() {
                             <option value="">
                                 -- Pilih Kondisi Bangunan --
                             </option>
-                            <option value="Permanen">Permanen</option>
-                            <option value="Semi Permanen">Semi Permanen</option>
-                            <option value="Rumah Panggung">
-                                Rumah Panggung
+                            <option
+                                v-if="
+                                    kkForm.kondisi_rumah &&
+                                    !hasOptionValue(
+                                        KONDISI_RUMAH_FORM_OPTIONS,
+                                        kkForm.kondisi_rumah,
+                                    )
+                                "
+                                :value="kkForm.kondisi_rumah"
+                            >
+                                {{ kkForm.kondisi_rumah }}
                             </option>
-                            <option value="Rumah Kayu">Rumah Kayu</option>
+                            <option
+                                v-for="opt in KONDISI_RUMAH_FORM_OPTIONS"
+                                :key="opt"
+                                :value="opt"
+                            >
+                                {{ opt }}
+                            </option>
                         </select>
                     </div>
 
@@ -416,8 +504,25 @@ function submitKkForm() {
                             class="h-9 w-full rounded-md border border-slate-300 bg-white px-2.5 text-xs text-slate-900 focus:border-blue-700 focus:ring-blue-700"
                         >
                             <option value="">-- Pilih --</option>
-                            <option value="Ada">Ada</option>
-                            <option value="Tidak Ada">Tidak Ada</option>
+                            <option
+                                v-if="
+                                    kkForm.kamar_mandi &&
+                                    !hasOptionValue(
+                                        KAMAR_MANDI_FORM_OPTIONS,
+                                        kkForm.kamar_mandi,
+                                    )
+                                "
+                                :value="kkForm.kamar_mandi"
+                            >
+                                {{ kkForm.kamar_mandi }}
+                            </option>
+                            <option
+                                v-for="opt in KAMAR_MANDI_FORM_OPTIONS"
+                                :key="opt"
+                                :value="opt"
+                            >
+                                {{ opt }}
+                            </option>
                         </select>
                     </div>
 
@@ -665,7 +770,14 @@ function submitKkForm() {
                                 <select
                                     v-model="member.hubungan_keluarga"
                                     :data-testid="`select-kk-member-hubungan-${idx}`"
-                                    class="h-9 w-full rounded-md border border-slate-300 bg-white px-2.5 text-xs text-slate-900 focus:border-blue-700 focus:ring-blue-700"
+                                    :class="[
+                                        'h-9 w-full rounded-md border bg-white px-2.5 text-xs text-slate-900 focus:border-blue-700 focus:ring-blue-700',
+                                        kkForm.errors[
+                                            `anggota.${idx}.hubungan_keluarga`
+                                        ] || duplicateRoleErrorsByIndex[idx]
+                                            ? 'border-red-500'
+                                            : 'border-slate-300',
+                                    ]"
                                     @change="
                                         handleHubunganKeluargaChange(member)
                                     "
@@ -678,6 +790,21 @@ function submitKkForm() {
                                         {{ opt.label }}
                                     </option>
                                 </select>
+                                <p
+                                    v-if="
+                                        kkForm.errors[
+                                            `anggota.${idx}.hubungan_keluarga`
+                                        ] || duplicateRoleErrorsByIndex[idx]
+                                    "
+                                    :data-testid="`error-kk-member-hubungan-${idx}`"
+                                    class="text-[11px] font-medium text-red-600"
+                                >
+                                    {{
+                                        kkForm.errors[
+                                            `anggota.${idx}.hubungan_keluarga`
+                                        ] || duplicateRoleErrorsByIndex[idx]
+                                    }}
+                                </p>
                             </div>
 
                             <div class="space-y-1">
@@ -760,11 +887,42 @@ function submitKkForm() {
                                 >
                                     Agama <span class="text-red-600">*</span>
                                 </label>
-                                <input
+                                <select
                                     v-model="member.agama"
-                                    type="text"
-                                    class="h-9 w-full rounded-md border border-slate-300 bg-white px-2.5 text-xs text-slate-900 focus:border-blue-700 focus:ring-blue-700"
-                                />
+                                    :data-testid="`select-kk-member-agama-${idx}`"
+                                    :class="[
+                                        'h-9 w-full rounded-md border bg-white px-2.5 text-xs text-slate-900 focus:border-blue-700 focus:ring-blue-700',
+                                        kkForm.errors[`anggota.${idx}.agama`]
+                                            ? 'border-red-500'
+                                            : 'border-slate-300',
+                                    ]"
+                                >
+                                    <option
+                                        v-if="
+                                            member.agama &&
+                                            !hasOptionValue(
+                                                AGAMA_OPTIONS,
+                                                member.agama,
+                                            )
+                                        "
+                                        :value="member.agama"
+                                    >
+                                        {{ member.agama }}
+                                    </option>
+                                    <option
+                                        v-for="opt in AGAMA_OPTIONS"
+                                        :key="opt"
+                                        :value="opt"
+                                    >
+                                        {{ opt }}
+                                    </option>
+                                </select>
+                                <p
+                                    v-if="kkForm.errors[`anggota.${idx}.agama`]"
+                                    class="text-[11px] font-medium text-red-600"
+                                >
+                                    {{ kkForm.errors[`anggota.${idx}.agama`] }}
+                                </p>
                             </div>
 
                             <div class="space-y-1">
@@ -795,22 +953,61 @@ function submitKkForm() {
                                 </select>
                             </div>
 
-                            <div
-                                v-if="!hasActiveKelasSekolah(member)"
-                                class="space-y-1"
-                            >
+                            <div class="space-y-1">
                                 <label
                                     class="block text-xs font-medium text-slate-700"
                                 >
                                     Pendidikan Terakhir
                                 </label>
-                                <input
+                                <select
                                     v-model="member.pendidikan"
-                                    type="text"
-                                    :data-testid="`input-kk-member-pendidikan-${idx}`"
-                                    placeholder="Contoh: SLTA/Sederajat"
-                                    class="h-9 w-full rounded-md border border-slate-300 bg-white px-2.5 text-xs text-slate-900 focus:border-blue-700 focus:ring-blue-700"
-                                />
+                                    :data-testid="`select-kk-member-pendidikan-${idx}`"
+                                    :class="[
+                                        'h-9 w-full rounded-md border bg-white px-2.5 text-xs text-slate-900 focus:border-blue-700 focus:ring-blue-700',
+                                        kkForm.errors[
+                                            `anggota.${idx}.pendidikan`
+                                        ]
+                                            ? 'border-red-500'
+                                            : 'border-slate-300',
+                                    ]"
+                                >
+                                    <option value="">
+                                        -- Pilih Pendidikan --
+                                    </option>
+                                    <option
+                                        v-if="
+                                            member.pendidikan &&
+                                            !hasOptionValue(
+                                                PENDIDIKAN_OPTIONS,
+                                                member.pendidikan,
+                                            )
+                                        "
+                                        :value="member.pendidikan"
+                                    >
+                                        {{ member.pendidikan }}
+                                    </option>
+                                    <option
+                                        v-for="opt in PENDIDIKAN_OPTIONS"
+                                        :key="opt"
+                                        :value="opt"
+                                    >
+                                        {{ opt }}
+                                    </option>
+                                </select>
+                                <p
+                                    v-if="
+                                        kkForm.errors[
+                                            `anggota.${idx}.pendidikan`
+                                        ]
+                                    "
+                                    class="text-[11px] font-medium text-red-600"
+                                >
+                                    {{
+                                        kkForm.errors[
+                                            `anggota.${idx}.pendidikan`
+                                        ]
+                                    }}
+                                </p>
                             </div>
 
                             <div class="space-y-1">
@@ -819,12 +1016,35 @@ function submitKkForm() {
                                 >
                                     Pekerjaan
                                 </label>
-                                <input
+                                <SelectWithOther
                                     v-model="member.pekerjaan"
-                                    type="text"
-                                    placeholder="Contoh: Petani/Pekebun"
-                                    class="h-9 w-full rounded-md border border-slate-300 bg-white px-2.5 text-xs text-slate-900 focus:border-blue-700 focus:ring-blue-700"
+                                    size="sm"
+                                    :options="PEKERJAAN_OPTIONS"
+                                    placeholder="-- Pilih Pekerjaan --"
+                                    other-placeholder="Ketik pekerjaan..."
+                                    :select-test-id="`select-kk-member-pekerjaan-${idx}`"
+                                    :custom-input-test-id="`input-kk-member-pekerjaan-lainnya-${idx}`"
+                                    :error="
+                                        kkForm.errors[
+                                            `anggota.${idx}.pekerjaan`
+                                        ]
+                                    "
+                                    :maxlength="100"
                                 />
+                                <p
+                                    v-if="
+                                        kkForm.errors[
+                                            `anggota.${idx}.pekerjaan`
+                                        ]
+                                    "
+                                    class="text-[11px] font-medium text-red-600"
+                                >
+                                    {{
+                                        kkForm.errors[
+                                            `anggota.${idx}.pekerjaan`
+                                        ]
+                                    }}
+                                </p>
                             </div>
 
                             <div class="space-y-1">
@@ -833,13 +1053,23 @@ function submitKkForm() {
                                 >
                                     Suku Bangsa
                                 </label>
-                                <input
+                                <SelectWithOther
                                     v-model="member.suku"
-                                    type="text"
-                                    :data-testid="`input-kk-member-suku-${idx}`"
-                                    placeholder="Contoh: Kaili / Bugis"
-                                    class="h-9 w-full rounded-md border border-slate-300 bg-white px-2.5 text-xs text-slate-900 focus:border-blue-700 focus:ring-blue-700"
+                                    size="sm"
+                                    :options="SUKU_OPTIONS"
+                                    placeholder="-- Pilih Suku --"
+                                    other-placeholder="Ketik suku..."
+                                    :select-test-id="`select-kk-member-suku-${idx}`"
+                                    :custom-input-test-id="`input-kk-member-suku-lainnya-${idx}`"
+                                    :error="kkForm.errors[`anggota.${idx}.suku`]"
+                                    :maxlength="50"
                                 />
+                                <p
+                                    v-if="kkForm.errors[`anggota.${idx}.suku`]"
+                                    class="text-[11px] font-medium text-red-600"
+                                >
+                                    {{ kkForm.errors[`anggota.${idx}.suku`] }}
+                                </p>
                             </div>
 
                             <div class="space-y-1">
@@ -867,15 +1097,50 @@ function submitKkForm() {
                                 <select
                                     v-model="member.jenis_bpjs"
                                     :data-testid="`select-kk-member-bpjs-${idx}`"
-                                    class="h-9 w-full rounded-md border border-slate-300 bg-white px-2.5 text-xs text-slate-900 focus:border-blue-700 focus:ring-blue-700"
+                                    :class="[
+                                        'h-9 w-full rounded-md border bg-white px-2.5 text-xs text-slate-900 focus:border-blue-700 focus:ring-blue-700',
+                                        kkForm.errors[
+                                            `anggota.${idx}.jenis_bpjs`
+                                        ]
+                                            ? 'border-red-500'
+                                            : 'border-slate-300',
+                                    ]"
                                 >
                                     <option value="">-- Pilih BPJS --</option>
-                                    <option value="Pemerintah">
-                                        Pemerintah (PBI)
+                                    <option
+                                        v-if="
+                                            member.jenis_bpjs &&
+                                            !hasOptionValue(
+                                                BPJS_FORM_OPTIONS,
+                                                member.jenis_bpjs,
+                                            )
+                                        "
+                                        :value="member.jenis_bpjs"
+                                    >
+                                        {{ member.jenis_bpjs }}
                                     </option>
-                                    <option value="Mandiri">Mandiri</option>
-                                    <option value="Tidak Ada">Tidak Ada</option>
+                                    <option
+                                        v-for="opt in BPJS_FORM_OPTIONS"
+                                        :key="opt.value"
+                                        :value="opt.value"
+                                    >
+                                        {{ opt.label }}
+                                    </option>
                                 </select>
+                                <p
+                                    v-if="
+                                        kkForm.errors[
+                                            `anggota.${idx}.jenis_bpjs`
+                                        ]
+                                    "
+                                    class="text-[11px] font-medium text-red-600"
+                                >
+                                    {{
+                                        kkForm.errors[
+                                            `anggota.${idx}.jenis_bpjs`
+                                        ]
+                                    }}
+                                </p>
                             </div>
 
                             <template v-if="isAnakBelumKawin(member)">
@@ -888,15 +1153,52 @@ function submitKkForm() {
                                     <select
                                         v-model="member.peserta_kip_pip"
                                         :data-testid="`select-kk-member-kip-${idx}`"
-                                        class="h-9 w-full rounded-md border border-slate-300 bg-white px-2.5 text-xs text-slate-900 focus:border-blue-700 focus:ring-blue-700"
+                                        :class="[
+                                            'h-9 w-full rounded-md border bg-white px-2.5 text-xs text-slate-900 focus:border-blue-700 focus:ring-blue-700',
+                                            kkForm.errors[
+                                                `anggota.${idx}.peserta_kip_pip`
+                                            ]
+                                                ? 'border-red-500'
+                                                : 'border-slate-300',
+                                        ]"
                                     >
                                         <option value="">
                                             -- Tidak / Belum --
                                         </option>
-                                        <option value="Tidak">Tidak</option>
-                                        <option value="PIP">PIP</option>
-                                        <option value="KIP">KIP</option>
+                                        <option
+                                            v-if="
+                                                member.peserta_kip_pip &&
+                                                !hasOptionValue(
+                                                    KIP_PIP_FORM_OPTIONS,
+                                                    member.peserta_kip_pip,
+                                                )
+                                            "
+                                            :value="member.peserta_kip_pip"
+                                        >
+                                            {{ member.peserta_kip_pip }}
+                                        </option>
+                                        <option
+                                            v-for="opt in KIP_PIP_FORM_OPTIONS"
+                                            :key="opt.value"
+                                            :value="opt.value"
+                                        >
+                                            {{ opt.label }}
+                                        </option>
                                     </select>
+                                    <p
+                                        v-if="
+                                            kkForm.errors[
+                                                `anggota.${idx}.peserta_kip_pip`
+                                            ]
+                                        "
+                                        class="text-[11px] font-medium text-red-600"
+                                    >
+                                        {{
+                                            kkForm.errors[
+                                                `anggota.${idx}.peserta_kip_pip`
+                                            ]
+                                        }}
+                                    </p>
                                 </div>
 
                                 <div class="space-y-1 sm:col-span-2">
@@ -906,32 +1208,81 @@ function submitKkForm() {
                                         Kelas Sekolah Saat Ini (Khusus Anak
                                         Sekolah)
                                     </label>
-                                    <input
+                                    <select
                                         v-model="member.kelas_sekolah"
-                                        type="text"
-                                        :data-testid="`input-kk-member-kelas-${idx}`"
-                                        placeholder="Contoh: PAUD / TK / 4 SD / 2 SMP / 1 SMA (Kosongkan jika sudah lulus)"
-                                        class="h-9 w-full rounded-md border border-slate-300 bg-white px-2.5 text-xs text-slate-900 focus:border-blue-700 focus:ring-blue-700"
-                                        @input="
-                                            normalizeMemberEducationFields(
-                                                member,
-                                            )
+                                        :data-testid="`select-kk-member-kelas-${idx}`"
+                                        :class="[
+                                            'h-9 w-full rounded-md border bg-white px-2.5 text-xs text-slate-900 focus:border-blue-700 focus:ring-blue-700',
+                                            kkForm.errors[
+                                                `anggota.${idx}.kelas_sekolah`
+                                            ]
+                                                ? 'border-red-500'
+                                                : 'border-slate-300',
+                                        ]"
+                                        @change="
+                                            handleKelasSekolahChange(member)
                                         "
-                                    />
+                                    >
+                                        <option value="">
+                                            -- Tidak Sedang Sekolah / Sudah
+                                            Lulus --
+                                        </option>
+                                        <option
+                                            v-if="
+                                                member.kelas_sekolah &&
+                                                !hasOptionValue(
+                                                    KELAS_SEKOLAH_OPTIONS,
+                                                    member.kelas_sekolah,
+                                                )
+                                            "
+                                            :value="member.kelas_sekolah"
+                                        >
+                                            {{ member.kelas_sekolah }}
+                                        </option>
+                                        <optgroup
+                                            v-for="group in KELAS_SEKOLAH_GROUPS"
+                                            :key="group.label"
+                                            :label="group.label"
+                                        >
+                                            <option
+                                                v-for="opt in group.options"
+                                                :key="opt"
+                                                :value="opt"
+                                            >
+                                                {{ opt }}
+                                            </option>
+                                        </optgroup>
+                                    </select>
+                                    <p
+                                        v-if="
+                                            kkForm.errors[
+                                                `anggota.${idx}.kelas_sekolah`
+                                            ]
+                                        "
+                                        class="text-[11px] font-medium text-red-600"
+                                    >
+                                        {{
+                                            kkForm.errors[
+                                                `anggota.${idx}.kelas_sekolah`
+                                            ]
+                                        }}
+                                    </p>
                                     <p
                                         v-if="hasActiveKelasSekolah(member)"
                                         :data-testid="`note-auto-pendidikan-kk-${idx}`"
                                         class="text-[11px] text-slate-500"
                                     >
-                                        Pendidikan terakhir otomatis tercatat:
+                                        Pendidikan terakhir saat ini:
                                         <span
                                             class="font-medium text-slate-700"
                                         >
                                             {{
                                                 member.pendidikan ||
-                                                'Sesuai jenjang kelas'
+                                                'Belum dipilih'
                                             }}
                                         </span>
+                                        (disarankan otomatis saat kelas dipilih
+                                        dan tetap dapat diubah manual).
                                     </p>
                                 </div>
                             </template>
@@ -949,6 +1300,7 @@ function submitKkForm() {
                 type="submit"
                 form="form-kk"
                 variant="primary"
+                :disabled="(!editingKk && hasDuplicateRoleError) || kkForm.processing"
                 :loading="kkForm.processing"
                 data-testid="submit-kk-btn"
             >

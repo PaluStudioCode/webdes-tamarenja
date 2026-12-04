@@ -134,7 +134,7 @@ describe('Sub-Fase 8.3: Antarmuka Modul 4 Bansos & Dokumentasi Kegiatan (/panel/
             'kategori_bantuan=kelompok',
         );
 
-        // Klik Cetak Daftar Hadir F4 -> tampilkan spinner loading dan panggil axios blob tanpa tab baru
+        // Klik Cetak Daftar Hadir F4 -> membuka modal pilih logo kop -> pilih Garuda & klik Cetak PDF -> tampilkan spinner loading dan panggil axios blob dengan filter aktif + logo_kop=garuda
         let resolveBansosPdf;
         axios.get.mockImplementationOnce(
             () =>
@@ -143,9 +143,12 @@ describe('Sub-Fase 8.3: Antarmuka Modul 4 Bansos & Dokumentasi Kegiatan (/panel/
                 }),
         );
         await btnCetakBansos.trigger('click');
+        const bansosLogoModal = wrapper.get('[data-testid="modal-pilih-logo-kop"]');
+        await bansosLogoModal.get('[data-testid="opsi-logo-kop-garuda"]').trigger('click');
+        await bansosLogoModal.get('[data-testid="btn-confirm-cetak-logo-kop"]').trigger('click');
         expect(btnCetakBansos.find('[data-testid="button-spinner"]').exists()).toBe(true);
         expect(axios.get).toHaveBeenCalledWith(
-            expect.stringContaining('/panel/sosial/bansos/cetak-pdf?tahun=2026&kategori_bantuan=kelompok'),
+            expect.stringContaining('/panel/sosial/bansos/cetak-pdf?tahun=2026&kategori_bantuan=kelompok&logo_kop=garuda'),
             expect.objectContaining({ responseType: 'blob' }),
         );
         resolveBansosPdf({
@@ -177,7 +180,7 @@ describe('Sub-Fase 8.3: Antarmuka Modul 4 Bansos & Dokumentasi Kegiatan (/panel/
             'bantuan_kelompok_tani',
         );
 
-        // 5. Uji input banyak penerima sekaligus + validasi wajib Desil 1-5 & tolak NIK yang sudah menerima
+        // 5. Uji input banyak penerima sekaligus: wajib Desil 1-5 tetap aktif, sedangkan bantuan ganda 1 KK & duplikat NIK diizinkan
         await selectKategori.setValue('per_kk');
         await selectKategori.trigger('change');
         await wrapper.find('[data-testid="select-jenis-bantuan"]').setValue('blt_dd');
@@ -198,7 +201,7 @@ describe('Sub-Fase 8.3: Antarmuka Modul 4 Bansos & Dokumentasi Kegiatan (/panel/
         );
         expect(wrapper.find('[data-testid="selected-residents-list"]').exists()).toBe(false);
 
-        // Coba pilih Budi Santoso yang sudah menerima BLT-DD Tahap I 2026 -> ditolak
+        // Pilih Budi Santoso yang sudah menerima BLT-DD Tahap I 2026 -> DIIZINKAN (tanpa blokir duplikat)
         wrapper.vm.handleSelectResident({
             id: 201,
             nik: '7203081205900001',
@@ -206,33 +209,38 @@ describe('Sub-Fase 8.3: Antarmuka Modul 4 Bansos & Dokumentasi Kegiatan (/panel/
             nomor_kk: '7203080101200001',
             status_kesejahteraan: 'dtsen_desil_1',
         });
-        await flushPromises();
-        expect(wrapper.find('[data-testid="resident-selection-error"]').text()).toContain(
-            'sudah terdaftar menerima bantuan',
-        );
-
-        // Pilih 2 warga Desil 1-5 yang memenuhi syarat -> keduanya masuk ke daftar penerima
+        // Pilih Budi Santoso kedua kalinya dalam batch yang sama -> DIIZINKAN sebagai entri terpisah
+        wrapper.vm.handleSelectResident({
+            id: 201,
+            nik: '7203081205900001',
+            nama_lengkap: 'Budi Santoso',
+            nomor_kk: '7203080101200001',
+            status_kesejahteraan: 'dtsen_desil_1',
+        });
+        // Pilih anggota keluarga lain dalam 1 KK yang sama (nomor_kk sama dengan Budi) -> DIIZINKAN
         wrapper.vm.handleSelectResident({
             id: 302,
             nik: '7203081205900302',
-            nama_lengkap: 'Aminah Desil Dua',
-            nomor_kk: '7203080101200302',
+            nama_lengkap: 'Aminah Istri Budi',
+            nomor_kk: '7203080101200001',
             dusun: 'Dusun I',
             status_kesejahteraan: 'dtsen_desil_2',
         });
-        wrapper.vm.handleSelectResident({
-            id: 303,
-            nik: '7203081205900303',
-            nama_lengkap: 'Rahmat Desil Lima',
-            nomor_kk: '7203080101200303',
-            dusun: 'Dusun II',
-            status_kesejahteraan: 'dtsen_desil_5',
-        });
         await flushPromises();
 
+        expect(wrapper.find('[data-testid="resident-selection-error"]').exists()).toBe(false);
+        expect(wrapper.find('[data-testid="batch-conflict-callout"]').exists()).toBe(false);
         expect(wrapper.find('[data-testid="selected-residents-list"]').exists()).toBe(true);
+        expect(wrapper.findAll('[data-testid="selected-resident-item-201"]')).toHaveLength(2);
         expect(wrapper.find('[data-testid="selected-resident-item-302"]').exists()).toBe(true);
-        expect(wrapper.find('[data-testid="selected-resident-item-303"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="btn-submit-bansos"]').attributes('disabled')).toBeUndefined();
+        expect(wrapper.find('[data-testid="btn-submit-bansos"]').text()).toContain(
+            'Simpan 3 Penerima',
+        );
+
+        // Hapus salah satu entri Budi Santoso -> hanya 1 entri yang terhapus, sisanya tetap ada
+        await wrapper.findAll('[data-testid="btn-remove-selected-resident-201"]')[0].trigger('click');
+        expect(wrapper.findAll('[data-testid="selected-resident-item-201"]')).toHaveLength(1);
         expect(wrapper.find('[data-testid="btn-submit-bansos"]').text()).toContain(
             'Simpan 2 Penerima',
         );

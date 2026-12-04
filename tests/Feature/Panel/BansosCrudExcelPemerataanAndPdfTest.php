@@ -234,7 +234,7 @@ class BansosCrudExcelPemerataanAndPdfTest extends TestCase
     }
 
     #[Test]
-    public function idempotensi_import_excel_restorasi_baris_soft_deleted_dan_pencatatan_error_baris(): void
+    public function import_excel_mengizinkan_baris_duplikat_satu_kk_atau_nik_sama_dan_tetap_menolak_warga_wafat(): void
     {
         Storage::fake('private');
 
@@ -251,7 +251,7 @@ class BansosCrudExcelPemerataanAndPdfTest extends TestCase
         $warga2 = Penduduk::factory()->create([
             'kartu_keluarga_id' => $kk->id,
             'nik' => '7203081111110002',
-            'nama_lengkap' => 'Warga Dua Soft Deleted',
+            'nama_lengkap' => 'Warga Dua Satu KK',
             'status_kependudukan' => StatusKependudukan::Aktif,
         ]);
         $wargaWafat = Penduduk::factory()->create([
@@ -261,7 +261,7 @@ class BansosCrudExcelPemerataanAndPdfTest extends TestCase
             'status_kependudukan' => StatusKependudukan::MeninggalDunia,
         ]);
 
-        // Buat baris soft-deleted untuk warga2 pada (blt_dd, 2026, Tahap I)
+        // Buat baris soft-deleted untuk warga2 pada (blt_dd, 2026, Tahap I) -> tidak boleh menghalangi import baru
         $trashedRecord = PenerimaBansos::create([
             'penduduk_id' => $warga2->id,
             'jenis_bantuan' => JenisBansos::BltDd,
@@ -274,13 +274,13 @@ class BansosCrudExcelPemerataanAndPdfTest extends TestCase
         $this->assertSoftDeleted('penerima_bansos', ['id' => $trashedRecord->id]);
 
         // Buat CSV dengan:
-        // Baris 2: warga1 (insert baru, dengan tanda kutip tunggal di depan NIK)
-        // Baris 3: warga2 (restore soft-deleted + update bentuk_nominal)
+        // Baris 2: warga1 (blt_dd, dengan tanda kutip tunggal di depan NIK)
+        // Baris 3: warga2 (1 KK yang sama dengan warga1, program sama blt_dd 2026 Tahap I -> DIIZINKAN)
         // Baris 4: wargaWafat (gagal validasi karena wafat)
         $csvContent = implode("\n", [
             'nik,nama_lengkap,jenis_bantuan,bentuk_nominal,tahun_anggaran,tahap_penyaluran,keterangan',
-            "'7203081111110001,Warga Satu Aktif,pkh,Rp 600.000 / Tahap,2026,Tahap I,PKH Tahap I",
-            '7203081111110002,Warga Dua Soft Deleted,blt_dd,Rp 900.000 / Triwulan,2026,Tahap I,Dipulihkan via Import',
+            "'7203081111110001,Warga Satu Aktif,blt_dd,Rp 300.000 / Bulan,2026,Tahap I,BLT Tahap I",
+            '7203081111110002,Warga Dua Satu KK,blt_dd,Rp 900.000 / Triwulan,2026,Tahap I,Satu KK Diizinkan',
             '7203081111110003,Warga Tiga Wafat,bpnt,Beras 10 Kg,2026,Tahap I,Harus ditolak',
         ]);
 
@@ -295,16 +295,20 @@ class BansosCrudExcelPemerataanAndPdfTest extends TestCase
         $response->assertRedirect();
         $summary = session('import_summary');
         $this->assertSame(2, $summary['berhasil']);
-        $this->assertSame(1, $summary['ditambahkan']);
-        $this->assertSame(1, $summary['dipulihkan']);
+        $this->assertSame(2, $summary['ditambahkan']);
         $this->assertSame(1, $summary['gagal']);
 
-        // Pastikan baris trashedRecord berhasil di-restore dan diperbarui tanpa duplicate key error
-        $restored = PenerimaBansos::query()->findOrFail($trashedRecord->id);
-        $this->assertNull($restored->deleted_at);
-        $this->assertSame('Rp 900.000 / Triwulan', $restored->bentuk_nominal);
+        // Pastikan kedua anggota 1 KK berhasil masuk sebagai baris aktif
+        $this->assertSame(
+            1,
+            PenerimaBansos::query()->where('penduduk_id', $warga1->id)->where('jenis_bantuan', JenisBansos::BltDd)->count()
+        );
+        $this->assertSame(
+            1,
+            PenerimaBansos::query()->where('penduduk_id', $warga2->id)->where('jenis_bantuan', JenisBansos::BltDd)->count()
+        );
 
-        // Pastikan unggah ulang file yang sama bersifat idempoten (update, tidak duplicate error)
+        // Unggah ulang file yang sama -> diizinkan menambah baris duplikat baru tanpa error
         $fileRepeat = UploadedFile::fake()->createWithContent('import_bansos_repeat.csv', $csvContent);
         $this->actingAs($this->operator)
             ->post('/panel/sosial/bansos/import-excel', [
@@ -315,7 +319,15 @@ class BansosCrudExcelPemerataanAndPdfTest extends TestCase
 
         $repeatSummary = session('import_summary');
         $this->assertSame(2, $repeatSummary['berhasil']);
-        $this->assertSame(2, $repeatSummary['diperbarui']);
+        $this->assertSame(2, $repeatSummary['ditambahkan']);
+        $this->assertSame(
+            2,
+            PenerimaBansos::query()->where('penduduk_id', $warga1->id)->where('jenis_bantuan', JenisBansos::BltDd)->count()
+        );
+        $this->assertSame(
+            2,
+            PenerimaBansos::query()->where('penduduk_id', $warga2->id)->where('jenis_bantuan', JenisBansos::BltDd)->count()
+        );
     }
 
     #[Test]
@@ -349,15 +361,16 @@ class BansosCrudExcelPemerataanAndPdfTest extends TestCase
             ->get('/panel/sosial/bansos/export-excel?tahun=2026&jenis_bantuan=blt_dd')
             ->assertOk();
 
-        // 2. Operator & Kepala Desa dapat mengunduh PDF Daftar Hadir & Tanda Terima F4 Landscape
+        // 2. Operator & Kepala Desa dapat mengunduh PDF Daftar Hadir & Tanda Terima F4 Landscape (pilihan logo kabupaten / garuda)
         $pdfOp = $this->actingAs($this->operator)
-            ->get('/panel/sosial/bansos/cetak-pdf?tahun=2026');
+            ->get('/panel/sosial/bansos/cetak-pdf?tahun=2026&logo_kop=kabupaten');
         $pdfOp->assertOk();
         $this->assertStringContainsString('application/pdf', (string) $pdfOp->headers->get('Content-Type'));
 
         $pdfKades = $this->actingAs($this->kades)
-            ->get('/panel/sosial/bansos/cetak-pdf?tahun=2026');
+            ->get('/panel/sosial/bansos/cetak-pdf?tahun=2026&logo_kop=garuda');
         $pdfKades->assertOk();
+        $this->assertStringContainsString('application/pdf', (string) $pdfKades->headers->get('Content-Type'));
 
         // 3. Kepala Desa ditolak (403) pada seluruh rute tulis / import / export Excel
         $this->actingAs($this->kades)
@@ -390,7 +403,7 @@ class BansosCrudExcelPemerataanAndPdfTest extends TestCase
     }
 
     #[Test]
-    public function menolak_bantuan_ganda_sejenis_dalam_satu_kk_pada_tahun_anggaran_yang_sama(): void
+    public function mengizinkan_bantuan_ganda_satu_kk_dan_duplikat_nik_program_tahap_sama(): void
     {
         $kk = KartuKeluarga::factory()->create([
             'nomor_kk' => '7203080101990001',
@@ -412,7 +425,7 @@ class BansosCrudExcelPemerataanAndPdfTest extends TestCase
             'status_kependudukan' => StatusKependudukan::Aktif,
         ]);
 
-        // 1. Daftarkan suami untuk BLT-DD 2026 -> Berhasil
+        // 1. Daftarkan suami untuk BLT-DD 2026 Tahap I -> Berhasil
         $this->actingAs($this->operator)
             ->post('/panel/sosial/bansos', [
                 'penduduk_id' => $suami->id,
@@ -424,22 +437,49 @@ class BansosCrudExcelPemerataanAndPdfTest extends TestCase
             ->assertRedirect()
             ->assertSessionHasNoErrors();
 
-        // 2. Coba daftarkan istri untuk BLT-DD 2026 (program sama, 1 KK) -> DITOLAK
-        $responseDuplicate = $this->actingAs($this->operator)
+        // 2. Daftarkan istri untuk BLT-DD 2026 Tahap I (program sama, 1 KK) -> DIIZINKAN
+        $this->actingAs($this->operator)
             ->post('/panel/sosial/bansos', [
                 'penduduk_id' => $istri->id,
                 'jenis_bantuan' => JenisBansos::BltDd->value,
                 'bentuk_nominal' => 'Rp 300.000 / Bulan',
                 'tahun_anggaran' => 2026,
-                'tahap_penyaluran' => 'Tahap II',
-            ]);
+                'tahap_penyaluran' => 'Tahap I',
+            ])
+            ->assertRedirect()
+            ->assertSessionHasNoErrors();
 
-        $responseDuplicate->assertSessionHasErrors('penduduk_id');
-        $errorMessage = session('errors')->first('penduduk_id');
-        $this->assertStringContainsString('Bantuan ganda dalam 1 KK dilarang', $errorMessage);
-        $this->assertStringContainsString('Budi Suami', $errorMessage);
+        // 3. Daftarkan lagi suami pada program, tahun & tahap yang sama persis -> DIIZINKAN sebagai baris baru
+        $this->actingAs($this->operator)
+            ->post('/panel/sosial/bansos', [
+                'penduduk_id' => $suami->id,
+                'jenis_bantuan' => JenisBansos::BltDd->value,
+                'bentuk_nominal' => 'Rp 300.000 / Bulan',
+                'tahun_anggaran' => 2026,
+                'tahap_penyaluran' => 'Tahap I',
+            ])
+            ->assertRedirect()
+            ->assertSessionHasNoErrors();
 
-        // 3. Edit data suami sendiri untuk ganti nominal -> Harus berhasil (bukan duplikasi diri sendiri)
+        $this->assertSame(2, PenerimaBansos::query()->where('penduduk_id', $suami->id)->count());
+        $this->assertSame(1, PenerimaBansos::query()->where('penduduk_id', $istri->id)->count());
+
+        // 4. Input batch berisi NIK sama & 1 KK sekaligus -> DIIZINKAN semua
+        $this->actingAs($this->operator)
+            ->post('/panel/sosial/bansos', [
+                'penduduk_ids' => [$suami->id, $suami->id, $istri->id],
+                'jenis_bantuan' => JenisBansos::BltDd->value,
+                'bentuk_nominal' => 'Rp 300.000 / Bulan',
+                'tahun_anggaran' => 2026,
+                'tahap_penyaluran' => 'Tahap I',
+            ])
+            ->assertRedirect()
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame(4, PenerimaBansos::query()->where('penduduk_id', $suami->id)->count());
+        $this->assertSame(2, PenerimaBansos::query()->where('penduduk_id', $istri->id)->count());
+
+        // 5. Edit 1 data suami untuk ganti nominal walau ada baris kembar -> Harus berhasil
         $bansosSuami = PenerimaBansos::query()->where('penduduk_id', $suami->id)->firstOrFail();
         $this->actingAs($this->operator)
             ->put("/panel/sosial/bansos/{$bansosSuami->id}", [
@@ -554,7 +594,7 @@ class BansosCrudExcelPemerataanAndPdfTest extends TestCase
     }
 
     #[Test]
-    public function input_banyak_penerima_sekaligus_mewajibkan_nik_desil_1_sampai_5_dan_menolak_nik_yang_sudah_menerima(): void
+    public function input_banyak_penerima_sekaligus_mewajibkan_nik_desil_1_sampai_5_dan_mengizinkan_input_ulang_nik(): void
     {
         $kk1 = KartuKeluarga::factory()->create([
             'nomor_kk' => '7203080101880001',
@@ -638,19 +678,26 @@ class BansosCrudExcelPemerataanAndPdfTest extends TestCase
             'tahap_penyaluran' => 'Tahap I',
         ]);
 
-        // 4. Submit ulang NIK yang sudah menerima bantuan pada program, tahap, & tahun yang sama -> DITOLAK
-        $resAlreadyReceived = $this->actingAs($this->operator)
+        // 4. Submit ulang NIK yang sudah menerima bantuan pada program, tahap, & tahun yang sama -> DIIZINKAN sebagai baris baru
+        $this->actingAs($this->operator)
             ->post('/panel/sosial/bansos', [
                 'penduduk_ids' => [$wargaDesil1->id],
                 'jenis_bantuan' => JenisBansos::BltDd->value,
                 'bentuk_nominal' => 'Rp 300.000 / Bulan',
                 'tahun_anggaran' => 2026,
                 'tahap_penyaluran' => 'Tahap I',
-            ]);
-        $resAlreadyReceived->assertSessionHasErrors('penduduk_id');
-        $this->assertStringContainsString(
-            'sudah terdaftar sebagai penerima',
-            session('errors')->first('penduduk_id'),
+            ])
+            ->assertRedirect()
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame(
+            2,
+            PenerimaBansos::query()
+                ->where('penduduk_id', $wargaDesil1->id)
+                ->where('jenis_bantuan', JenisBansos::BltDd->value)
+                ->where('tahun_anggaran', 2026)
+                ->where('tahap_penyaluran', 'Tahap I')
+                ->count()
         );
     }
 

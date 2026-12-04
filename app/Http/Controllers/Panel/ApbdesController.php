@@ -291,7 +291,7 @@ class ApbdesController extends Controller
         }
 
         $summary = $this->apbdesService->calculateSummaryAndBalance($apbdes);
-        $logoBase64 = $this->resolveLogoBase64($profilDesa);
+        $kopLogoData = PdfService::resolveSingleKopLogoData($profilDesa, $request->query('logo_kop'));
         $periodeTahun = $this->tahunAnggaranService->resolvePeriodeLengkap((int) $apbdes->tahun_anggaran);
 
         $jenisVal = $apbdes->jenis_dokumen instanceof JenisDokumenApbdes
@@ -301,10 +301,10 @@ class ApbdesController extends Controller
         $filename = sprintf('Laporan_Realisasi_APBDes_%d_%s.pdf', $apbdes->tahun_anggaran, ucfirst($jenisVal));
 
         $pdf = PdfService::createF4Pdf('pdf.apbdes-realisasi', [
+            ...$kopLogoData,
             'apbdes' => $apbdes,
             'summary' => $summary,
             'profilDesa' => $profilDesa,
-            'logoBase64' => $logoBase64,
             'periodeTahun' => $periodeTahun,
         ], 'portrait');
 

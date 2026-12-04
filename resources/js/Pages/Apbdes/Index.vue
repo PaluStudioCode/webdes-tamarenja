@@ -14,12 +14,14 @@ import PageHeader from '@/Components/PageHeader.vue';
 import StatCard from '@/Components/StatCard.vue';
 import ContextualTabs from '@/Components/ContextualTabs.vue';
 import BaseButton from '@/Components/BaseButton.vue';
+import PilihLogoKopModal from '@/Components/PilihLogoKopModal.vue';
 import { useConfirm } from '@/Composables/useConfirm';
 import { useFileDownload } from '@/Composables/useFileDownload';
 import { useNotification } from '@/Composables/useNotification';
 import { usePageLoading } from '@/Composables/usePageLoading';
 import { usePermissions } from '@/Composables/usePermissions';
 import { formatPercentage, formatRupiah } from '@/Utils/formatters';
+import { appendLogoKopQuery } from '@/Utils/kopSurat';
 import {
     buildGroupedRows,
     calculateLiveRingkasan,
@@ -80,15 +82,32 @@ const isApbdesRefreshing = computed(
     () => isYearReloading.value || isInPageLoading.value,
 );
 
+const showPilihLogoModal = ref(false);
+
 function handleCetakPdfApbdes() {
     if (!currentDocument.value?.id) {
         return;
     }
 
-    downloadFile(`/panel/apbdes/${currentDocument.value.id}/cetak-pdf`, {
-        key: 'cetak-pdf-apbdes',
-        fallbackFilename: `Laporan_Realisasi_APBDes_TA_${props.tahun_anggaran}.pdf`,
-    });
+    showPilihLogoModal.value = true;
+}
+
+function confirmCetakPdfApbdes(logoKop) {
+    if (!currentDocument.value?.id) {
+        return;
+    }
+
+    showPilihLogoModal.value = false;
+    downloadFile(
+        appendLogoKopQuery(
+            `/panel/apbdes/${currentDocument.value.id}/cetak-pdf`,
+            logoKop,
+        ),
+        {
+            key: 'cetak-pdf-apbdes',
+            fallbackFilename: `Laporan_Realisasi_APBDes_TA_${props.tahun_anggaran}.pdf`,
+        },
+    );
 }
 
 const isOperator = computed(() => can('manage_apbdes'));
@@ -639,5 +658,12 @@ function saveApbdesDocument() {
                 :perbandingan-lintas-tahun="perbandingan_lintas_tahun"
             />
         </div>
+
+        <PilihLogoKopModal
+            :show="showPilihLogoModal"
+            :subtitle="`Laporan Realisasi ${currentDocument?.jenis_label || 'APBDes'} TA ${tahun_anggaran}`"
+            @close="showPilihLogoModal = false"
+            @confirm="confirmCetakPdfApbdes"
+        />
     </AppLayout>
 </template>

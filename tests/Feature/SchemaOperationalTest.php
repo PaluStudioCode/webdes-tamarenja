@@ -351,7 +351,7 @@ class SchemaOperationalTest extends TestCase
         DB::table('penduduk')->where('id', $pendudukId)->delete();
     }
 
-    public function test_penerima_bansos_unique_and_penduduk_restrict(): void
+    public function test_penerima_bansos_allows_duplicate_and_penduduk_restrict(): void
     {
         $user = User::factory()->create();
         $pendudukId = $this->createSamplePenduduk('0020', '0020');
@@ -365,20 +365,25 @@ class SchemaOperationalTest extends TestCase
             'created_by' => $user->id,
         ]);
 
-        // Kunci komposit kembar ditolak
-        try {
-            DB::table('penerima_bansos')->insert([
-                'penduduk_id' => $pendudukId,
-                'jenis_bantuan' => 'blt_dd',
-                'bentuk_nominal' => 'Rp 300.000 / Bulan',
-                'tahun_anggaran' => 2026,
-                'tahap_penyaluran' => 'Tahap I',
-                'created_by' => $user->id,
-            ]);
-            $this->fail('Expected QueryException for duplicate penerima_bansos composite key.');
-        } catch (QueryException) {
-            $this->assertTrue(true);
-        }
+        // Duplikat kombinasi (penduduk_id, jenis_bantuan, tahun_anggaran, tahap_penyaluran) diizinkan
+        DB::table('penerima_bansos')->insert([
+            'penduduk_id' => $pendudukId,
+            'jenis_bantuan' => 'blt_dd',
+            'bentuk_nominal' => 'Rp 300.000 / Bulan',
+            'tahun_anggaran' => 2026,
+            'tahap_penyaluran' => 'Tahap I',
+            'created_by' => $user->id,
+        ]);
+
+        $this->assertSame(
+            2,
+            DB::table('penerima_bansos')
+                ->where('penduduk_id', $pendudukId)
+                ->where('jenis_bantuan', 'blt_dd')
+                ->where('tahun_anggaran', 2026)
+                ->where('tahap_penyaluran', 'Tahap I')
+                ->count()
+        );
 
         // Hard delete penduduk ber-arsip Bansos wajib gagal karena FK RESTRICT
         $this->expectException(QueryException::class);

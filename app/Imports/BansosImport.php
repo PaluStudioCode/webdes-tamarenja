@@ -117,35 +117,6 @@ class BansosImport implements ToCollection, WithHeadingRow
             }
 
             $enumJenis = JenisBansos::tryFrom($cleaned['jenis_bantuan']);
-            $isPerKk = $enumJenis ? $enumJenis->isPerKk() : true;
-
-            if ($isPerKk && $penduduk->kartu_keluarga_id) {
-                $duplicateKk = PenerimaBansos::query()
-                    ->whereHas('penduduk', function ($q) use ($penduduk) {
-                        $q->where('kartu_keluarga_id', $penduduk->kartu_keluarga_id)
-                            ->where('id', '!=', $penduduk->id)
-                            ->where('status_kependudukan', StatusKependudukan::Aktif->value);
-                    })
-                    ->where('jenis_bantuan', $cleaned['jenis_bantuan'])
-                    ->where('tahun_anggaran', (int) $cleaned['tahun_anggaran'])
-                    ->with('penduduk')
-                    ->first();
-
-                if ($duplicateKk) {
-                    $namaAnggota = $duplicateKk->penduduk?->nama_lengkap ?? 'Anggota keluarga lain';
-                    $msg = "Bantuan ganda dalam 1 KK dilarang: Anggota keluarga lain atas nama {$namaAnggota} sudah terdaftar aktif menerima bantuan sejenis pada tahun {$cleaned['tahun_anggaran']}.";
-                    $this->failedRows[] = [
-                        'baris' => $rowNumber,
-                        'nik' => $cleaned['nik'],
-                        'nama_lengkap' => $penduduk->nama_lengkap,
-                        'errors' => [$msg],
-                        'pesan' => $msg,
-                    ];
-
-                    continue;
-                }
-            }
-
             $kategoriBantuan = $enumJenis ? $enumJenis->kategori() : 'per_kk';
             $namaKelompok = ($enumJenis && $enumJenis->isKelompok() && $cleaned['nama_kelompok'] !== '')
                 ? $cleaned['nama_kelompok']
@@ -153,15 +124,7 @@ class BansosImport implements ToCollection, WithHeadingRow
 
             try {
                 DB::transaction(function () use ($penduduk, $cleaned, $kategoriBantuan, $namaKelompok) {
-                    $existing = PenerimaBansos::withTrashed()
-                        ->where('penduduk_id', $penduduk->id)
-                        ->where('jenis_bantuan', $cleaned['jenis_bantuan'])
-                        ->where('tahun_anggaran', (int) $cleaned['tahun_anggaran'])
-                        ->where('tahap_penyaluran', $cleaned['tahap_penyaluran'])
-                        ->lockForUpdate()
-                        ->first();
-
-                    $payload = [
+                    PenerimaBansos::create([
                         'penduduk_id' => $penduduk->id,
                         'jenis_bantuan' => $cleaned['jenis_bantuan'],
                         'kategori_bantuan' => $kategoriBantuan,
@@ -170,25 +133,10 @@ class BansosImport implements ToCollection, WithHeadingRow
                         'tahun_anggaran' => (int) $cleaned['tahun_anggaran'],
                         'tahap_penyaluran' => $cleaned['tahap_penyaluran'],
                         'keterangan' => $cleaned['keterangan'] !== '' ? $cleaned['keterangan'] : null,
-                    ];
+                        'created_by' => $this->userId ?? auth()->id(),
+                    ]);
 
-                    if ($existing !== null) {
-                        if ($existing->trashed()) {
-                            $existing->restore();
-                            $this->restoredCount++;
-                        } else {
-                            $this->updatedCount++;
-                        }
-
-                        $existing->update($payload);
-                    } else {
-                        PenerimaBansos::create([
-                            ...$payload,
-                            'created_by' => $this->userId ?? auth()->id(),
-                        ]);
-                        $this->insertedCount++;
-                    }
-
+                    $this->insertedCount++;
                     $this->successCount++;
                 });
             } catch (\Throwable) {

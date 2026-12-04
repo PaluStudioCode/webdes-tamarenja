@@ -191,16 +191,16 @@ class ProyekPembangunanController extends Controller
             ->orderBy('id')
             ->get();
 
-        $logoBase64 = $this->resolveLogoBase64($profilDesa);
+        $kopLogoData = PdfService::resolveSingleKopLogoData($profilDesa, $request->query('logo_kop'));
         $periodeTahun = app(TahunAnggaranService::class)->resolvePeriodeLengkap($tahun);
         $filename = sprintf('Rekapitulasi_Proyek_Pembangunan_TA_%d.pdf', $tahun);
 
         $pdf = PdfService::createF4Pdf('pdf.proyek-rekap', [
+            ...$kopLogoData,
             'tahun' => $tahun,
             'periodeTahun' => $periodeTahun,
             'proyekList' => $proyekList,
             'profilDesa' => $profilDesa,
-            'logoBase64' => $logoBase64,
         ], 'landscape');
 
         return $pdf->download($filename);

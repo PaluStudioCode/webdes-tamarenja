@@ -4,6 +4,7 @@ namespace Tests\Feature\Panel;
 
 use App\Enums\JenisBansos;
 use App\Enums\JenisSurat;
+use App\Enums\OpsiLogoKop;
 use App\Enums\StatusKependudukan;
 use App\Enums\StatusKesejahteraan;
 use App\Enums\StatusSuratKeluar;
@@ -13,6 +14,7 @@ use App\Models\PenerimaBansos;
 use App\Models\ProfilDesa;
 use App\Models\SuratKeluar;
 use App\Models\User;
+use App\Services\PdfService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -427,5 +429,92 @@ class SuratKeluarEngineAndPdfTest extends TestCase
         $this->actingAs($this->kepalaDesa)
             ->post(route('panel.persuratan.surat-keluar.store'), [])
             ->assertForbidden();
+    }
+
+    public function test_opsi_logo_kop_surat_memilih_salah_satu_logo_di_sisi_kiri_dan_mendukung_override_saat_cetak(): void
+    {
+        // 1. Tolak nilai opsi_logo_kop yang tidak valid (hanya 'kabupaten' atau 'garuda')
+        $this->actingAs($this->operator)
+            ->from(route('panel.persuratan.surat-keluar.index'))
+            ->post(route('panel.persuratan.surat-keluar.store'), [
+                'penduduk_id' => $this->kepalaKeluarga->id,
+                'jenis_surat' => JenisSurat::Domisili->value,
+                'keperluan' => 'Administrasi Bank',
+                'opsi_logo_kop' => 'keduanya',
+                'data_khusus' => [
+                    'sejak_tahun' => '2015',
+                    'status_tempat_tinggal' => 'Milik Sendiri',
+                ],
+            ])
+            ->assertSessionHasErrors(['opsi_logo_kop']);
+
+        // 2. Terbitkan surat dengan pilihan Logo Garuda
+        $this->actingAs($this->operator)
+            ->post(route('panel.persuratan.surat-keluar.store'), [
+                'penduduk_id' => $this->kepalaKeluarga->id,
+                'jenis_surat' => JenisSurat::Domisili->value,
+                'tanggal_surat' => '2026-08-17',
+                'keperluan' => 'Persyaratan Beasiswa',
+                'opsi_penandatangan' => 'kepala_desa',
+                'opsi_logo_kop' => OpsiLogoKop::Garuda->value,
+                'data_khusus' => [
+                    'sejak_tahun' => '2015',
+                    'status_tempat_tinggal' => 'Milik Sendiri',
+                ],
+            ])
+            ->assertSessionHasNoErrors()
+            ->assertRedirect();
+
+        $suratGaruda = SuratKeluar::query()->latest('id')->firstOrFail();
+        $this->assertSame('garuda', $suratGaruda->opsi_logo_kop);
+
+        $profil = ProfilDesa::singleton();
+        $logoGaruda = PdfService::resolveLogoBase64($profil);
+        $logoKabupaten = PdfService::resolveLogoKabupatenBase64($profil);
+
+        // 3. Render view mode Garuda -> hanya Logo Garuda di kiri, tanpa Logo Kabupaten
+        $htmlGaruda = view('pdf.surat.domisili', [
+            'surat' => $suratGaruda->load('penduduk.kartuKeluarga'),
+            'profilDesa' => $profil,
+            'opsiLogoKop' => OpsiLogoKop::Garuda->value,
+            'logoKabupatenBase64' => null,
+            'logoBase64' => $logoGaruda,
+            'qrSvgDataUri' => null,
+        ])->render();
+
+        $posGaruda = strpos($htmlGaruda, 'alt="Logo Garuda"');
+        $posKopTextGaruda = strpos($htmlGaruda, 'class="kop-text"');
+        $this->assertNotFalse($posGaruda);
+        $this->assertNotFalse($posKopTextGaruda);
+        $this->assertLessThan($posKopTextGaruda, $posGaruda);
+        $this->assertStringNotContainsString('alt="Logo Kabupaten"', $htmlGaruda);
+
+        // 4. Render view mode Kabupaten -> hanya Logo Kabupaten di kiri, tanpa Logo Garuda
+        $htmlKabupaten = view('pdf.surat.domisili', [
+            'surat' => $suratGaruda->load('penduduk.kartuKeluarga'),
+            'profilDesa' => $profil,
+            'opsiLogoKop' => OpsiLogoKop::Kabupaten->value,
+            'logoKabupatenBase64' => $logoKabupaten,
+            'logoBase64' => null,
+            'qrSvgDataUri' => null,
+        ])->render();
+
+        $posKabupaten = strpos($htmlKabupaten, 'alt="Logo Kabupaten"');
+        $posKopTextKab = strpos($htmlKabupaten, 'class="kop-text"');
+        $this->assertNotFalse($posKabupaten);
+        $this->assertNotFalse($posKopTextKab);
+        $this->assertLessThan($posKopTextKab, $posKabupaten);
+        $this->assertStringNotContainsString('alt="Logo Garuda"', $htmlKabupaten);
+
+        // 5. Endpoint PDF menerima cetak default maupun override query ?logo_kop=kabupaten|garuda
+        foreach ([null, 'kabupaten', 'garuda'] as $logoQuery) {
+            $url = route(
+                'panel.persuratan.surat-keluar.pdf',
+                $logoQuery ? ['suratKeluar' => $suratGaruda->id, 'logo_kop' => $logoQuery] : $suratGaruda->id
+            );
+            $resp = $this->actingAs($this->operator)->get($url);
+            $resp->assertOk();
+            $this->assertStringContainsString('application/pdf', (string) $resp->headers->get('content-type'));
+        }
     }
 }

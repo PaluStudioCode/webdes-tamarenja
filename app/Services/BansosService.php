@@ -32,7 +32,7 @@ class BansosService
     }
 
     /**
-     * Tambah atau pulihkan (upsert with trashed) penerima Bansos dengan validasi penduduk aktif.
+     * Tambah data penerima Bansos baru dengan validasi penduduk aktif (mengizinkan entri duplikat untuk validasi manual).
      *
      * @param  array<string, mixed>  $data
      * @return array{model: PenerimaBansos, restored: bool}
@@ -63,37 +63,12 @@ class BansosService
             : (string) $data['jenis_bantuan'];
         $enumJenis = JenisBansos::tryFrom($jenisBantuan);
         $kategoriBantuan = $enumJenis ? $enumJenis->kategori() : 'per_kk';
-        $isPerKk = $enumJenis ? $enumJenis->isPerKk() : true;
         $namaKelompok = ($enumJenis && $enumJenis->isKelompok() && isset($data['nama_kelompok']) && trim((string) $data['nama_kelompok']) !== '')
             ? trim((string) $data['nama_kelompok'])
             : null;
 
         $tahunAnggaran = (int) $data['tahun_anggaran'];
         $tahapPenyaluran = trim((string) $data['tahap_penyaluran']);
-
-        if ($isPerKk && $penduduk->kartu_keluarga_id) {
-            $duplicate = PenerimaBansos::query()
-                ->whereHas('penduduk', function (Builder $q) use ($penduduk) {
-                    $q->where('kartu_keluarga_id', $penduduk->kartu_keluarga_id)
-                        ->where('id', '!=', $penduduk->id)
-                        ->where('status_kependudukan', StatusKependudukan::Aktif->value);
-                })
-                ->where('jenis_bantuan', $jenisBantuan)
-                ->where('tahun_anggaran', $tahunAnggaran)
-                ->with('penduduk')
-                ->first();
-
-            if ($duplicate) {
-                $namaAnggota = $duplicate->penduduk?->nama_lengkap ?? 'Anggota keluarga lain';
-                $labelProgram = $duplicate->jenis_bantuan instanceof JenisBansos
-                    ? $duplicate->jenis_bantuan->label()
-                    : (string) $duplicate->jenis_bantuan;
-
-                throw ValidationException::withMessages([
-                    'penduduk_id' => "Bantuan ganda dalam 1 KK dilarang: Anggota keluarga lain atas nama {$namaAnggota} sudah terdaftar aktif menerima {$labelProgram} pada tahun anggaran {$tahunAnggaran}.",
-                ]);
-            }
-        }
 
         return DB::transaction(function () use (
             $penduduk,
@@ -105,15 +80,7 @@ class BansosService
             $data,
             $userId
         ) {
-            $existing = PenerimaBansos::withTrashed()
-                ->where('penduduk_id', $penduduk->id)
-                ->where('jenis_bantuan', $jenisBantuan)
-                ->where('tahun_anggaran', $tahunAnggaran)
-                ->where('tahap_penyaluran', $tahapPenyaluran)
-                ->lockForUpdate()
-                ->first();
-
-            $payload = [
+            $created = PenerimaBansos::create([
                 'penduduk_id' => $penduduk->id,
                 'jenis_bantuan' => $jenisBantuan,
                 'kategori_bantuan' => $kategoriBantuan,
@@ -124,24 +91,6 @@ class BansosService
                 'keterangan' => isset($data['keterangan']) && trim((string) $data['keterangan']) !== ''
                     ? trim((string) $data['keterangan'])
                     : null,
-            ];
-
-            if ($existing !== null) {
-                $wasTrashed = $existing->trashed();
-                if ($wasTrashed) {
-                    $existing->restore();
-                }
-
-                $existing->update($payload);
-
-                return [
-                    'model' => $existing->fresh(['penduduk.kartuKeluarga']),
-                    'restored' => $wasTrashed,
-                ];
-            }
-
-            $created = PenerimaBansos::create([
-                ...$payload,
                 'created_by' => $userId ?? auth()->id(),
             ]);
 
@@ -184,39 +133,11 @@ class BansosService
             : ($penerimaBansos->jenis_bantuan instanceof JenisBansos ? $penerimaBansos->jenis_bantuan->value : (string) $penerimaBansos->jenis_bantuan);
         $enumJenis = JenisBansos::tryFrom($jenisBantuan);
         $kategoriBantuan = $enumJenis ? $enumJenis->kategori() : 'per_kk';
-        $isPerKk = $enumJenis ? $enumJenis->isPerKk() : true;
         $namaKelompok = ($enumJenis && $enumJenis->isKelompok())
             ? (array_key_exists('nama_kelompok', $data)
                 ? (trim((string) $data['nama_kelompok']) !== '' ? trim((string) $data['nama_kelompok']) : null)
                 : $penerimaBansos->nama_kelompok)
             : null;
-
-        $tahunAnggaran = isset($data['tahun_anggaran']) ? (int) $data['tahun_anggaran'] : (int) $penerimaBansos->tahun_anggaran;
-
-        if ($isPerKk && $penduduk->kartu_keluarga_id) {
-            $duplicate = PenerimaBansos::query()
-                ->where('id', '!=', $penerimaBansos->id)
-                ->whereHas('penduduk', function (Builder $q) use ($penduduk) {
-                    $q->where('kartu_keluarga_id', $penduduk->kartu_keluarga_id)
-                        ->where('id', '!=', $penduduk->id)
-                        ->where('status_kependudukan', StatusKependudukan::Aktif->value);
-                })
-                ->where('jenis_bantuan', $jenisBantuan)
-                ->where('tahun_anggaran', $tahunAnggaran)
-                ->with('penduduk')
-                ->first();
-
-            if ($duplicate) {
-                $namaAnggota = $duplicate->penduduk?->nama_lengkap ?? 'Anggota keluarga lain';
-                $labelProgram = $duplicate->jenis_bantuan instanceof JenisBansos
-                    ? $duplicate->jenis_bantuan->label()
-                    : (string) $duplicate->jenis_bantuan;
-
-                throw ValidationException::withMessages([
-                    'penduduk_id' => "Bantuan ganda dalam 1 KK dilarang: Anggota keluarga lain atas nama {$namaAnggota} sudah terdaftar aktif menerima {$labelProgram} pada tahun anggaran {$tahunAnggaran}.",
-                ]);
-            }
-        }
 
         $penerimaBansos->update([
             'penduduk_id' => $penduduk->id,

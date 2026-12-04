@@ -165,8 +165,8 @@ defineExpose({
                 class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-blue-200 bg-blue-50/50 px-3.5 py-2.5 text-xs text-slate-700"
             >
                 <span>
-                    Gunakan format kolom standar Template Excel atau berkas
-                    hasil Export Excel agar validasi berjalan lancar.
+                    Gunakan format 17 kolom utama pada Template Import Excel
+                    agar validasi berjalan lancar.
                 </span>
                 <button
                     type="button"

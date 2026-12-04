@@ -1,3 +1,135 @@
+export const AGAMA_OPTIONS = [
+    'Islam',
+    'Kristen',
+    'Katolik',
+    'Hindu',
+    'Buddha',
+    'Konghucu',
+    'Kepercayaan Terhadap Tuhan YME',
+];
+
+export const PENDIDIKAN_OPTIONS = [
+    'Tidak/Belum Sekolah',
+    'Belum Tamat SD/Sederajat',
+    'Tamat SD/Sederajat',
+    'SLTP/Sederajat',
+    'SLTA/Sederajat',
+    'Diploma I/II',
+    'Akademi/Diploma III/Sarjana Muda',
+    'Diploma IV/Strata I',
+    'Strata II',
+    'Strata III',
+];
+
+export const PEKERJAAN_OPTIONS = [
+    'Belum/Tidak Bekerja',
+    'Mengurus Rumah Tangga',
+    'Pelajar/Mahasiswa',
+    'Pensiunan',
+    'Petani/Pekebun',
+    'Nelayan/Perikanan',
+    'Peternak',
+    'Buruh Tani/Perkebunan',
+    'Buruh Harian Lepas',
+    'Wiraswasta',
+    'Pedagang',
+    'Karyawan Swasta',
+    'Karyawan BUMN',
+    'Karyawan BUMD',
+    'Karyawan Honorer',
+    'PNS',
+    'TNI',
+    'POLRI',
+    'Perangkat Desa',
+    'Kepala Desa',
+    'Guru',
+    'Dosen',
+    'Bidan',
+    'Perawat',
+    'Dokter',
+    'Sopir',
+    'Montir',
+    'Tukang Kayu',
+    'Tukang Batu',
+    'Tukang Jahit',
+    'Tukang Las/Pandai Besi',
+    'Ustadz/Mubaligh',
+];
+
+export const SUKU_OPTIONS = [
+    'Kaili',
+    'Bugis',
+    'Tajio',
+    'Makassar',
+    'Mandar',
+    'Toraja',
+    'Selayar',
+    'Gorontalo',
+    'Minahasa',
+    'Mongondow',
+    'Tolaki',
+    'Mori',
+    'Pamona',
+    'Saluan',
+    'Banggai',
+    'Jawa',
+    'Sunda',
+    'Bali',
+    'Batak',
+    'Minangkabau',
+    'Melayu',
+    'Tionghoa',
+];
+
+export const BPJS_FORM_OPTIONS = [
+    { value: 'Pemerintah', label: 'Pemerintah (PBI)' },
+    { value: 'Mandiri', label: 'Mandiri' },
+    { value: 'Ketenagakerjaan', label: 'Ketenagakerjaan' },
+    { value: 'Tidak Ada', label: 'Tidak Ada' },
+];
+
+export const KIP_PIP_FORM_OPTIONS = [
+    { value: 'Tidak', label: 'Tidak' },
+    { value: 'PIP', label: 'PIP' },
+    { value: 'KIP', label: 'KIP' },
+    { value: 'KIP Kuliah', label: 'KIP Kuliah' },
+];
+
+export const KELAS_SEKOLAH_GROUPS = [
+    {
+        label: 'PAUD / TK',
+        options: ['PAUD', 'TK'],
+    },
+    {
+        label: 'SD / MI',
+        options: ['1 SD', '2 SD', '3 SD', '4 SD', '5 SD', '6 SD'],
+    },
+    {
+        label: 'SMP / MTs',
+        options: ['1 SMP', '2 SMP', '3 SMP'],
+    },
+    {
+        label: 'SMA / SMK / MA',
+        options: ['1 SMA/SMK', '2 SMA/SMK', '3 SMA/SMK'],
+    },
+    {
+        label: 'Perguruan Tinggi',
+        options: ['Kuliah'],
+    },
+];
+
+export const KELAS_SEKOLAH_OPTIONS = KELAS_SEKOLAH_GROUPS.flatMap(
+    (group) => group.options,
+);
+
+export function hasOptionValue(options, value) {
+    const str = String(value ?? '').trim();
+    if (!str) return true;
+    return (options || []).some((opt) =>
+        typeof opt === 'string' ? opt === str : opt?.value === str,
+    );
+}
+
 export const HUBUNGAN_OPTIONS = [
     { value: 'kepala_keluarga', label: 'Kepala Keluarga' },
     { value: 'istri', label: 'Istri' },
@@ -67,6 +199,124 @@ export function formatHubungan(val) {
 
 export function formatPerkawinan(val) {
     return PERKAWINAN_LABELS[val] || val || '-';
+}
+
+export const STATUS_KEPENDUDUKAN_LABELS = {
+    aktif: 'Aktif',
+    pindah_keluar: 'Pindah Keluar',
+    meninggal_dunia: 'Meninggal Dunia',
+};
+
+export function formatStatusKependudukan(val) {
+    const key = val || 'aktif';
+    return STATUS_KEPENDUDUKAN_LABELS[key] || key;
+}
+
+export function getStatusKependudukanTextClass(val) {
+    switch (val || 'aktif') {
+        case 'aktif':
+            return 'font-medium text-emerald-700';
+        case 'meninggal_dunia':
+            return 'font-medium text-red-600';
+        case 'pindah_keluar':
+            return 'font-medium text-slate-500';
+        default:
+            return 'font-medium text-slate-600';
+    }
+}
+
+export function getDtsenTextClass(val) {
+    const key = val || 'non_prioritas';
+    if (key === 'dtsen_desil_1') {
+        return 'font-semibold text-red-600';
+    }
+    if (
+        [
+            'dtsen_desil_2',
+            'dtsen_desil_3',
+            'dtsen_desil_3_4',
+            'dtsen_desil_4',
+            'dtsen_desil_5',
+        ].includes(key)
+    ) {
+        return 'font-medium text-amber-700';
+    }
+    return 'font-medium text-slate-600';
+}
+
+export function getBpjsTextClass(val) {
+    if (val === 'Pemerintah') {
+        return 'font-medium text-emerald-700';
+    }
+    if (val === 'Mandiri') {
+        return 'font-medium text-blue-700';
+    }
+    if (val === 'Ketenagakerjaan') {
+        return 'font-medium text-indigo-700';
+    }
+    if (val && val !== 'Tidak Ada') {
+        return 'font-medium text-slate-700';
+    }
+    return 'text-slate-400';
+}
+
+export const STATUS_RUMAH_FORM_OPTIONS = [
+    'Milik Sendiri',
+    'Menumpang',
+    'Sewa/Kontrak',
+];
+
+export const KONDISI_RUMAH_FORM_OPTIONS = [
+    'Permanen',
+    'Semi Permanen',
+    'Rumah Panggung',
+    'Rumah Kayu',
+];
+
+export const KAMAR_MANDI_FORM_OPTIONS = ['Ada', 'Tidak Ada'];
+
+export function getStatusRumahTextClass(val) {
+    if (val === 'Milik Sendiri') return 'font-medium text-emerald-700';
+    if (val === 'Menumpang') return 'font-medium text-amber-700';
+    if (val === 'Sewa/Kontrak') return 'font-medium text-blue-700';
+    if (val) return 'font-medium text-slate-700';
+    return 'text-slate-400';
+}
+
+export function getKondisiRumahTextClass(val) {
+    if (val === 'Permanen') return 'font-medium text-emerald-700';
+    if (val === 'Semi Permanen') return 'font-medium text-blue-700';
+    if (val === 'Rumah Panggung' || val === 'Rumah Kayu') {
+        return 'font-medium text-amber-700';
+    }
+    if (val) return 'font-medium text-slate-700';
+    return 'text-slate-400';
+}
+
+export function getKamarMandiTextClass(val) {
+    if (val === 'Ada') return 'font-medium text-emerald-700';
+    if (val === 'Tidak Ada') return 'font-medium text-red-600';
+    if (val) return 'font-medium text-slate-700';
+    return 'text-slate-400';
+}
+
+export function hasActiveUsaha(val) {
+    const trimmed = String(val ?? '').trim();
+    if (!trimmed) return false;
+    return !['-', 'tidak', 'tidak ada'].includes(trimmed.toLowerCase());
+}
+
+export function getHubunganTextClass(hubungan, statusKependudukan = 'aktif') {
+    if (hubungan === 'kepala_keluarga' && statusKependudukan === 'aktif') {
+        return 'font-semibold text-slate-900';
+    }
+    if (
+        (hubungan === 'kepala_keluarga' || hubungan === 'istri') &&
+        statusKependudukan !== 'aktif'
+    ) {
+        return 'font-medium text-slate-400';
+    }
+    return 'font-medium text-slate-700';
 }
 
 export function calculateAge(tanggalLahir) {
@@ -167,10 +417,33 @@ export function derivePendidikanFromKelas(kelasRaw) {
     ) {
         return 'SLTP/Sederajat';
     }
+    if (
+        val.includes('KULIAH') ||
+        val.includes('MAHASISWA') ||
+        val.includes('SEMESTER')
+    ) {
+        return 'SLTA/Sederajat';
+    }
     return '';
 }
 
 export function normalizeMemberEducationFields(target) {
+    if (!target) return;
+    if (!isAnakBelumKawin(target)) {
+        target.peserta_kip_pip = '';
+        target.kelas_sekolah = '';
+        return;
+    }
+
+    if (!target.pendidikan) {
+        const derived = derivePendidikanFromKelas(target.kelas_sekolah);
+        if (derived) {
+            target.pendidikan = derived;
+        }
+    }
+}
+
+export function handleKelasSekolahChange(target) {
     if (!target) return;
     if (!isAnakBelumKawin(target)) {
         target.peserta_kip_pip = '';

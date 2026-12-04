@@ -164,28 +164,19 @@
         $statusVal = $surat->status instanceof \App\Enums\StatusSuratKeluar
             ? $surat->status->value
             : (string) $surat->status;
+        $opsiLogoKopValue = $opsiLogoKop ?? $surat->resolvedOpsiLogoKop()->value;
     @endphp
 
-    <table class="kop-table">
-        <tr>
-            <td class="kop-logo-left">
-                @if(!empty($logoKabupatenBase64))
-                    <img src="{{ $logoKabupatenBase64 }}" alt="Logo Kabupaten">
-                @endif
-            </td>
-            <td class="kop-text">
-                <p class="kop-kab">PEMERINTAH KABUPATEN {{ strtoupper($kabupaten) }}</p>
-                <p class="kop-kec">KECAMATAN {{ strtoupper($kecamatan) }}</p>
-                <p class="kop-desa">DESA {{ strtoupper($namaDesa) }}</p>
-                <p class="kop-alamat">{{ $alamatKantor }}</p>
-            </td>
-            <td class="kop-logo-right">
-                @if(!empty($logoBase64))
-                    <img src="{{ $logoBase64 }}" alt="Logo Garuda">
-                @endif
-            </td>
-        </tr>
-    </table>
+    @include('pdf.partials.kop-surat', [
+        'profilDesa' => $profilDesa,
+        'namaDesa' => $namaDesa,
+        'kecamatan' => $kecamatan,
+        'kabupaten' => $kabupaten,
+        'alamatKantor' => $alamatKantor,
+        'opsiLogoKop' => $opsiLogoKopValue,
+        'logoKabupatenBase64' => $logoKabupatenBase64 ?? null,
+        'logoBase64' => $logoBase64 ?? null,
+    ])
 
     @if($statusVal === 'dibatalkan')
         <div class="watermark-batal">

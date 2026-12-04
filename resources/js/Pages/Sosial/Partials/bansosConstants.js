@@ -118,7 +118,7 @@ export const OPSI_KATEGORI_BANTUAN = [
         value: 'per_kk',
         label: 'Bantuan Sosial Per KK',
         shortLabel: 'Per KK',
-        desc: '1 KK = 1 penerima aktif per program (PKH, BPNT, BLT-DD, CBP, RTLH)',
+        desc: 'Berbasis keluarga / rumah tangga (PKH, BPNT, BLT-DD, CBP, RTLH)',
     },
     {
         value: 'perorangan',

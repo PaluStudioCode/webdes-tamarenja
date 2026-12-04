@@ -7,6 +7,7 @@ import BaseModal from '@/Components/BaseModal.vue';
 import BaseButton from '@/Components/BaseButton.vue';
 import BaseCallout from '@/Components/BaseCallout.vue';
 import SkeletonBlock from '@/Components/Skeleton/SkeletonBlock.vue';
+import LogoKopSelector from '@/Components/Persuratan/LogoKopSelector.vue';
 import SuratDetailSummary from '@/Components/Persuratan/SuratDetailSummary.vue';
 import { useFileDownload } from '@/Composables/useFileDownload';
 
@@ -37,6 +38,7 @@ const isLoadingBansosKk = ref(false);
 const bansosKkInfo = ref(null);
 const verifikasiForm = reactive({
     opsi_penandatangan: 'kepala_desa',
+    opsi_logo_kop: 'kabupaten',
     kode_klasifikasi: '',
     keperluan: '',
 });
@@ -51,6 +53,7 @@ watch(
         const item = props.antrean;
         verifikasiForm.opsi_penandatangan =
             item.opsi_penandatangan || 'kepala_desa';
+        verifikasiForm.opsi_logo_kop = item.opsi_logo_kop || 'kabupaten';
         verifikasiForm.kode_klasifikasi = item.kode_klasifikasi || '';
         verifikasiForm.keperluan = item.keperluan || '';
         bansosKkInfo.value = null;
@@ -83,10 +86,13 @@ function submitVerifikasi() {
     const targetId = props.antrean.id;
     let downloadingAfterSuccess = false;
 
+    const chosenLogoKop = verifikasiForm.opsi_logo_kop || 'kabupaten';
+
     router.post(
         `/panel/persuratan/antrean/${targetId}/verifikasi`,
         {
             opsi_penandatangan: verifikasiForm.opsi_penandatangan,
+            opsi_logo_kop: chosenLogoKop,
             kode_klasifikasi: verifikasiForm.kode_klasifikasi,
             keperluan: verifikasiForm.keperluan,
         },
@@ -96,7 +102,7 @@ function submitVerifikasi() {
                 downloadingAfterSuccess = true;
                 try {
                     await downloadFile(
-                        `/panel/persuratan/surat-keluar/${targetId}/pdf`,
+                        `/panel/persuratan/surat-keluar/${targetId}/pdf?logo_kop=${encodeURIComponent(chosenLogoKop)}`,
                         {
                             key: `verifikasi-cetak-${targetId}`,
                             fallbackFilename: `Surat_Keluar_${targetId}.pdf`,
@@ -227,6 +233,10 @@ function submitVerifikasi() {
                         type="text"
                         class="h-10 w-full rounded-md border border-slate-300 bg-white px-3 text-sm text-slate-900"
                     />
+                </div>
+
+                <div class="sm:col-span-2">
+                    <LogoKopSelector v-model="verifikasiForm.opsi_logo_kop" />
                 </div>
             </div>
 

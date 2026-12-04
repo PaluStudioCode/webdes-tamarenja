@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Enums\JenisSurat;
+use App\Enums\OpsiLogoKop;
 use App\Enums\StatusKependudukan;
 use App\Enums\StatusSuratKeluar;
 use App\Models\Penduduk;
@@ -96,6 +97,9 @@ class SuratKeluarService
                 ? (string) $data['opsi_penandatangan']
                 : 'kepala_desa';
 
+            $opsiLogoKop = OpsiLogoKop::tryFrom((string) ($data['opsi_logo_kop'] ?? ''))
+                ?? OpsiLogoKop::default();
+
             $issuance = $this->suratNumberGenerator->generateIssuanceAttributes(
                 $kodeKlasifikasi,
                 $opsiPenandatangan,
@@ -120,6 +124,7 @@ class SuratKeluarService
                 'data_khusus' => $data['data_khusus'] ?? [],
                 'no_wa_pemohon' => $noWa,
                 'opsi_penandatangan' => $issuance['opsi_penandatangan'],
+                'opsi_logo_kop' => $opsiLogoKop->value,
                 'nama_penandatangan' => $issuance['nama_penandatangan'],
                 'jabatan_penandatangan' => $issuance['jabatan_penandatangan'],
                 'nip_penandatangan' => $issuance['nip_penandatangan'],
@@ -176,6 +181,9 @@ class SuratKeluarService
                 ? (string) $data['opsi_penandatangan']
                 : 'kepala_desa';
 
+            $opsiLogoKop = OpsiLogoKop::tryFrom((string) ($data['opsi_logo_kop'] ?? ''))
+                ?? $surat->resolvedOpsiLogoKop();
+
             $issuance = $this->suratNumberGenerator->generateIssuanceAttributes(
                 $kodeKlasifikasi,
                 $opsiPenandatangan,
@@ -196,6 +204,7 @@ class SuratKeluarService
                 'keperluan' => $data['keperluan'] ?? $surat->keperluan,
                 'data_khusus' => $mergedDataKhusus,
                 'opsi_penandatangan' => $issuance['opsi_penandatangan'],
+                'opsi_logo_kop' => $opsiLogoKop->value,
                 'nama_penandatangan' => $issuance['nama_penandatangan'],
                 'jabatan_penandatangan' => $issuance['jabatan_penandatangan'],
                 'nip_penandatangan' => $issuance['nip_penandatangan'],

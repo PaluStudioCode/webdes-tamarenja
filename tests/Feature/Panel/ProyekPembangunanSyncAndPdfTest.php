@@ -12,6 +12,7 @@ use App\Services\ApbdesService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
+use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
 class ProyekPembangunanSyncAndPdfTest extends TestCase
@@ -277,17 +278,17 @@ class ProyekPembangunanSyncAndPdfTest extends TestCase
             ->assertOk();
 
         $pdfOperator = $this->actingAs($this->operator)
-            ->get(route('panel.pembangunan.cetak-pdf', ['tahun' => 2026]));
+            ->get(route('panel.pembangunan.cetak-pdf', ['tahun' => 2026, 'logo_kop' => 'kabupaten']));
         $pdfOperator->assertOk();
         $this->assertStringContainsString('application/pdf', (string) $pdfOperator->headers->get('content-type'));
 
-        // Kepala Desa dapat melihat index & mengunduh PDF F4 Landscape
+        // Kepala Desa dapat melihat index & mengunduh PDF F4 Landscape dengan opsi logo Garuda
         $this->actingAs($this->kepalaDesa)
             ->get(route('panel.pembangunan.index'))
             ->assertOk();
 
         $pdfKades = $this->actingAs($this->kepalaDesa)
-            ->get(route('panel.pembangunan.cetak-pdf', ['tahun' => 2026]));
+            ->get(route('panel.pembangunan.cetak-pdf', ['tahun' => 2026, 'logo_kop' => 'garuda']));
         $pdfKades->assertOk();
         $this->assertStringContainsString('application/pdf', (string) $pdfKades->headers->get('content-type'));
 
@@ -320,5 +321,67 @@ class ProyekPembangunanSyncAndPdfTest extends TestCase
             ])
             ->assertRedirect(route('panel.pembangunan.index'))
             ->assertSessionHasErrors('tahun_anggaran');
+    }
+
+    public function test_opsi_create_edit_dan_filter_sumber_dana_mendukung_bhprd_dan_pendapatan_lain(): void
+    {
+        // 1. Halaman index mengirim seluruh 6 opsi sumber dana sesuai katalog pendapatan APBDes
+        $this->actingAs($this->operator)
+            ->get(route('panel.pembangunan.index'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Pembangunan/Index')
+                ->where('opsi_sumber_dana', [
+                    ['value' => 'dds', 'label' => 'Dana Desa (DDS)'],
+                    ['value' => 'add', 'label' => 'Alokasi Dana Desa (ADD)'],
+                    ['value' => 'pades', 'label' => 'Pendapatan Asli Desa (PADes)'],
+                    ['value' => 'bhprd', 'label' => 'Bagi Hasil Pajak & Retribusi Daerah (BHPRD)'],
+                    ['value' => 'bantuan_keuangan', 'label' => 'Bantuan Keuangan Provinsi/Kabupaten'],
+                    ['value' => 'pendapatan_lain', 'label' => 'Pendapatan Lain-lain yang Sah (DLL / Hibah / CSR)'],
+                ])
+            );
+
+        // 2. Create proyek dengan sumber dana BHPRD berhasil disimpan
+        $this->actingAs($this->operator)
+            ->post(route('panel.pembangunan.store'), [
+                'tahun_anggaran' => 2026,
+                'nama_kegiatan' => 'Peningkatan Jalan Lingkungan Dusun II',
+                'lokasi_dusun' => 'Dusun II',
+                'pagu_anggaran' => 75_000_000,
+                'realisasi_anggaran' => 25_000_000,
+                'sumber_dana' => SumberDanaProyek::Bhprd->value,
+                'progres_fisik' => 0,
+            ])
+            ->assertRedirect(route('panel.pembangunan.index', ['tahun' => 2026]));
+
+        $proyek = ProyekPembangunan::firstOrFail();
+        $this->assertSame(SumberDanaProyek::Bhprd, $proyek->sumber_dana);
+        $this->assertSame('Bagi Hasil Pajak & Retribusi Daerah (BHPRD)', $proyek->sumber_dana->label());
+
+        // 3. Edit proyek ke sumber dana Pendapatan Lain-lain yang Sah berhasil diperbarui
+        $this->actingAs($this->operator)
+            ->put(route('panel.pembangunan.update', $proyek), [
+                'tahun_anggaran' => 2026,
+                'nama_kegiatan' => 'Peningkatan Jalan Lingkungan Dusun II',
+                'lokasi_dusun' => 'Dusun II',
+                'pagu_anggaran' => 75_000_000,
+                'realisasi_anggaran' => 50_000_000,
+                'sumber_dana' => SumberDanaProyek::PendapatanLain->value,
+                'progres_fisik' => 50,
+            ])
+            ->assertRedirect(route('panel.pembangunan.index', ['tahun' => 2026]));
+
+        $proyek->refresh();
+        $this->assertSame(SumberDanaProyek::PendapatanLain, $proyek->sumber_dana);
+
+        // 4. Filter query sumber_dana=pendapatan_lain menampilkan proyek dengan label baku
+        $this->actingAs($this->operator)
+            ->get(route('panel.pembangunan.index', ['tahun' => 2026, 'sumber_dana' => 'pendapatan_lain']))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('proyek', 1)
+                ->where('proyek.0.sumber_dana', 'pendapatan_lain')
+                ->where('proyek.0.sumber_dana_label', 'Pendapatan Lain-lain yang Sah (DLL / Hibah / CSR)')
+            );
     }
 }

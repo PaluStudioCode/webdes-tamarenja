@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\JenisSurat;
+use App\Enums\OpsiLogoKop;
 use App\Enums\StatusSuratKeluar;
 use Database\Factories\SuratKeluarFactory;
 use Illuminate\Database\Eloquent\Builder;
@@ -32,6 +33,7 @@ class SuratKeluar extends Model
         'data_khusus',
         'no_wa_pemohon',
         'opsi_penandatangan',
+        'opsi_logo_kop',
         'nama_penandatangan',
         'jabatan_penandatangan',
         'nip_penandatangan',
@@ -76,5 +78,14 @@ class SuratKeluar extends Model
     public function scopeMenungguVerifikasi(Builder $query): Builder
     {
         return $query->where('status', StatusSuratKeluar::MenungguVerifikasi);
+    }
+
+    public function resolvedOpsiLogoKop(): OpsiLogoKop
+    {
+        if ($this->opsi_logo_kop instanceof OpsiLogoKop) {
+            return $this->opsi_logo_kop;
+        }
+
+        return OpsiLogoKop::tryFrom((string) $this->opsi_logo_kop) ?? OpsiLogoKop::default();
     }
 }

@@ -46,7 +46,7 @@ class SchemaFoundationTest extends TestCase
         $this->assertFalse(StatusKesejahteraan::NonPrioritas->isSasaranPrioritas());
 
         $this->assertSame(
-            ['dds', 'add', 'bantuan_keuangan', 'pades'],
+            ['dds', 'add', 'pades', 'bhprd', 'bantuan_keuangan', 'pendapatan_lain'],
             array_column(SumberDanaProyek::cases(), 'value')
         );
 

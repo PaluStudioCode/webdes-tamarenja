@@ -99,6 +99,7 @@ const emit = defineEmits(['sort', 'page-change', 'action', 'empty-action']);
 
 const { can, hasAnyWritePermission } = usePermissions();
 const openMenuRowId = ref(null);
+const menuFloatingStyle = ref({});
 const tableRootRef = ref(null);
 const isPaginating = ref(false);
 
@@ -262,8 +263,43 @@ function getActionClass(act) {
     return 'border border-slate-200 bg-white text-slate-700 shadow-xs hover:bg-slate-50 hover:text-slate-900';
 }
 
-function toggleRowMenu(id) {
-    openMenuRowId.value = openMenuRowId.value === id ? null : id;
+function toggleRowMenu(id, event) {
+    if (openMenuRowId.value === id) {
+        openMenuRowId.value = null;
+        return;
+    }
+
+    const btn = event?.currentTarget;
+    if (btn && typeof btn.getBoundingClientRect === 'function') {
+        const rect = btn.getBoundingClientRect();
+        const viewportHeight =
+            typeof window !== 'undefined' ? window.innerHeight : 800;
+        const viewportWidth =
+            typeof window !== 'undefined' ? window.innerWidth : 1280;
+        const spaceBelow = viewportHeight - rect.bottom;
+        const openUpward = spaceBelow < 200 && rect.top > spaceBelow;
+        const right = Math.max(8, viewportWidth - rect.right);
+
+        menuFloatingStyle.value = openUpward
+            ? {
+                  bottom: `${Math.max(8, viewportHeight - rect.top + 4)}px`,
+                  right: `${right}px`,
+              }
+            : {
+                  top: `${rect.bottom + 4}px`,
+                  right: `${right}px`,
+              };
+    } else {
+        menuFloatingStyle.value = {};
+    }
+
+    openMenuRowId.value = id;
+}
+
+function closeOpenMenu() {
+    if (openMenuRowId.value !== null) {
+        openMenuRowId.value = null;
+    }
 }
 
 function handleOutsideClick(event) {
@@ -278,10 +314,14 @@ function handleOutsideClick(event) {
 
 onMounted(() => {
     document.addEventListener('click', handleOutsideClick);
+    window.addEventListener('scroll', closeOpenMenu, true);
+    window.addEventListener('resize', closeOpenMenu);
 });
 
 onUnmounted(() => {
     document.removeEventListener('click', handleOutsideClick);
+    window.removeEventListener('scroll', closeOpenMenu, true);
+    window.removeEventListener('resize', closeOpenMenu);
 });
 </script>
 
@@ -507,7 +547,12 @@ onUnmounted(() => {
                                                 aria-label="Aksi lainnya"
                                                 :data-testid="`row-more-btn-${rowIndex}`"
                                                 class="inline-flex h-8 w-8 items-center justify-center rounded-md border border-slate-200 bg-white text-slate-500 shadow-xs transition-colors hover:bg-slate-50 hover:text-slate-800"
-                                                @click.stop="toggleRowMenu(getRowId(row, rowIndex))"
+                                                @click.stop="
+                                                    toggleRowMenu(
+                                                        getRowId(row, rowIndex),
+                                                        $event,
+                                                    )
+                                                "
                                             >
                                                 <MoreHorizontal
                                                     class="h-4 w-4"
@@ -518,7 +563,8 @@ onUnmounted(() => {
                                             <div
                                                 v-if="openMenuRowId === getRowId(row, rowIndex)"
                                                 :data-testid="`row-more-menu-${rowIndex}`"
-                                                class="absolute right-0 z-20 mt-1 w-44 rounded-lg border border-slate-200 bg-white py-1 shadow-md"
+                                                :style="menuFloatingStyle"
+                                                class="fixed z-50 w-44 rounded-lg border border-slate-200 bg-white py-1 shadow-lg"
                                             >
                                                 <template
                                                     v-for="sec in getResolvedActions(row).all"
@@ -647,6 +693,7 @@ onUnmounted(() => {
                                                 @click.stop="
                                                     toggleRowMenu(
                                                         getRowId(row, rowIndex),
+                                                        $event,
                                                     )
                                                 "
                                             >
@@ -662,7 +709,8 @@ onUnmounted(() => {
                                                     getRowId(row, rowIndex)
                                                 "
                                                 :data-testid="`row-more-menu-${rowIndex}`"
-                                                class="absolute right-0 z-20 mt-1 w-44 rounded-lg border border-slate-200 bg-white py-1 shadow-md"
+                                                :style="menuFloatingStyle"
+                                                class="fixed z-50 w-44 rounded-lg border border-slate-200 bg-white py-1 shadow-lg"
                                             >
                                                 <template
                                                     v-for="sec in getResolvedActions(

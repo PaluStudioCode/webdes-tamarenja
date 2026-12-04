@@ -134,26 +134,16 @@
             : 'Jl. Hi. Paggaru No. 80 Tamarenja Kode Pos 94353';
     @endphp
 
-    <table class="kop-table">
-        <tr>
-            <td class="kop-logo-left">
-                @if(!empty($logoKabupatenBase64))
-                    <img src="{{ $logoKabupatenBase64 }}" alt="Logo Kabupaten">
-                @endif
-            </td>
-            <td class="kop-text">
-                <p class="kop-kab">PEMERINTAH KABUPATEN {{ strtoupper($kabupaten) }}</p>
-                <p class="kop-kec">KECAMATAN {{ strtoupper($kecamatan) }}</p>
-                <p class="kop-desa">DESA {{ strtoupper($namaDesa) }}</p>
-                <p class="kop-alamat">{{ $alamatKantor }}</p>
-            </td>
-            <td class="kop-logo-right">
-                @if(!empty($logoBase64))
-                    <img src="{{ $logoBase64 }}" alt="Logo Garuda">
-                @endif
-            </td>
-        </tr>
-    </table>
+    @include('pdf.partials.kop-surat', [
+        'profilDesa' => $profilDesa,
+        'namaDesa' => $namaDesa,
+        'kecamatan' => $kecamatan,
+        'kabupaten' => $kabupaten,
+        'alamatKantor' => $alamatKantor,
+        'opsiLogoKop' => $opsiLogoKop ?? 'kabupaten',
+        'logoKabupatenBase64' => $logoKabupatenBase64 ?? null,
+        'logoBase64' => $logoBase64 ?? null,
+    ])
 
     <div class="judul-blok">
         <h1>BUKU AGENDA SURAT MASUK PEMERINTAH DESA {{ strtoupper($namaDesa) }}</h1>

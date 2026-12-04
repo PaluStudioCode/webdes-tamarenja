@@ -1,5 +1,5 @@
 <script setup>
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 import { Head, Link, usePage } from '@inertiajs/vue3';
 import {
     BarElement,
@@ -21,12 +21,14 @@ import {
     Users,
     Wallet,
 } from 'lucide-vue-next';
+import PilihLogoKopModal from '@/Components/PilihLogoKopModal.vue';
 import SkeletonBlock from '@/Components/Skeleton/SkeletonBlock.vue';
 import StatCard from '@/Components/StatCard.vue';
 import StatusBadge from '@/Components/StatusBadge.vue';
 import { useFileDownload } from '@/Composables/useFileDownload';
 import { usePageLoading } from '@/Composables/usePageLoading';
 import { usePermissions } from '@/Composables/usePermissions';
+import { appendLogoKopQuery } from '@/Utils/kopSurat';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import {
     formatNumber,
@@ -289,12 +291,26 @@ const pdfShortcuts = computed(() => {
     return all.filter((item) => item.visible);
 });
 
+const showPilihLogoModal = ref(false);
+const pendingPdfShortcut = ref(null);
+
 function handleDownloadPdfShortcut(item) {
     if (!item?.href) {
         return;
     }
 
-    downloadFile(item.href, {
+    pendingPdfShortcut.value = item;
+    showPilihLogoModal.value = true;
+}
+
+function confirmDownloadPdfShortcut(logoKop) {
+    const item = pendingPdfShortcut.value;
+    if (!item?.href) {
+        return;
+    }
+
+    showPilihLogoModal.value = false;
+    downloadFile(appendLogoKopQuery(item.href, logoKop), {
         key: `pdf-shortcut-${item.key}`,
         fallbackFilename: item.fallbackFilename,
     });
@@ -677,5 +693,16 @@ const topProjects = computed(() => daftarProyekList.value.slice(0, 5));
                 </div>
             </section>
         </div>
+
+        <PilihLogoKopModal
+            :show="showPilihLogoModal"
+            :subtitle="
+                pendingPdfShortcut
+                    ? `${pendingPdfShortcut.label} TA ${tahunAnggaran}`
+                    : ''
+            "
+            @close="showPilihLogoModal = false"
+            @confirm="confirmDownloadPdfShortcut"
+        />
     </AppLayout>
 </template>

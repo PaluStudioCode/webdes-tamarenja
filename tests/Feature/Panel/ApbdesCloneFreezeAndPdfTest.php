@@ -342,14 +342,14 @@ class ApbdesCloneFreezeAndPdfTest extends TestCase
         $this->assertSame(0, $summaryBalanced['selisih_keseimbangan']);
         $this->assertTrue($summaryBalanced['is_seimbang']);
 
-        // Cetak PDF F4 Portrait untuk Operator & Kepala Desa
+        // Cetak PDF F4 Portrait untuk Operator & Kepala Desa (mendukung pilihan logo kabupaten / garuda)
         $pdfOp = $this->actingAs($this->operator)
-            ->get(route('panel.apbdes.dokumen.cetak-pdf', $murni));
+            ->get(route('panel.apbdes.dokumen.cetak-pdf', ['apbdes' => $murni->id, 'logo_kop' => 'kabupaten']));
         $pdfOp->assertOk();
         $this->assertStringContainsString('application/pdf', (string) $pdfOp->headers->get('content-type'));
 
         $pdfKades = $this->actingAs($this->kades)
-            ->get(route('panel.apbdes.cetak-pdf', ['tahun' => 2026]));
+            ->get(route('panel.apbdes.cetak-pdf', ['tahun' => 2026, 'logo_kop' => 'garuda']));
         $pdfKades->assertOk();
         $this->assertStringContainsString('application/pdf', (string) $pdfKades->headers->get('content-type'));
 

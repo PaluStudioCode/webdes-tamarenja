@@ -112,9 +112,12 @@ describe('Halaman Pengaturan Sistem (/panel/pengaturan/*)', () => {
         expect(
             kopPreview.get('[data-testid="kop-preview-logo-kabupaten"]').attributes('src'),
         ).toBe('/storage/logo/logo-kabupaten.png');
+        expect(kopPreview.find('[data-testid="kop-preview-logo-desa"]').exists()).toBe(false);
+        await wrapper.get('[data-testid="kop-preview-toggle-garuda"]').trigger('click');
         expect(
             kopPreview.get('[data-testid="kop-preview-logo-desa"]').attributes('src'),
         ).toBe('/storage/logo/logo-desa-tamarenja.png');
+        expect(kopPreview.find('[data-testid="kop-preview-logo-kabupaten"]').exists()).toBe(false);
         expect(wrapper.find('[data-testid="input-logo-kabupaten"]').exists()).toBe(true);
         expect(wrapper.find('[data-testid="input-logo-desa"]').exists()).toBe(true);
 
@@ -271,6 +274,16 @@ describe('Halaman Pengaturan Sistem (/panel/pengaturan/*)', () => {
 
         await wrapper.get('[data-testid="profil-section-tab-kop-pejabat"]').trigger('click');
 
+        // Pratinjau kop hanya menampilkan 1 logo di sisi kiri (default: Logo Kabupaten)
+        expect(wrapper.find('[data-testid="kop-preview-logo-kabupaten"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="kop-preview-logo-desa"]').exists()).toBe(false);
+
+        // Klik toggle Logo Garuda -> pratinjau sisi kiri beralih menampilkan Logo Garuda saja
+        await wrapper.get('[data-testid="kop-preview-toggle-garuda"]').trigger('click');
+        expect(wrapper.find('[data-testid="kop-preview-logo-desa"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="kop-preview-logo-kabupaten"]').exists()).toBe(false);
+
+        // Unggah Logo Kabupaten baru -> pratinjau otomatis kembali ke Logo Kabupaten
         const fakeFile = new File(['png-bytes'], 'logo-donggala.png', {
             type: 'image/png',
         });
@@ -282,6 +295,8 @@ describe('Halaman Pengaturan Sistem (/panel/pengaturan/*)', () => {
         await inputKab.trigger('change');
 
         expect(wrapper.find('[data-testid="profil-dirty-indicator"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="kop-preview-logo-kabupaten"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="kop-preview-logo-desa"]').exists()).toBe(false);
 
         await wrapper.get('[data-testid="save-profil-btn"]').trigger('click');
         expect(postSpy).toHaveBeenCalledTimes(1);

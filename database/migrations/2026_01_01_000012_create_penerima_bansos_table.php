@@ -29,9 +29,9 @@ return new class extends Migration
             $table->timestamps();
             $table->softDeletes();
 
-            $table->unique(
+            $table->index(
                 ['penduduk_id', 'jenis_bantuan', 'tahun_anggaran', 'tahap_penyaluran'],
-                'penerima_bansos_unq_komposit'
+                'penerima_bansos_komposit_idx'
             );
             $table->index(
                 ['tahun_anggaran', 'jenis_bantuan'],

@@ -8,6 +8,7 @@ import NikSearchAutocomplete from '@/Components/NikSearchAutocomplete.vue';
 import BaseButton from '@/Components/BaseButton.vue';
 import BaseCallout from '@/Components/BaseCallout.vue';
 import StatusBadge from '@/Components/StatusBadge.vue';
+import LogoKopSelector from '@/Components/Persuratan/LogoKopSelector.vue';
 import SuratDynamicFields from '@/Components/Persuratan/SuratDynamicFields.vue';
 import {
     DEFAULT_OPSI_JENIS_SURAT,
@@ -49,6 +50,7 @@ const form = reactive({
     penduduk_id: null,
     tanggal_surat: props.tanggal_hari_ini,
     opsi_penandatangan: 'kepala_desa',
+    opsi_logo_kop: 'kabupaten',
     keperluan: '',
     data_khusus: createLoketDefaultDataKhusus(props.tanggal_hari_ini),
 });
@@ -145,6 +147,7 @@ function resetForm() {
     form.penduduk_id = null;
     form.tanggal_surat = props.tanggal_hari_ini;
     form.opsi_penandatangan = 'kepala_desa';
+    form.opsi_logo_kop = 'kabupaten';
     form.keperluan = '';
     form.data_khusus = createLoketDefaultDataKhusus(props.tanggal_hari_ini);
     selectedResident.value = null;
@@ -181,6 +184,7 @@ function submitSuratLoket() {
             penduduk_id: form.penduduk_id,
             tanggal_surat: form.tanggal_surat,
             opsi_penandatangan: form.opsi_penandatangan,
+            opsi_logo_kop: form.opsi_logo_kop,
             keperluan: form.keperluan,
             data_khusus: { ...form.data_khusus },
         },
@@ -503,6 +507,13 @@ function submitSuratLoket() {
                             required
                             data-testid="input-tanggal-surat"
                             class="h-10 w-full rounded-md border border-slate-300 bg-white px-3 text-sm text-slate-900"
+                        />
+                    </div>
+
+                    <div class="sm:col-span-2">
+                        <LogoKopSelector
+                            v-model="form.opsi_logo_kop"
+                            :error="errors.opsi_logo_kop"
                         />
                     </div>
                 </div>

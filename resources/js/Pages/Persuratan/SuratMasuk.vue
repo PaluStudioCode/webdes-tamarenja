@@ -16,10 +16,12 @@ import DataTable from '@/Components/DataTable.vue';
 import BaseButton from '@/Components/BaseButton.vue';
 import BaseModal from '@/Components/BaseModal.vue';
 import FileDropzone from '@/Components/FileDropzone.vue';
+import PilihLogoKopModal from '@/Components/PilihLogoKopModal.vue';
 import { useConfirm } from '@/Composables/useConfirm';
 import { useFileDownload } from '@/Composables/useFileDownload';
 import { usePageLoading } from '@/Composables/usePageLoading';
 import { usePermissions } from '@/Composables/usePermissions';
+import { appendLogoKopQuery } from '@/Utils/kopSurat';
 
 const props = defineProps({
     tahun_agenda: {
@@ -49,9 +51,19 @@ const isTableRefreshing = computed(
     () => isYearReloading.value || isInPageLoading.value,
 );
 
+const showPilihLogoModal = ref(false);
+
 function handleCetakAgendaMasuk() {
+    showPilihLogoModal.value = true;
+}
+
+function confirmCetakAgendaMasuk(logoKop) {
+    showPilihLogoModal.value = false;
     downloadFile(
-        `/panel/persuratan/surat-masuk/cetak-agenda?tahun=${props.tahun_agenda}`,
+        appendLogoKopQuery(
+            `/panel/persuratan/surat-masuk/cetak-agenda?tahun=${props.tahun_agenda}`,
+            logoKop,
+        ),
         {
             key: 'cetak-agenda-masuk',
             fallbackFilename: `Buku_Agenda_Surat_Masuk_TA_${props.tahun_agenda}.pdf`,
@@ -556,5 +568,12 @@ function resolveStreamUrl(item) {
                 </div>
             </form>
         </BaseModal>
+
+        <PilihLogoKopModal
+            :show="showPilihLogoModal"
+            :subtitle="`Buku Agenda Surat Masuk TA ${tahun_agenda}`"
+            @close="showPilihLogoModal = false"
+            @confirm="confirmCetakAgendaMasuk"
+        />
     </AppLayout>
 </template>
